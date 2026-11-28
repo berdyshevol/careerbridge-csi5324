@@ -19,13 +19,11 @@ import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 
-// UC-14 steps 3-7: a posting's applicants, CO-14.1 reviewApplication and CO-14.2 advanceApplication. Every call answers "not found"
+// UC-14 steps 3-7: a posting's applicants, CO-14.1 reviewApplication and CO-14.2 advanceApplication. Every call
 // answers "not found" for a posting or application outside the organization the recruiter acts for, whether
 // it exists or not (BR-15, FR-UC14.9), so a recruiter cannot learn which ids are taken.
 @Service
 public class RecruiterApplicationsService {
-
-    private static final int NOTE_LIMIT = 1000;
 
     private final RecruiterOrganization recruiterOrganization;
     private final JobPostingRepository jobPostingRepository;
@@ -66,7 +64,10 @@ public class RecruiterApplicationsService {
 
     @Transactional(readOnly = true)
     public ApplicationReview reviewApplication(String recruiterEmail, Long applicationId) {
-        Application application = ownApplication(recruiterEmail, applicationId);
+        return reviewOf(ownApplication(recruiterEmail, applicationId));
+    }
+
+    private static ApplicationReview reviewOf(Application application) {
         return new ApplicationReview(application.getApplicationId(), application.getJobPosting().getJobPostId(),
                 application.getJobPosting().getTitle(), nameOf(application), application.getApplicationStatus(),
                 application.getApplicant(), application.getResumeSnapshot(),
@@ -78,16 +79,20 @@ public class RecruiterApplicationsService {
     @Transactional
     public ApplicationReview advanceApplication(String recruiterEmail, Long applicationId,
                                                 ApplicationStatus fromStage, String note) {
-        Application application = ownApplication(recruiterEmail, applicationId);
+        // The row is locked before the stage is read, as the applicant's withdraw and offer answers do, so two
+        // moves at once, or a move against a withdrawal, are decided one after the other
+        Application application = applicationRepository.findByIdForUpdate(applicationId)
+                .filter(found -> actsFor(recruiterEmail, found.getJobPosting().getOrganization()))
+                .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
         ApplicationStatus current = application.getApplicationStatus();
-        if (fromStage != null && current != fromStage) {
+        if (current != fromStage) {
             throw new ApplicationActionRefusedException(current, "This application is no longer at the "
                     + fromStage.getLabel() + " stage. It is at " + current.getLabel() + ".");
         }
         ApplicationStatus next = nextStage(current);
         String trimmed = note == null || note.isBlank() ? null : note.strip();
-        if (trimmed != null && trimmed.length() > NOTE_LIMIT) {
-            throw new StageNoteTooLongException(NOTE_LIMIT);
+        if (trimmed != null && trimmed.length() > StatusHistoryEntry.NOTE_LIMIT) {
+            throw new StageNoteTooLongException(StatusHistoryEntry.NOTE_LIMIT);
         }
 
         Recruiter recruiter = recruiterRepository.findByEmailIgnoreCase(recruiterEmail).orElseThrow();
@@ -98,7 +103,7 @@ public class RecruiterApplicationsService {
         notificationService.notify(application.getApplicant(), NotificationType.STAGE_CHANGE,
                 "Your application for " + application.getJobPosting().getTitle() + " moved to "
                         + next.getLabel() + ".");
-        return reviewApplication(recruiterEmail, applicationId);
+        return reviewOf(application);
     }
 
     // The pipeline is fixed and its changes are final (BR-8, A8); Interview leads to an offer or a rejection

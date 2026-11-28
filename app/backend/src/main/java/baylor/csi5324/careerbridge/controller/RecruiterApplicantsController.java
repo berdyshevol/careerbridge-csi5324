@@ -45,6 +45,10 @@ public class RecruiterApplicantsController {
     @PostMapping("/applications/{applicationId}/advance")
     public ResponseEntity<?> advanceApplication(Principal recruiter, @PathVariable Long applicationId,
                                                 @RequestBody AdvanceApplicationRequest body) {
+        // Without the stage the recruiter saw, a replayed request would move the application twice
+        if (body.fromStage() == null) {
+            return ResponseEntity.badRequest().body("Say which stage the application is at.");
+        }
         try {
             return ResponseEntity.ok(ApplicationReviewResponse.from(service.advanceApplication(
                     recruiter.getName(), applicationId, body.fromStage(), body.note())));

@@ -28,7 +28,9 @@ public class StatusHistoryEntry {
     @JoinColumn(name = "recruiter_id")
     private Recruiter recruiter;
 
-    @Column(length = 1000)
+    public static final int NOTE_LIMIT = 1000;
+
+    @Column(length = NOTE_LIMIT)
     private String note;
 
     public StatusHistoryEntry() {

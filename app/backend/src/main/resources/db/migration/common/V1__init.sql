@@ -100,7 +100,7 @@ create table notifications (
     sent_at timestamp(6) with time zone,
     message varchar(2000),
     status varchar(255) not null check ((status in ('PENDING','SENT'))),
-    type varchar(255) not null check ((type in ('EMAIL_VERIFICATION','PASSWORD_RESET','NEW_RECRUITER_REQUEST','MEMBERSHIP_REQUEST','REQUEST_CONFIRMATION','REQUEST_APPROVED','REQUEST_DENIED','INFORMATION_REQUESTED','STAGE_CHANGE'))),
+    type varchar(255) not null check ((type in ('EMAIL_VERIFICATION','PASSWORD_RESET','NEW_RECRUITER_REQUEST','MEMBERSHIP_REQUEST','REQUEST_CONFIRMATION','REQUEST_APPROVED','REQUEST_DENIED','INFORMATION_REQUESTED'))),
     primary key (notification_id)
 );
 
