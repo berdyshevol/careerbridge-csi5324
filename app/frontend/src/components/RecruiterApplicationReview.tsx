@@ -87,8 +87,11 @@ export default function RecruiterApplicationReview({ token, applicationId }: { t
   }
   if (!review) {
     return error ? (
-      <div role="alert" className="alert alert-error">
-        <span>{error}</span>
+      <div className="flex flex-col gap-6">
+        <BackLink href="/recruiter/postings">Postings</BackLink>
+        <div role="alert" className="alert alert-error">
+          <span>{error}</span>
+        </div>
       </div>
     ) : (
       <Loading label="Loading the application…" />

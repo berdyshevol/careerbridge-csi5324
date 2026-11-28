@@ -86,7 +86,7 @@ describe("RecruiterApplicationReview", () => {
 
   it("downloads the resume copy with the session token", async () => {
     fetchMock.mockResolvedValueOnce(reply(200, answer));
-    fetchMock.mockResolvedValueOnce(new Response(new Blob(["pdf"]), { status: 200 }));
+    fetchMock.mockResolvedValueOnce(new Response(new Uint8Array([1, 2, 3]), { status: 200 }));
     const createObjectURL = vi.fn(() => "blob:resume");
     const revokeObjectURL = vi.fn();
     vi.stubGlobal("URL", { ...URL, createObjectURL, revokeObjectURL });
@@ -129,6 +129,15 @@ describe("RecruiterApplicationReview", () => {
     render(<RecruiterApplicationReview token="t" applicationId={9} />);
 
     expect(await screen.findByText("There is no application at this address.")).toBeInTheDocument();
+  });
+
+  it("says the application could not be loaded and still leads back to the postings", async () => {
+    fetchMock.mockResolvedValueOnce(reply(500, {}));
+
+    render(<RecruiterApplicationReview token="t" applicationId={31} />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("The application could not be loaded");
+    expect(screen.getByRole("link", { name: /Postings/ })).toHaveAttribute("href", "/recruiter/postings");
   });
 
   it("asks to log in again when the session has ended", async () => {
