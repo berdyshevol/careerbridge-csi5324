@@ -136,8 +136,9 @@ export default function RecruiterApplicationReview({ token, applicationId }: { t
 
   const { resume, profile } = review;
   const next = NEXT_STAGE[review.stage];
-  const moveButton = next && (
-    <button type="button" className="btn btn-primary" onClick={() => setAdvancing(true)} disabled={advancing}>
+  // Hidden while the dialog is open, so the dialog's button is the one main action
+  const moveButton = next && !advancing && (
+    <button type="button" className="btn btn-primary" onClick={() => setAdvancing(true)}>
       Move to {next}
     </button>
   );
