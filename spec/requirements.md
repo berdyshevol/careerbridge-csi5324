@@ -556,14 +556,14 @@ Table 4 traces each functional requirement to the use-case steps it cites, the S
 |FR-ADM.2|Minimum scope, Administrator 3|deactivateRecruiter(userId),<br/>reactivateRecruiter(userId)|CO-ADM.1, CO-ADM.2|
 |FR-UC14.1|UC-14 steps 1–2|listPostings()|query (no contract)|
 |FR-UC14.2|UC-14 steps 3–4|reviewApplication(applicationId)|CO-14.1|
-|FR-UC14.3|UC-14 steps 5–6|advanceApplication(applicationId, note)|CO-14.2|
-|FR-UC14.4|UC-14 step 7|advanceApplication(applicationId, note)|CO-14.2|
-|FR-UC14.5|UC-14 extension 5b|advanceApplication(applicationId, note)|CO-14.2|
+|FR-UC14.3|UC-14 steps 5–6|advanceApplication(applicationId, fromStage, note)|CO-14.2|
+|FR-UC14.4|UC-14 step 7|advanceApplication(applicationId, fromStage, note)|CO-14.2|
+|FR-UC14.5|UC-14 extension 5b|advanceApplication(applicationId, fromStage, note)|CO-14.2|
 |FR-UC14.6|UC-14 extension 5a|rejectApplication(applicationId, reason,<br/>comment)|CO-14.3|
 |FR-UC14.7|UC-14 extension 5c|recordInterview(applicationId, interviewDetails)|CO-14.4|
-|FR-UC14.8|UC-14 extension 5d|advanceApplication(applicationId, note)|CO-14.2|
+|FR-UC14.8|UC-14 extension 5d|advanceApplication(applicationId, fromStage, note)|CO-14.2|
 |FR-UC14.9|UC-14 extension *a|reviewApplication(applicationId)|CO-14.1|
-|FR-UC14.10|UC-14 extension 6a|advanceApplication(applicationId, note),<br/>rejectApplication(applicationId, reason,<br/>comment)|CO-14.2, CO-14.3|
+|FR-UC14.10|UC-14 extension 6a|advanceApplication(applicationId, fromStage, note),<br/>rejectApplication(applicationId, reason,<br/>comment)|CO-14.2, CO-14.3|
 |FR-UC14.11|UC-14 extension 2a|listPostings()|query (no contract)|
 |FR-UC15.1|UC-15 steps 1–2, extension 1a|startOffer(applicationId)|query (no contract)|
 |FR-UC15.2|UC-15 step 3, Special Requirements|extendOffer(applicationId, offerTerms)|CO-15.1|

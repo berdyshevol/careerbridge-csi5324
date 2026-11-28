@@ -659,6 +659,14 @@ export async function expectNoApplications(page: Page) {
   await expect(page.getByText("No applications.")).toBeVisible();
 }
 
+async function applicationIdOf(request: APIRequestContext, cast: Cast, applicant: Person, posting?: Posting) {
+  const answer = await request.get(`${API}/api/applicant/applications`, { headers: await cast.token(request, applicant) });
+  const { applications }: { applications: { applicationId: number; postingId: number }[] } = await answer.json();
+  const application = posting ? applications.find((candidate) => candidate.postingId === posting.id) : applications[0];
+  expect(application, `${applicant.fullName} has no application to ${posting?.title ?? "any posting"}`).toBeDefined();
+  return application!.applicationId;
+}
+
 // Another organization's application is not listed anywhere the recruiter can reach, so it is asked for by its address
 export async function openApplicationByAddress(
   page: Page,
@@ -667,11 +675,7 @@ export async function openApplicationByAddress(
   applicant: Person,
   posting: Posting,
 ) {
-  const answer = await request.get(`${API}/api/applicant/applications`, { headers: await cast.token(request, applicant) });
-  const { applications }: { applications: { applicationId: number; postingId: number }[] } = await answer.json();
-  const application = applications.find((candidate) => candidate.postingId === posting.id);
-  expect(application, `${applicant.fullName} has no application to ${posting.title}`).toBeDefined();
-  await page.goto(`/recruiter/applications/${application!.applicationId}`);
+  await page.goto(`/recruiter/applications/${await applicationIdOf(request, cast, applicant, posting)}`);
 }
 
 export async function expectApplicationNotFound(page: Page) {
@@ -681,4 +685,47 @@ export async function expectApplicationNotFound(page: Page) {
 export async function expectNothingAboutPerson(page: Page, person: Person) {
   await expect(page.getByText(person.fullName)).toHaveCount(0);
   await expect(page.getByText(person.email)).toHaveCount(0);
+}
+
+export async function moveToInterviewByApi(request: APIRequestContext, cast: Cast, applicant: Person, posting: Posting) {
+  const id = await applicationIdOf(request, cast, applicant, posting);
+  const headers = await cast.token(request, ACCOUNTS.recruiter);
+  for (const fromStage of ["APPLIED", "SCREENING"]) {
+    const moved = await request.post(`${API}/api/recruiter/applications/${id}/advance`, { headers, data: { fromStage } });
+    expect(moved.ok()).toBeTruthy();
+  }
+}
+
+export async function moveOnScreen(page: Page, stage: string, note: string) {
+  await page.getByRole("button", { name: `Move to ${stage}` }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel(/Internal note/).fill(note);
+  await dialog.getByRole("button", { name: `Move to ${stage}` }).click();
+  await expect(dialog).toHaveCount(0);
+}
+
+export async function expectNoteOnLastStageChange(page: Page, note: string) {
+  const history = page.getByRole("heading", { name: "Stage history" }).locator("xpath=ancestor::section[1]");
+  await expect(history.getByRole("listitem").last()).toContainText(`${ACCOUNTS.recruiter.name}`);
+  await expect(history.getByRole("listitem").last()).toContainText(`Note: “${note}”`);
+}
+
+// The applicant's own view carries the stage, never the recruiter's internal note (NFR-UC14.2, NFR-UC14.3)
+export async function expectApplicantSeesStageNotNote(
+  request: APIRequestContext,
+  cast: Cast,
+  applicant: Person,
+  stage: string,
+  note: string,
+) {
+  const id = await applicationIdOf(request, cast, applicant);
+  const answer = await request.get(`${API}/api/applicant/applications/${id}`, { headers: await cast.token(request, applicant) });
+  const body = await answer.text();
+  expect(body).toContain(stage.toUpperCase());
+  expect(body).not.toContain(note);
+}
+
+export async function expectNoMoveOffered(page: Page) {
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Move to/ })).toHaveCount(0);
 }

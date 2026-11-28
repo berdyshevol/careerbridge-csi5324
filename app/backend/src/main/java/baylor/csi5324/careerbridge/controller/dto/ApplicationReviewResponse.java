@@ -1,7 +1,9 @@
 package baylor.csi5324.careerbridge.controller.dto;
 
 import baylor.csi5324.careerbridge.model.ApplicationStatus;
+import baylor.csi5324.careerbridge.model.Recruiter;
 import baylor.csi5324.careerbridge.model.ResumeSnapshot;
+import baylor.csi5324.careerbridge.model.StatusHistoryEntry;
 import baylor.csi5324.careerbridge.service.ApplicationReview;
 
 import java.time.LocalDate;
@@ -20,7 +22,9 @@ public record ApplicationReviewResponse(Long applicationId, Long postingId, Stri
     public record Profile(String email, String phone, String location, String headline) {
     }
 
-    public record Entry(ApplicationStatus stage, LocalDate date) {
+    // recruiter and note stay null on the entry the applicant made. Only this recruiter-side response carries
+    // them: the applicant's history response is a different record (NFR-UC14.3).
+    public record Entry(ApplicationStatus stage, LocalDate date, String recruiter, String note) {
     }
 
     public static ApplicationReviewResponse from(ApplicationReview review) {
@@ -31,6 +35,12 @@ public record ApplicationReviewResponse(Long applicationId, Long postingId, Stri
                         snapshot.getContent() != null),
                 new Profile(review.applicant().getEmail(), review.applicant().getPhone(),
                         review.applicant().getLocation(), review.applicant().getHeadline()),
-                review.history().stream().map(entry -> new Entry(entry.getStatus(), entry.getDate())).toList());
+                review.history().stream().map(ApplicationReviewResponse::entryOf).toList());
+    }
+
+    private static Entry entryOf(StatusHistoryEntry entry) {
+        Recruiter by = entry.getRecruiter();
+        return new Entry(entry.getStatus(), entry.getDate(),
+                by == null ? null : by.getFirstName() + " " + by.getLastName(), entry.getNote());
     }
 }

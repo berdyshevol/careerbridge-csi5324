@@ -28,7 +28,11 @@ export default function StageTimeline({
             />
             <div className="flex flex-col gap-0.5">
               <p className="font-semibold">{entry.status}</p>
-              <p className="text-sm text-muted">{formatDate(entry.date)}</p>
+              <p className="text-sm text-muted">
+                {formatDate(entry.date)}
+                {entry.recruiter ? ` · ${entry.recruiter}` : ""}
+              </p>
+              {entry.note && <p className="text-sm">Note: “{entry.note}”</p>}
               {stageInterviews.map((interview) => (
                 <p key={interview.interviewId} className="mt-1 text-sm">
                   Interview {formatDateTime(interview.scheduledTime)} · {interview.format},{" "}

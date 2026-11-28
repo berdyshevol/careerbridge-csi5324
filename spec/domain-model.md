@@ -24,7 +24,7 @@ Figure 25; classes and associations that are not in the figure are listed in sec
 | Resume | resumeId, file Name, file Type, file Size, content, upload Date |
 | Application | applicationId, dateApplied, applicationStatus, rejectionReason, withdrawnAt |
 | Resume Snapshot | file Name, file Type, file Size, content |
-| Status History Entry | status, date, reason |
+| Status History Entry | status, date, reason, note |
 | Organization Membership | status, membershipId, requested at, approved at, request type, role, justification, review flag, decided by, decided at, decision note |
 | Organization | organizationId, name, organization Status, website, description, timeZone, industry, headquarters, size |
 | Job Posting | jobPostId, title, description, location, applicationDeadline, postStatus, date posted, numberOfOpenings, salaryRange, approvalStatus, approvedBy, approvedAt, reviewComment, employmentType, jobRequirements, closingReason, closedAt |
@@ -36,7 +36,9 @@ Figure 25; classes and associations that are not in the figure are listed in sec
   (A6), the file's content included, so it outlives a Resume that is replaced and deleted. The
   operation contracts call it the Application's _resumeSnapshot_.
 - **Status History Entry** is one stage an application reached, with the date and an optional
-  reason. The operation contracts call the entries of an application its _statusHistory_.
+  reason. A stage a recruiter moved the application to also records that Recruiter and an optional
+  internal _note_ (UC-14 step 5), which no applicant sees (NFR-UC14.3). The operation contracts call
+  the entries of an application its _statusHistory_.
 - A **Job Posting**'s _location_ is On-site, Hybrid or Remote (UC-11 step 3), and its
   _employmentType_ is Full-time, Part-time, Internship, Contract or Temporary. The job board
   filters by these same values (UC-01 step 1).
@@ -73,6 +75,7 @@ Multiplicities are read as "one A is linked to … B".
 | Job Posting | 1 | Application | * | An application is for one job posting. |
 | Application | 1 | Resume Snapshot | 1 | An application keeps a copy of the resume as it was at submission (role name resumeSnapshot). |
 | Application | 1 | Status History Entry | 1..* | An application records each stage it reached (role name statusHistory). |
+| Status History Entry | * | Recruiter | 0..1 | A stage a recruiter moved the application to records who moved it; the first entry, made by the applicant, has none. |
 | Recruiter | 1 | Organization Membership | * | A recruiter has a membership for each organization they recruit for. |
 | Organization Membership | * | Organization | 1 | Each membership is in one organization. |
 | Organization | 1 | Job Posting | * | A job posting belongs to one organization. |
@@ -93,7 +96,7 @@ Status, one for UC-07 Respond to Job Offer, and two for UC-08 to UC-10:
 | 2 | Resume 1 — 1 Application | Removed; Application 1 — 1 Resume Snapshot instead | An applicant has one resume and many applications, so 1 — 1 cannot hold. The application must not follow later changes to the resume (A6), so it keeps a copy, not a link to the resume on file. |
 | 3 | Applicant 1 — 1 Resume | Applicant 1 — 0..1 Resume | UC-02 postcondition: "An empty applicant profile with no resume has been created". UC-04 extension 2a handles an applicant with no resume. |
 | 4 | Application has the attribute resumeSnapshot | Class Resume Snapshot (file Name, file Type, file Size, content) | The copy has its own data ("available as a PDF or DOCX, in the format the applicant uploaded"), so it is a class, not a simple attribute. |
-| 5 | Application has the attribute statusHistory | Class Status History Entry (status, date, reason) | The history has one entry per stage, each with its own date and an optional reason when an applicant withdraws (CO-06.2) or declines an offer (CO-07.3), so it is a class, not a simple attribute. |
+| 5 | Application has the attribute statusHistory | Class Status History Entry (status, date, reason, note, and the Recruiter who moved it) | The history has one entry per stage, each with its own date, an optional reason when an applicant withdraws (CO-06.2) or declines an offer (CO-07.3), and the Recruiter and optional internal note of a move (CO-14.2), so it is a class, not a simple attribute. |
 | 6 | Job Posting has no review comment; approvedBy and approvedAt suggest an approval only | Job Posting has reviewComment; approvedBy and approvedAt record the Administrator who made any decision (approve, return or reject) and when | UC-12 requires comments to return or reject a posting (extensions 5a, 5b), and logs every decision with who decided and when (Special Requirements). |
 | 7 | Organization has no time zone | Organization has timeZone | UC-13 variation 2a: a deadline means 23:59 on that date in the organization's time zone (A11, NFR-UC13.5). |
 | 8 | Job Posting does not record how or when it closed | Job Posting has closingReason and closedAt | UC-13 closes an overdue posting with the reason Expired and the time it closed (FR-UC13.3). |
