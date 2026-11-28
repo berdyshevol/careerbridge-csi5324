@@ -5,6 +5,8 @@ export const ACCOUNTS = {
   applicant: { email: "jordan.lee@example.com", password: "Demo-test-1", name: "Jordan Lee" },
   secondApplicant: { email: "sam.rivera@example.com", password: "Demo-test-1", name: "Sam Rivera" },
   recruiter: { email: "riley.chen@example.com", password: "Demo-test-1", name: "Riley Chen" },
+  // Another recruiter of the same organizations, for a colleague who acts while the first has a page open
+  colleague: { email: "recruiter1@example.com", password: "Demo-test-1", name: "Recruiter One" },
   administrator: { email: "admin@careerbridge.example", password: "Demo-test-1", name: "Avery Morgan" },
 };
 

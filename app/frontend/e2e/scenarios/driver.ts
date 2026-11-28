@@ -59,6 +59,11 @@ export class Cast {
     this.people.set(alias, fromAccount(ACCOUNTS.recruiter));
   }
 
+  // A second recruiter of the same organization (BR-14); the demo data has them acting for the same ones as Riley
+  castAsDemoColleague(alias: string) {
+    this.people.set(alias, fromAccount(ACCOUNTS.colleague));
+  }
+
   addPosting(alias: string, id: number): Posting {
     const posting = {
       title: `${alias} ${this.run}`,
@@ -68,6 +73,12 @@ export class Cast {
     };
     this.postings.set(alias, posting);
     return posting;
+  }
+
+  // For a step that does not name the posting: the scenario has just the one
+  onlyPosting(): Posting {
+    expect(this.postings.size, "the scenario has more than one posting").toBe(1);
+    return [...this.postings.values()][0];
   }
 
   posting(alias: string): Posting {
@@ -728,4 +739,57 @@ export async function expectApplicantSeesStageNotNote(
 export async function expectNoMoveOffered(page: Page) {
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Move to/ })).toHaveCount(0);
+}
+
+// UC-14 extension 5a: rejecting an application, and extension 6a: a colleague moved it first
+
+export async function moveToScreeningByApi(request: APIRequestContext, cast: Cast, colleague: Person, applicant: Person, posting: Posting) {
+  const id = await applicationIdOf(request, cast, applicant, posting);
+  const moved = await request.post(`${API}/api/recruiter/applications/${id}/advance`, {
+    headers: await cast.token(request, colleague),
+    data: { fromStage: "APPLIED" },
+  });
+  expect(moved.ok(), await moved.text()).toBeTruthy();
+}
+
+export async function rejectApplicationOnScreen(page: Page, reason: string, comment = "") {
+  await page.getByRole("button", { name: "Reject", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: /^Reject .*application\?$/ });
+  await dialog.getByLabel("Reason").selectOption(reason);
+  if (comment) {
+    await dialog.getByLabel(/Comment for the applicant/).fill(comment);
+  }
+  await dialog.getByRole("button", { name: "Reject application" }).click();
+  await expect(dialog).toHaveCount(0);
+}
+
+export async function expectRejectedOnScreen(page: Page) {
+  const history = page.getByRole("heading", { name: "Stage history" }).locator("xpath=ancestor::section[1]");
+  await expect(history.getByRole("listitem").last()).toContainText("Rejected");
+  await expect(page.getByRole("button", { name: /^(Reject|Move to)/ })).toHaveCount(0);
+}
+
+export async function expectStillAtAndNotRejected(page: Page, stage: string) {
+  await expect(page.getByRole("main").getByRole("alert")).toContainText(`It is at ${stage}.`);
+  await expectApplicationAt(page, stage);
+  const history = page.getByRole("heading", { name: "Stage history" }).locator("xpath=ancestor::section[1]");
+  await expect(history.getByText("Rejected")).toHaveCount(0);
+}
+
+// The applicant's own view carries the rejection date, stage and reason; the comment goes in the notice only
+export async function expectApplicantSeesRejection(
+  request: APIRequestContext,
+  cast: Cast,
+  applicant: Person,
+  posting: Posting,
+  stage: string,
+  reason: string,
+) {
+  const id = await applicationIdOf(request, cast, applicant, posting);
+  const answer = await request.get(`${API}/api/applicant/applications/${id}`, { headers: await cast.token(request, applicant) });
+  const body = await answer.json();
+  expect(body.applicationStatus).toBe("REJECTED");
+  expect(body.rejectedAtStage).toBe(stage.toUpperCase());
+  expect(body.rejectionReason).toBe(reason);
+  expect(body.rejectionDate).toBeTruthy();
 }
