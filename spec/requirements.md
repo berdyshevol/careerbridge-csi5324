@@ -64,7 +64,7 @@ The requirements below come from the use cases in section 4.2. Each functional r
 
 - **FR-UC14.5:** The system shall refuse any move that skips or reverses a stage and explain that the pipeline is fixed and stage changes are final. (BR-8, A8; UC-14 extension 5b)
 
-- **FR-UC14.6:** The system shall let the Recruiter reject an application at any active stage with a reason from the fixed list and an optional comment, warning first that a rejection at the Offer stage rescinds the offer. It shall record the stage, reason, date and Recruiter, and ask the Notification Service to send the applicant the reason within the time A11 allows for that stage. (BR-11, A8, A18; UC-14 extension 5a)
+- **FR-UC14.6:** The system shall let the Recruiter reject an application at any active stage with a reason from the fixed list and an optional comment of at most 1000 characters, warning first that a rejection at the Offer stage rescinds the offer. It shall record the stage, reason, date and Recruiter, and ask the Notification Service to send the applicant the reason and the comment within the time A11 allows for that stage. The system shall refuse a reason outside the list, a comment that is too long, and a rejection from a stage the Recruiter no longer sees (extension 6a). (BR-11, A8, A18; UC-14 extensions 5a, 6a)
 
 - **FR-UC14.7:** At the Interview stage, the system shall let the Recruiter record up to two interview rounds with their date and time, format, location or meeting link and interviewers, and later each round's outcome and notes. For a newly arranged interview it shall ask the Notification Service to send the applicant the details. (BR-12, A13; UC-14 extension 5c)
 
@@ -559,11 +559,11 @@ Table 4 traces each functional requirement to the use-case steps it cites, the S
 |FR-UC14.3|UC-14 steps 5–6|advanceApplication(applicationId, fromStage, note)|CO-14.2|
 |FR-UC14.4|UC-14 step 7|advanceApplication(applicationId, fromStage, note)|CO-14.2|
 |FR-UC14.5|UC-14 extension 5b|advanceApplication(applicationId, fromStage, note)|CO-14.2|
-|FR-UC14.6|UC-14 extension 5a|rejectApplication(applicationId, reason,<br/>comment)|CO-14.3|
+|FR-UC14.6|UC-14 extensions 5a, 6a|rejectApplication(applicationId, fromStage,<br/>reason, comment)|CO-14.3|
 |FR-UC14.7|UC-14 extension 5c|recordInterview(applicationId, interviewDetails)|CO-14.4|
 |FR-UC14.8|UC-14 extension 5d|advanceApplication(applicationId, fromStage, note)|CO-14.2|
 |FR-UC14.9|UC-14 extension *a|reviewApplication(applicationId)|CO-14.1|
-|FR-UC14.10|UC-14 extension 6a|advanceApplication(applicationId, fromStage, note),<br/>rejectApplication(applicationId, reason,<br/>comment)|CO-14.2, CO-14.3|
+|FR-UC14.10|UC-14 extension 6a|advanceApplication(applicationId, fromStage, note),<br/>rejectApplication(applicationId, fromStage,<br/>reason, comment)|CO-14.2, CO-14.3|
 |FR-UC14.11|UC-14 extension 2a|listPostings()|query (no contract)|
 |FR-UC15.1|UC-15 steps 1–2, extension 1a|startOffer(applicationId)|query (no contract)|
 |FR-UC15.2|UC-15 step 3, Special Requirements|extendOffer(applicationId, offerTerms)|CO-15.1|

@@ -81,7 +81,7 @@ The customer's Deliverable 0 answers (section 3.3) leave some behavior open. The
 |A15|Applicant accounts are active at once: no verification email is sent (Iteration 1 feedback<br/>asks for no external services; the other notices are revised with their use cases). Passwords<br/>have at least 10 characters, including a letter and a number. Five failed log-ins within 15<br/>minutes lock the account for 15 minutes.|UC-02, Log In|
 |A16|A recruiter acts for one organization at a time and switches between Active<br/>memberships.|UC-14, Log In|
 |A17|A recruiter request whose work-email domain differs from the organization's website<br/>domain is flagged for the Administrator's closer review.|UC-08|
-|A18|Withdrawals and rejections record a reason chosen from a fixed list, plus an optional<br/>comment. The system itself uses the reason "Posting closed."|UC-05, UC-06, UC-14|
+|A18|Withdrawals and rejections record a reason chosen from a fixed list, plus an optional<br/>comment. A recruiter rejects with one of: Does not meet the requirements; Another candidate was<br/>selected; Interview outcome; Position no longer available; Other. The system itself uses the<br/>reason "Posting closed."|UC-05, UC-06, UC-14|
 
 The system depends on the following:
 
