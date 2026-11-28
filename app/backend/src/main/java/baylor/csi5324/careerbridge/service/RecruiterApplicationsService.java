@@ -165,6 +165,7 @@ public class RecruiterApplicationsService {
     private Application ownApplication(String recruiterEmail, Long applicationId) {
         return applicationRepository.findWithDetailsByApplicationId(applicationId)
                 .filter(found -> actsFor(recruiterEmail, found.getJobPosting().getOrganization()))
+                .map(applicationRepository::withHistoryRecruiters)
                 .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
     }
 
