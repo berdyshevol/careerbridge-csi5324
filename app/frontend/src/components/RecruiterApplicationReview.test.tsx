@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import RecruiterApplicationReview from "./RecruiterApplicationReview";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
@@ -64,13 +65,102 @@ describe("RecruiterApplicationReview", () => {
     ]);
   });
 
-  it("draws no action: moving, rejecting and recording belong to later tickets", async () => {
+  it("draws no move at the Interview stage, where the next step is an offer or a rejection", async () => {
     fetchMock.mockResolvedValueOnce(reply(200, answer));
 
     render(<RecruiterApplicationReview token="t" applicationId={31} />);
 
     await screen.findByRole("heading", { name: "Jordan Lee" });
     expect(screen.queryByRole("button", { name: /Reject|Move|offer|interview/i })).not.toBeInTheDocument();
+  });
+
+  describe("moving to the next stage", () => {
+    const applied = { ...answer, stage: "APPLIED", history: [{ stage: "APPLIED", date: "2026-10-09", recruiter: null, note: null }] };
+    const moved = {
+      ...answer,
+      stage: "SCREENING",
+      history: [
+        ...applied.history,
+        { stage: "SCREENING", date: "2026-10-14", recruiter: "Riley Chen", note: "Strong SQL test." },
+      ],
+    };
+
+    it("offers the next stage only: Screening from Applied, Interview from Screening", async () => {
+      fetchMock.mockResolvedValueOnce(reply(200, applied));
+      const { unmount } = render(<RecruiterApplicationReview token="t" applicationId={31} />);
+      expect((await screen.findAllByRole("button", { name: "Move to Screening" })).length).toBeGreaterThan(0);
+      expect(screen.queryByRole("button", { name: "Move to Interview" })).not.toBeInTheDocument();
+      unmount();
+
+      fetchMock.mockResolvedValueOnce(reply(200, moved));
+      render(<RecruiterApplicationReview token="t" applicationId={31} />);
+      expect((await screen.findAllByRole("button", { name: "Move to Interview" })).length).toBeGreaterThan(0);
+    });
+
+    it("sends the stage it saw and the note, then shows the new stage with the recruiter and note", async () => {
+      fetchMock.mockResolvedValueOnce(reply(200, applied)).mockResolvedValueOnce(reply(200, moved));
+      const user = userEvent.setup();
+      render(<RecruiterApplicationReview token="t" applicationId={31} />);
+
+      await user.click((await screen.findAllByRole("button", { name: "Move to Screening" }))[0]);
+      const dialog = within(screen.getByRole("dialog", { name: "Move Jordan Lee to Screening?" }));
+      await user.type(dialog.getByLabelText(/Internal note/), "Strong SQL test.");
+      await user.click(dialog.getByRole("button", { name: "Move to Screening" }));
+
+      const [url, init] = fetchMock.mock.calls[1];
+      expect(url).toContain("/api/recruiter/applications/31/advance");
+      expect(JSON.parse(init.body)).toEqual({ fromStage: "APPLIED", note: "Strong SQL test." });
+      expect(init.headers.Authorization).toBe("Bearer t");
+      const history = within((await screen.findByRole("heading", { name: "Stage history" })).closest("section")!);
+      await waitFor(() => expect(history.getByText(/Riley Chen/)).toBeInTheDocument());
+      expect(history.getByText("Note: “Strong SQL test.”")).toBeInTheDocument();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+
+    it("sends no note when none is typed, and Cancel closes the dialog without moving", async () => {
+      fetchMock.mockResolvedValueOnce(reply(200, applied)).mockResolvedValueOnce(reply(200, moved));
+      const user = userEvent.setup();
+      render(<RecruiterApplicationReview token="t" applicationId={31} />);
+
+      await user.click((await screen.findAllByRole("button", { name: "Move to Screening" }))[0]);
+      await user.click(screen.getByRole("button", { name: "Cancel" }));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      await user.click((await screen.findAllByRole("button", { name: "Move to Screening" }))[0]);
+      await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Move to Screening" }));
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+      expect(JSON.parse(fetchMock.mock.calls[1][1].body).note).toBeNull();
+    });
+
+    it("explains a refusal because the application has moved since, and shows where it is now", async () => {
+      fetchMock
+        .mockResolvedValueOnce(reply(200, applied))
+        .mockResolvedValueOnce(
+          reply(409, { currentStage: "SCREENING", message: "This application is no longer at the Applied stage. It is at Screening." }),
+        )
+        .mockResolvedValueOnce(reply(200, moved));
+      const user = userEvent.setup();
+      render(<RecruiterApplicationReview token="t" applicationId={31} />);
+
+      await user.click((await screen.findAllByRole("button", { name: "Move to Screening" }))[0]);
+      await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Move to Screening" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("It is at Screening.");
+      expect((await screen.findAllByRole("button", { name: "Move to Interview" })).length).toBeGreaterThan(0);
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+
+    it("asks to log in again when the session ended during the move", async () => {
+      fetchMock.mockResolvedValueOnce(reply(200, applied)).mockResolvedValueOnce(new Response(null, { status: 401 }));
+      const user = userEvent.setup();
+      render(<RecruiterApplicationReview token="t" applicationId={31} />);
+
+      await user.click((await screen.findAllByRole("button", { name: "Move to Screening" }))[0]);
+      await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Move to Screening" }));
+
+      expect(await screen.findByRole("heading", { name: "Your session has ended" })).toBeInTheDocument();
+    });
   });
 
   it("says when a detail was not given", async () => {

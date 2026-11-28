@@ -417,6 +417,9 @@ export type ApplicationAction = "WITHDRAW" | "ACCEPT_OFFER" | "DECLINE_OFFER";
 export type StatusHistoryEntry = {
   status: ApplicationStage;
   date: string;
+  // Only the recruiter's own review of an application carries these (NFR-UC14.3)
+  recruiter?: string | null;
+  note?: string | null;
 };
 
 export type InterviewSummary = {
@@ -905,16 +908,44 @@ export type ApplicationReview = {
 };
 
 // CO-14.1: this application only, never the applicant's other applications (BR-15)
-export async function reviewApplication(token: string, applicationId: number): Promise<ApplicationReview> {
-  const response = await backendFetch(`/api/recruiter/applications/${applicationId}`, { headers: bearer(token) });
-  const raw = await recruiterRead<
-    Omit<ApplicationReview, "stage" | "history"> & { stage: string; history: { stage: string; date: string }[] }
-  >(response, (answer) => answer.json());
+type RawApplicationReview = Omit<ApplicationReview, "stage" | "history"> & {
+  stage: string;
+  history: { stage: string; date: string; recruiter: string | null; note: string | null }[];
+};
+
+function mapReview(raw: RawApplicationReview): ApplicationReview {
   return {
     ...raw,
     stage: stageLabel(raw.stage),
-    history: raw.history.map((entry) => ({ status: stageLabel(entry.stage), date: entry.date })),
+    history: raw.history.map((entry) => ({
+      status: stageLabel(entry.stage),
+      date: entry.date,
+      recruiter: entry.recruiter,
+      note: entry.note,
+    })),
   };
+}
+
+export async function reviewApplication(token: string, applicationId: number): Promise<ApplicationReview> {
+  const response = await backendFetch(`/api/recruiter/applications/${applicationId}`, { headers: bearer(token) });
+  return mapReview(await recruiterRead<RawApplicationReview>(response, (answer) => answer.json()));
+}
+
+// UC-14 steps 5-7, CO-14.2: fromStage is the stage the recruiter was looking at, so a stale screen is
+// refused (ApplicationActionRefused, with the stage it is at now) instead of moving the application twice
+export async function advanceApplication(
+  token: string,
+  applicationId: number,
+  fromStage: ApplicationStage,
+  note: string,
+): Promise<ApplicationReview> {
+  const response = await backendFetch(`/api/recruiter/applications/${applicationId}/advance`, {
+    method: "POST",
+    headers: { ...bearer(token), "Content-Type": "application/json" },
+    body: JSON.stringify({ fromStage: fromStage.toUpperCase(), note: note.trim() || null }),
+  });
+  await throwIfActionRefused(response);
+  return mapReview(await recruiterRead<RawApplicationReview>(response, (answer) => answer.json()));
 }
 
 // A link cannot carry the session token, so the file is fetched and handed to the browser as a blob

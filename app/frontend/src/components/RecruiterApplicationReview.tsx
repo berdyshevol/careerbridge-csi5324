@@ -2,13 +2,16 @@
 
 import { useEffect, useState } from "react";
 import {
+  ApplicationActionRefused,
   RecruiterNotFound,
   SessionEnded,
+  advanceApplication,
   downloadApplicationResume,
   reviewApplication,
   type ApplicationReview,
 } from "@/lib/api";
 import AccessNotice from "./AccessNotice";
+import AdvanceApplicationDialog from "./AdvanceApplicationDialog";
 import BackLink from "./BackLink";
 import EmptyState from "./EmptyState";
 import Loading from "./Loading";
@@ -22,14 +25,23 @@ function fileSize(bytes: number): string {
 
 const card = "flex flex-col gap-3 rounded-2xl border border-base-300 bg-base-100 p-5";
 
-// UC-14 steps 3-4, CO-14.1: one application as the recruiter reviews it, read-only. Nothing here comes
-// from the applicant's other applications (BR-15).
+// The pipeline is fixed (BR-8): from Interview the next step is an offer or a rejection, which other tickets build
+const NEXT_STAGE: Partial<Record<ApplicationReview["stage"], "Screening" | "Interview">> = {
+  Applied: "Screening",
+  Screening: "Interview",
+};
+
+// UC-14 steps 3-7: one application as the recruiter reviews it, and moves it to the next stage. Nothing here
+// comes from the applicant's other applications (BR-15).
 export default function RecruiterApplicationReview({ token, applicationId }: { token: string; applicationId: number }) {
   const [review, setReview] = useState<ApplicationReview | null>(null);
   const [ended, setEnded] = useState(false);
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState("");
   const [downloadError, setDownloadError] = useState("");
+  const [advancing, setAdvancing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [moveError, setMoveError] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -70,6 +82,33 @@ export default function RecruiterApplicationReview({ token, applicationId }: { t
     }
   }
 
+  async function advance(note: string) {
+    if (!review) {
+      return;
+    }
+    setBusy(true);
+    setMoveError("");
+    try {
+      setReview(await advanceApplication(token, applicationId, review.stage, note));
+      setAdvancing(false);
+    } catch (err) {
+      if (err instanceof SessionEnded) {
+        setEnded(true);
+      } else if (err instanceof RecruiterNotFound) {
+        setMissing(true);
+      } else if (err instanceof ApplicationActionRefused) {
+        // Someone moved it since this page loaded (extension 6a): show where it is now
+        setMoveError(err.message);
+        setAdvancing(false);
+        setReview(await reviewApplication(token, applicationId).catch(() => review));
+      } else {
+        setMoveError("The application could not be moved. Try again in a moment.");
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (ended) {
     return (
       <AccessNotice title="Your session has ended" logInTo={`/recruiter/applications/${applicationId}`} ended>
@@ -96,6 +135,12 @@ export default function RecruiterApplicationReview({ token, applicationId }: { t
   }
 
   const { resume, profile } = review;
+  const next = NEXT_STAGE[review.stage];
+  const moveButton = next && (
+    <button type="button" className="btn btn-primary" onClick={() => setAdvancing(true)} disabled={advancing}>
+      Move to {next}
+    </button>
+  );
   const details: [string, string | null][] = [
     ["Email", profile.email],
     ["Phone", profile.phone],
@@ -110,7 +155,22 @@ export default function RecruiterApplicationReview({ token, applicationId }: { t
       <div className="flex flex-wrap items-center gap-3">
         <PageTitle>{review.applicantName}</PageTitle>
         <StageBadge stage={review.stage} />
+        {moveButton && <div className="ml-auto lg:hidden">{moveButton}</div>}
       </div>
+      {moveError && (
+        <div role="alert" className="alert alert-error">
+          <span>{moveError}</span>
+        </div>
+      )}
+      {advancing && next && (
+        <AdvanceApplicationDialog
+          applicantName={review.applicantName}
+          nextStage={next}
+          busy={busy}
+          onCancel={() => setAdvancing(false)}
+          onConfirm={advance}
+        />
+      )}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex flex-col gap-6">
@@ -146,7 +206,13 @@ export default function RecruiterApplicationReview({ token, applicationId }: { t
           </section>
         </div>
 
-        <aside>
+        <aside className="flex flex-col gap-6">
+          {moveButton && (
+            <section className={`${card} hidden lg:flex`}>
+              <h2 className="font-semibold">Next step</h2>
+              {moveButton}
+            </section>
+          )}
           <section className={card}>
             <h2 className="font-semibold">Stage history</h2>
             <StageTimeline entries={review.history} />
