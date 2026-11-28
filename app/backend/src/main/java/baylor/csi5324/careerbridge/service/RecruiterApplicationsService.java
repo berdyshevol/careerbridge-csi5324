@@ -3,32 +3,48 @@ package baylor.csi5324.careerbridge.service;
 import baylor.csi5324.careerbridge.model.Application;
 import baylor.csi5324.careerbridge.model.ApplicationStatus;
 import baylor.csi5324.careerbridge.model.JobPosting;
+import baylor.csi5324.careerbridge.model.NotificationType;
 import baylor.csi5324.careerbridge.model.Organization;
+import baylor.csi5324.careerbridge.model.Recruiter;
 import baylor.csi5324.careerbridge.model.ResumeSnapshot;
+import baylor.csi5324.careerbridge.model.StatusHistoryEntry;
 import baylor.csi5324.careerbridge.repository.ApplicationRepository;
 import baylor.csi5324.careerbridge.repository.JobPostingRepository;
+import baylor.csi5324.careerbridge.repository.RecruiterRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 
-// UC-14 steps 3-4: a posting's applicants, and CO-14.1 reviewApplication. Every read answers "not found"
-// for a posting or application outside the organization the recruiter acts for, whether it exists or not
-// (BR-15, FR-UC14.9), so a recruiter cannot learn which ids are taken.
+// UC-14 steps 3-7: a posting's applicants, CO-14.1 reviewApplication and CO-14.2 advanceApplication. Every call answers "not found"
+// answers "not found" for a posting or application outside the organization the recruiter acts for, whether
+// it exists or not (BR-15, FR-UC14.9), so a recruiter cannot learn which ids are taken.
 @Service
 public class RecruiterApplicationsService {
+
+    private static final int NOTE_LIMIT = 1000;
 
     private final RecruiterOrganization recruiterOrganization;
     private final JobPostingRepository jobPostingRepository;
     private final ApplicationRepository applicationRepository;
+    private final RecruiterRepository recruiterRepository;
+    private final NotificationService notificationService;
+    private final Clock clock;
 
     public RecruiterApplicationsService(RecruiterOrganization recruiterOrganization,
                                         JobPostingRepository jobPostingRepository,
-                                        ApplicationRepository applicationRepository) {
+                                        ApplicationRepository applicationRepository,
+                                        RecruiterRepository recruiterRepository,
+                                        NotificationService notificationService, Clock clock) {
         this.recruiterOrganization = recruiterOrganization;
         this.jobPostingRepository = jobPostingRepository;
         this.applicationRepository = applicationRepository;
+        this.recruiterRepository = recruiterRepository;
+        this.notificationService = notificationService;
+        this.clock = clock;
     }
 
     @Transactional(readOnly = true)
@@ -55,6 +71,46 @@ public class RecruiterApplicationsService {
                 application.getJobPosting().getTitle(), nameOf(application), application.getApplicationStatus(),
                 application.getApplicant(), application.getResumeSnapshot(),
                 List.copyOf(application.getStatusHistory()));
+    }
+
+    // CO-14.2. fromStage is the stage the recruiter was looking at: if the application is no longer there
+    // (moved, withdrawn or rejected since, extension 6a), nothing changes and the current stage comes back.
+    @Transactional
+    public ApplicationReview advanceApplication(String recruiterEmail, Long applicationId,
+                                                ApplicationStatus fromStage, String note) {
+        Application application = ownApplication(recruiterEmail, applicationId);
+        ApplicationStatus current = application.getApplicationStatus();
+        if (fromStage != null && current != fromStage) {
+            throw new ApplicationActionRefusedException(current, "This application is no longer at the "
+                    + fromStage.getLabel() + " stage. It is at " + current.getLabel() + ".");
+        }
+        ApplicationStatus next = nextStage(current);
+        String trimmed = note == null || note.isBlank() ? null : note.strip();
+        if (trimmed != null && trimmed.length() > NOTE_LIMIT) {
+            throw new StageNoteTooLongException(NOTE_LIMIT);
+        }
+
+        Recruiter recruiter = recruiterRepository.findByEmailIgnoreCase(recruiterEmail).orElseThrow();
+        application.setApplicationStatus(next);
+        application.getStatusHistory()
+                .add(StatusHistoryEntry.advancedBy(next, LocalDate.now(clock), recruiter, trimmed));
+        // The note stays out of the notice: the applicant never sees it (NFR-UC14.3)
+        notificationService.notify(application.getApplicant(), NotificationType.STAGE_CHANGE,
+                "Your application for " + application.getJobPosting().getTitle() + " moved to "
+                        + next.getLabel() + ".");
+        return reviewApplication(recruiterEmail, applicationId);
+    }
+
+    // The pipeline is fixed and its changes are final (BR-8, A8); Interview leads to an offer or a rejection
+    private static ApplicationStatus nextStage(ApplicationStatus current) {
+        return switch (current) {
+            case APPLIED -> ApplicationStatus.SCREENING;
+            case SCREENING -> ApplicationStatus.INTERVIEW;
+            default -> throw new ApplicationActionRefusedException(current, current.isActive()
+                    ? "From the " + current.getLabel() + " stage the next step is an offer or a rejection. "
+                    + "The pipeline is fixed and stage changes are final."
+                    : "This application is " + current.getLabel().toLowerCase() + " and cannot be moved.");
+        };
     }
 
     // The copy the applicant sent with this application (A6), for the recruiter to download

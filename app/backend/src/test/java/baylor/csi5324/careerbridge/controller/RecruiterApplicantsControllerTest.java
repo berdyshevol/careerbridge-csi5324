@@ -5,6 +5,7 @@ import baylor.csi5324.careerbridge.model.ApplicationStatus;
 import baylor.csi5324.careerbridge.model.JobPosting;
 import baylor.csi5324.careerbridge.model.ResumeSnapshot;
 import baylor.csi5324.careerbridge.model.StatusHistoryEntry;
+import baylor.csi5324.careerbridge.service.ApplicationActionRefusedException;
 import baylor.csi5324.careerbridge.service.ApplicationNotFoundException;
 import baylor.csi5324.careerbridge.service.ApplicationReview;
 import baylor.csi5324.careerbridge.service.PostingApplicants;
@@ -18,9 +19,11 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.time.LocalDate;
 import java.util.List;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -138,6 +141,52 @@ class RecruiterApplicantsControllerTest {
         when(service.resumeOf(RECRUITER, 31L)).thenReturn(new ResumeSnapshot("old.pdf", "application/pdf", 10L));
 
         mockMvc.perform(get("/api/recruiter/applications/31/resume").principal(() -> RECRUITER))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void advancingReturnsTheReviewWithTheRecruiterAndNoteOfTheNewEntry() throws Exception {
+        Applicant jordan = new Applicant();
+        jordan.setFirstName("Jordan");
+        jordan.setLastName("Lee");
+        baylor.csi5324.careerbridge.model.Recruiter riley = new baylor.csi5324.careerbridge.model.Recruiter();
+        riley.setFirstName("Riley");
+        riley.setLastName("Chen");
+        when(service.advanceApplication(RECRUITER, 31L, ApplicationStatus.APPLIED, "Strong SQL test."))
+                .thenReturn(new ApplicationReview(31L, 7L, "Data Analyst", "Jordan Lee",
+                        ApplicationStatus.SCREENING, jordan, new ResumeSnapshot("cv.pdf", "application/pdf", 1L),
+                        List.of(new StatusHistoryEntry(ApplicationStatus.APPLIED, LocalDate.of(2026, 10, 9)),
+                                StatusHistoryEntry.advancedBy(ApplicationStatus.SCREENING,
+                                        LocalDate.of(2026, 10, 14), riley, "Strong SQL test."))));
+
+        mockMvc.perform(post("/api/recruiter/applications/31/advance").principal(() -> RECRUITER)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fromStage\":\"APPLIED\",\"note\":\"Strong SQL test.\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stage").value("SCREENING"))
+                .andExpect(jsonPath("$.history[0].recruiter").doesNotExist())
+                .andExpect(jsonPath("$.history[1].recruiter").value("Riley Chen"))
+                .andExpect(jsonPath("$.history[1].note").value("Strong SQL test."));
+    }
+
+    @Test
+    void aRefusedAdvanceIsA409WithTheCurrentStageAndTheExplanation() throws Exception {
+        when(service.advanceApplication(any(), any(), any(), any())).thenThrow(
+                new ApplicationActionRefusedException(ApplicationStatus.INTERVIEW, "The pipeline is fixed."));
+
+        mockMvc.perform(post("/api/recruiter/applications/31/advance").principal(() -> RECRUITER)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"fromStage\":\"INTERVIEW\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.currentStage").value("INTERVIEW"))
+                .andExpect(jsonPath("$.message").value("The pipeline is fixed."));
+    }
+
+    @Test
+    void advancingAnApplicationNotFoundIsA404() throws Exception {
+        when(service.advanceApplication(any(), any(), any(), any())).thenThrow(new ApplicationNotFoundException(99L));
+
+        mockMvc.perform(post("/api/recruiter/applications/99/advance").principal(() -> RECRUITER)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"fromStage\":\"APPLIED\"}"))
                 .andExpect(status().isNotFound());
     }
 }
