@@ -48,10 +48,11 @@ test("a recruiter opens a posting's applicants by stage and reviews one applicat
 test("a recruiter moves an application to the next stage with an internal note", async ({ page, request }) => {
   const cast = new Cast();
   await postingByApi(request, cast, "Ward Clerk", true, true);
-  await applyByApi(request, cast, cast.person("Kim"), cast.posting("Ward Clerk"));
+  const posting = cast.posting("Ward Clerk");
+  await applyByApi(request, cast, cast.person("Kim"), posting);
 
   await logIn(page, ACCOUNTS.recruiter, "/recruiter/postings");
-  await page.getByRole("link", { name: "Applicants of Ward Clerk" }).click();
+  await page.getByRole("link", { name: `Applicants of ${posting.title}` }).click();
   await page.getByRole("link", { name: "Open Kim Tester" }).click();
 
   await page.getByRole("button", { name: "Move to Screening" }).click();
