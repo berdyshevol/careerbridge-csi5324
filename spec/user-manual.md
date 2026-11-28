@@ -191,6 +191,20 @@ has applications in progress.
 3. Select the link above the name to go back to the posting.
 4. An application that is not of your organization, or does not exist, is reported as not found.
 
+**Workflow: move an application to the next stage.**
+
+1. On the application's page, an application at **Applied** or **Screening** shows **Move to
+   Screening** or **Move to Interview**. Select it.
+2. A dialog asks for an internal note, which is optional. Only recruiters of your organization see
+   it; the applicant is told the new stage, not the note. Select **Move to Screening** (or
+   **Interview**) to confirm, or **Cancel**.
+3. The stage history gains the new stage with the date, your name and the note. The applicant is
+   notified of the new stage.
+4. The pipeline is fixed and its changes are final: an application moves one stage at a time and
+   never back. At **Interview** no move is offered, because the next step is an offer or a
+   rejection. If a colleague moved the application since you opened it, the page says so and shows
+   the stage it is at now.
+
 **Workflow: close a posting.**
 
 1. On **Postings**, select **Close** next to a published posting.
@@ -210,7 +224,7 @@ has applications in progress.
 After you log in, the start page shows three cards for the organization you act for, **Published**,
 **Pending approval** and **Returned**, each opening **Postings**, and below them the postings open
 now. Not yet available: a recruiter home page of its own, moving applications through the stages,
-rejecting them and recording interviews (UC-14), extending offers (UC-15), and switching the
+rejecting applications and recording interviews (UC-14), extending offers (UC-15), and switching the
 organization you act for.
 
 ### 12.5 Administrator

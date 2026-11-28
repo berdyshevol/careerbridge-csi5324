@@ -572,3 +572,34 @@ Then("{string} is told that the application was not found", async ({ page }, _re
 Then("{string} is shown nothing about {string}", async ({ page, cast }, _recruiter: string, applicant: string) => {
   await system.expectNothingAboutPerson(page, cast.person(applicant));
 });
+
+// UC-14 steps 5-7 and extension 5b: moving an application along the fixed pipeline
+
+Given(
+  "the application of {string} to {string} has reached Interview",
+  async ({ request, cast }, applicant: string, posting: string) => {
+    await system.moveToInterviewByApi(request, cast, cast.person(applicant), cast.posting(posting));
+  },
+);
+
+When(
+  "{string} moves the application to {word} with the note {string}",
+  async ({ page }, _recruiter: string, stage: string, note: string) => {
+    await system.moveOnScreen(page, stage, note);
+  },
+);
+
+Then("{string} is shown the note {string} on the stage change", async ({ page }, _recruiter: string, note: string) => {
+  await system.expectNoteOnLastStageChange(page, note);
+});
+
+Then(
+  "{string} is shown the application at {word} and nothing of the note {string}",
+  async ({ request, cast }, applicant: string, stage: string, note: string) => {
+    await system.expectApplicantSeesStageNotNote(request, cast, cast.person(applicant), stage, note);
+  },
+);
+
+Then("{string} is offered no move to another stage", async ({ page }, _recruiter: string) => {
+  await system.expectNoMoveOffered(page);
+});

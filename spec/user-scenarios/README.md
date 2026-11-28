@@ -2,7 +2,7 @@
 
 Acceptance scenarios for UC-01 Search Job Postings, UC-02 Register as Applicant, UC-03 Update
 Applicant Profile, UC-11 Create Job Posting, UC-12 Approve Job Posting, UC-14 Screen Applications (steps
-1-4 and extensions 3a and \*a so far) and Log In, written in Gherkin (`.feature` files) and run as end-to-end tests with
+1-7 and extensions 3a, 5b and \*a so far) and Log In, written in Gherkin (`.feature` files) and run as end-to-end tests with
 [playwright-bdd](https://github.com/vitalets/playwright-bdd). Every scenario comes from a use case in
 [use-cases.md](../use-cases.md), its main success scenario or one of its extensions, and names the item
 of the course's minimum scope for the final iteration that it shows, where it has one. The owner of another use case adds
@@ -108,6 +108,8 @@ Feature: UC-02 Register as Applicant
 | [A recruiter sees every posting of the organization, whatever its status, with its applications at each stage](recruiter-3-view-postings.feature) | UC-14 main success scenario, steps 1-2; minimum scope Recruiter 3 (view own postings), permissions by role |
 | [A recruiter reviews one application and sees its resume copy, the applicant's details and its history, and nothing of the applicant's other applications](recruiter-review-application.feature) | UC-14 main success scenario, steps 3-4; minimum-scope item to confirm with Oleg, permissions by role |
 | [A posting that took no applications says so](recruiter-review-application-no-applications.feature) | UC-14 extension 3a; minimum-scope item to confirm with Oleg |
+| [A recruiter moves an application to the next stage with a note, and the applicant sees the new stage but not the note](recruiter-advance-application.feature) | UC-14 main success scenario, steps 5-7; minimum-scope item to confirm with Oleg, permissions by role |
+| [An application at Interview is not offered a move to another stage, because its next step is an offer or a rejection](recruiter-advance-application-at-interview.feature) | UC-14 extension 5b; minimum-scope item to confirm with Oleg, permissions by role |
 | [An application of another organization is reported as not found and nothing of it is shown](recruiter-review-application-not-found.feature) | UC-14 extension \*a, the answer "not found"; minimum-scope item to confirm with Oleg, permissions by role |
 | [The administrator logs in and reaches the posting approval queue](administrator-1-log-in.feature) | Log In: a session with the Administrator role, which UC-12 requires (FR-UC12.1); minimum scope Administrator 1 |
 | [A recruiter creates a posting and sends it for approval](recruiter-2-create-posting.feature) | UC-11 main success scenario, steps 1-7; minimum scope Recruiter 2 |
@@ -154,9 +156,10 @@ up on its own, except:
 | UC-12 | 6b: the organization or recruiter is no longer active | Needs Organization Membership, not on main yet. |
 | UC-12 | 6c: another administrator decided first | There is only one administrator account. |
 | UC-13 | Expire Job Posting | A scenario cannot move a deadline into the past; `e2e/expire-job-posting.spec.ts` checks expiry against the sample data. |
-| UC-14 | Steps 5-7 and extensions 2a, 5a-5d, 6a | Not built yet: steps 1-4 are (SCRUM-195, SCRUM-196). |
+| UC-14 | Steps 8-9 and extensions 2a, 5a, 5c, 5d, 6a | Not built yet: steps 1-7 are (SCRUM-195, 196, 200). |
+| UC-14 | 5b: the explanation of a refused move | The screen offers no move that skips or reverses a stage, so the refusal and its explanation are reached only through the backend and are checked by its tests. The scenario checks that no move is offered at Interview. 6a (an application moved since it was opened) is checked by the page's unit tests. |
 | UC-14 | \*a: that the attempt is recorded | The audit log is not built yet (SCRUM-201). The scenario checks the answer "not found" only. The other organization is not one the recruiter belongs to by the stand-in of SCRUM-198; a recruiter with several memberships is UC-09. |
-| UC-14 | 7a: the Notification Service is unavailable | Needs the backend to fail in the middle of a request. |
+| UC-14 | 7a: the Notification Service is unavailable | Needs the backend to fail in the middle of a request. Until a mail service exists every notice stays Pending, which the backend's tests check. |
 
 The UC-02 extension 1a scenario checks that the visitor is handed to recruiter registration; that page
 does the registration only once UC-08 is on main.

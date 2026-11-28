@@ -34,8 +34,8 @@ test("a recruiter opens a posting's applicants by stage and reviews one applicat
   const history = page.getByRole("heading", { name: "Stage history" }).locator("xpath=ancestor::section[1]");
   await expect(history.getByRole("listitem")).toHaveCount(1);
   await expect(history.getByText("Applied")).toBeVisible();
-  // The review is read-only until the tickets that move, reject and record exist
-  await expect(page.getByRole("button", { name: /Reject|Move|Extend/ })).toHaveCount(0);
+  // Reject, offers and interviews come with the tickets that build them
+  await expect(page.getByRole("button", { name: /Reject|Extend/ })).toHaveCount(0);
 
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download Pat_Kim_Resume.pdf" }).click();
@@ -43,6 +43,27 @@ test("a recruiter opens a posting's applicants by stage and reviews one applicat
 
   await page.getByRole("link", { name: new RegExp(`${posting.title} · Applied stage`) }).click();
   await expect(page.getByRole("heading", { level: 1, name: posting.title })).toBeVisible();
+});
+
+test("a recruiter moves an application to the next stage with an internal note", async ({ page, request }) => {
+  const cast = new Cast();
+  await postingByApi(request, cast, "Ward Clerk", true, true);
+  await applyByApi(request, cast, cast.person("Kim"), cast.posting("Ward Clerk"));
+
+  await logIn(page, ACCOUNTS.recruiter, "/recruiter/postings");
+  await page.getByRole("link", { name: "Applicants of Ward Clerk" }).click();
+  await page.getByRole("link", { name: "Open Kim Tester" }).click();
+
+  await page.getByRole("button", { name: "Move to Screening" }).click();
+  const dialog = page.getByRole("dialog", { name: "Move Kim Tester to Screening?" });
+  await dialog.getByLabel(/Internal note/).fill("Phone number checked.");
+  await dialog.getByRole("button", { name: "Move to Screening" }).click();
+
+  await expect(page.getByRole("heading", { level: 1, name: "Kim Tester" })).toBeVisible();
+  const history = page.getByRole("heading", { name: "Stage history" }).locator("xpath=ancestor::section[1]");
+  await expect(history.getByRole("listitem").last()).toContainText("Screening");
+  await expect(history.getByRole("listitem").last()).toContainText("Note: “Phone number checked.”");
+  await expect(page.getByRole("button", { name: "Move to Interview" })).toBeVisible();
 });
 
 test("a posting that took no applications says so", async ({ page, request }) => {
