@@ -71,7 +71,135 @@ describe("RecruiterApplicationReview", () => {
     render(<RecruiterApplicationReview token="t" applicationId={31} />);
 
     await screen.findByRole("heading", { name: "Jordan Lee" });
-    expect(screen.queryByRole("button", { name: /Reject|Move|offer|interview/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Move|offer|interview/i })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Reject" }).length).toBeGreaterThan(0);
+  });
+
+  describe("rejecting", () => {
+    const rejected = {
+      ...answer,
+      stage: "REJECTED",
+      history: [
+        { stage: "APPLIED", date: "2026-10-09", recruiter: null, note: null },
+        { stage: "INTERVIEW", date: "2026-10-20", recruiter: "Riley Chen", note: null },
+        { stage: "REJECTED", date: "2026-10-22", recruiter: "Riley Chen", note: "Thank you for your time." },
+      ],
+    };
+
+    it("sends the stage it saw, the reason and the comment, then shows the rejection and no more actions", async () => {
+      fetchMock.mockResolvedValueOnce(reply(200, answer)).mockResolvedValueOnce(reply(200, rejected));
+      const user = userEvent.setup();
+      render(<RecruiterApplicationReview token="t" applicationId={31} />);
+
+      await user.click((await screen.findAllByRole("button", { name: "Reject" }))[0]);
+      const dialog = within(screen.getByRole("dialog", { name: "Reject Jordan Lee's application?" }));
+      await user.selectOptions(dialog.getByLabelText("Reason"), "Another candidate was selected");
+      await user.type(dialog.getByLabelText(/Comment for the applicant/), "Thank you for your time.");
+      await user.click(dialog.getByRole("button", { name: "Reject application" }));
+
+      const [url, init] = fetchMock.mock.calls[1];
+      expect(url).toContain("/api/recruiter/applications/31/reject");
+      expect(JSON.parse(init.body)).toEqual({
+        fromStage: "INTERVIEW",
+        reason: "Another candidate was selected",
+        comment: "Thank you for your time.",
+      });
+      expect(init.headers.Authorization).toBe("Bearer t");
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      expect(screen.queryByRole("button", { name: "Reject" })).not.toBeInTheDocument();
+      const history = within(screen.getByRole("heading", { name: "Stage history" }).closest("section")!);
+      expect(history.getByText("Note: “Thank you for your time.”")).toBeInTheDocument();
+      expect(history.getByText("Rejected")).toBeInTheDocument();
+    });
+
+    it("offers the five reasons of the fixed list", async () => {
+      fetchMock.mockResolvedValueOnce(reply(200, answer));
+      const user = userEvent.setup();
+      render(<RecruiterApplicationReview token="t" applicationId={31} />);
+
+      await user.click((await screen.findAllByRole("button", { name: "Reject" }))[0]);
+
+      const options = within(screen.getByLabelText("Reason")).getAllByRole("option");
+      expect(options.map((option) => option.textContent)).toEqual([
+        "Choose a reason",
+        "Does not meet the requirements",
+        "Another candidate was selected",
+        "Interview outcome",
+        "Position no longer available",
+        "Other",
+      ]);
+    });
+
+    it("asks for a reason first and sends nothing until one is chosen", async () => {
+      fetchMock.mockResolvedValueOnce(reply(200, answer));
+      const user = userEvent.setup();
+      render(<RecruiterApplicationReview token="t" applicationId={31} />);
+
+      await user.click((await screen.findAllByRole("button", { name: "Reject" }))[0]);
+      await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Reject application" }));
+
+      expect(within(screen.getByRole("dialog")).getByText("Choose a reason.")).toBeInTheDocument();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("sends no comment when none is typed, and Cancel closes the dialog without rejecting", async () => {
+      fetchMock.mockResolvedValueOnce(reply(200, answer)).mockResolvedValueOnce(reply(200, rejected));
+      const user = userEvent.setup();
+      render(<RecruiterApplicationReview token="t" applicationId={31} />);
+
+      await user.click((await screen.findAllByRole("button", { name: "Reject" }))[0]);
+      await user.click(screen.getByRole("button", { name: "Cancel" }));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      await user.click((await screen.findAllByRole("button", { name: "Reject" }))[0]);
+      await user.selectOptions(screen.getByLabelText("Reason"), "Other");
+      await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Reject application" }));
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+      expect(JSON.parse(fetchMock.mock.calls[1][1].body).comment).toBeNull();
+    });
+
+    it("warns that rejecting at the Offer stage rescinds the offer, and only there", async () => {
+      fetchMock.mockResolvedValueOnce(reply(200, { ...answer, stage: "OFFER" }));
+      const user = userEvent.setup();
+      const { unmount } = render(<RecruiterApplicationReview token="t" applicationId={31} />);
+      await user.click((await screen.findAllByRole("button", { name: "Reject" }))[0]);
+      expect(within(screen.getByRole("dialog")).getByText(/rescinds the offer/)).toBeInTheDocument();
+      unmount();
+
+      fetchMock.mockResolvedValueOnce(reply(200, answer));
+      render(<RecruiterApplicationReview token="t" applicationId={31} />);
+      await user.click((await screen.findAllByRole("button", { name: "Reject" }))[0]);
+      expect(within(screen.getByRole("dialog")).queryByText(/rescinds the offer/)).not.toBeInTheDocument();
+    });
+
+    it("explains a refusal because the application has moved since, and shows where it is now", async () => {
+      fetchMock
+        .mockResolvedValueOnce(reply(200, answer))
+        .mockResolvedValueOnce(
+          reply(409, { currentStage: "OFFER", message: "This application is no longer at the Interview stage. It is at Offer." }),
+        )
+        .mockResolvedValueOnce(reply(200, { ...answer, stage: "OFFER" }));
+      const user = userEvent.setup();
+      render(<RecruiterApplicationReview token="t" applicationId={31} />);
+
+      await user.click((await screen.findAllByRole("button", { name: "Reject" }))[0]);
+      await user.selectOptions(screen.getByLabelText("Reason"), "Other");
+      await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Reject application" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("It is at Offer.");
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(screen.getByText("Offer", { selector: "span" })).toBeInTheDocument();
+    });
+
+    it("offers no Reject for an application that is no longer active", async () => {
+      fetchMock.mockResolvedValueOnce(reply(200, rejected));
+
+      render(<RecruiterApplicationReview token="t" applicationId={31} />);
+
+      await screen.findByRole("heading", { name: "Jordan Lee" });
+      expect(screen.queryByRole("button", { name: "Reject" })).not.toBeInTheDocument();
+    });
   });
 
   describe("moving to the next stage", () => {
