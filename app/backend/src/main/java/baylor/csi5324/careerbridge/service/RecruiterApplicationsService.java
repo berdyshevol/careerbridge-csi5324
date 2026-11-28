@@ -4,6 +4,7 @@ import baylor.csi5324.careerbridge.model.Application;
 import baylor.csi5324.careerbridge.model.ApplicationStatus;
 import baylor.csi5324.careerbridge.model.JobPosting;
 import baylor.csi5324.careerbridge.model.NotificationType;
+import baylor.csi5324.careerbridge.model.OfferStatus;
 import baylor.csi5324.careerbridge.model.Organization;
 import baylor.csi5324.careerbridge.model.Recruiter;
 import baylor.csi5324.careerbridge.model.ResumeSnapshot;
@@ -103,6 +104,43 @@ public class RecruiterApplicationsService {
         notificationService.notify(application.getApplicant(), NotificationType.STAGE_CHANGE,
                 "Your application for " + application.getJobPosting().getTitle() + " moved to "
                         + next.getLabel() + ".");
+        return reviewOf(application);
+    }
+
+    // CO-14.3. Rejecting is final (A8) and frees the applicant's slot (BR-4), so it is refused for an application
+    // that is no longer active; at the Offer stage it rescinds the offer. The comment is for the applicant.
+    @Transactional
+    public ApplicationReview rejectApplication(String recruiterEmail, Long applicationId,
+                                               ApplicationStatus fromStage, String reason, String comment) {
+        Application application = applicationRepository.findByIdForUpdate(applicationId)
+                .filter(found -> actsFor(recruiterEmail, found.getJobPosting().getOrganization()))
+                .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
+        ApplicationStatus current = application.getApplicationStatus();
+        if (current != fromStage || !current.isActive()) {
+            throw new ApplicationActionRefusedException(current, current.isActive()
+                    ? "This application is no longer at the " + fromStage.getLabel() + " stage. It is at "
+                    + current.getLabel() + "."
+                    : "This application is " + current.getLabel().toLowerCase() + " and cannot be rejected.");
+        }
+        if (reason == null || !RejectionReasons.ALL.contains(reason)) {
+            throw new RejectionReasonInvalidException();
+        }
+        String trimmed = comment == null || comment.isBlank() ? null : comment.strip();
+        if (trimmed != null && trimmed.length() > StatusHistoryEntry.NOTE_LIMIT) {
+            throw new StageNoteTooLongException("comment", StatusHistoryEntry.NOTE_LIMIT);
+        }
+
+        Recruiter recruiter = recruiterRepository.findByEmailIgnoreCase(recruiterEmail).orElseThrow();
+        application.setApplicationStatus(ApplicationStatus.REJECTED);
+        application.setRejectionReason(reason);
+        if (application.getOffer() != null && application.getOffer().getStatus() == OfferStatus.PENDING) {
+            application.getOffer().setStatus(OfferStatus.RESCINDED);
+        }
+        application.getStatusHistory().add(
+                StatusHistoryEntry.advancedBy(ApplicationStatus.REJECTED, LocalDate.now(clock), recruiter, trimmed));
+        notificationService.notify(application.getApplicant(), NotificationType.REJECTION,
+                "Your application for " + application.getJobPosting().getTitle() + " was not taken further. Reason: "
+                        + reason + "." + (trimmed == null ? "" : " " + trimmed));
         return reviewOf(application);
     }
 

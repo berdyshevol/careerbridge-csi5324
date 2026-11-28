@@ -11,6 +11,8 @@ import baylor.csi5324.careerbridge.service.ApplicationReview;
 import baylor.csi5324.careerbridge.service.PostingApplicants;
 import baylor.csi5324.careerbridge.service.PostingNotFoundException;
 import baylor.csi5324.careerbridge.service.RecruiterApplicationsService;
+import baylor.csi5324.careerbridge.service.RejectionReasonInvalidException;
+import baylor.csi5324.careerbridge.service.StageNoteTooLongException;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
@@ -20,6 +22,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -199,5 +202,79 @@ class RecruiterApplicantsControllerTest {
                 .andExpect(status().isBadRequest());
 
         verify(service, never()).advanceApplication(any(), any(), any(), any());
+    }
+
+    @Test
+    void rejectingAnApplicationIsA200WithTheRejectedStageAndTheRecordedReason() throws Exception {
+        baylor.csi5324.careerbridge.model.Applicant jordan = new baylor.csi5324.careerbridge.model.Applicant();
+        jordan.setFirstName("Jordan");
+        jordan.setLastName("Lee");
+        baylor.csi5324.careerbridge.model.Recruiter riley = new baylor.csi5324.careerbridge.model.Recruiter();
+        riley.setFirstName("Riley");
+        riley.setLastName("Chen");
+        when(service.rejectApplication(RECRUITER, 31L, ApplicationStatus.APPLIED, "Other", "Thank you."))
+                .thenReturn(new ApplicationReview(31L, 7L, "Data Analyst", "Jordan Lee",
+                        ApplicationStatus.REJECTED, jordan, new ResumeSnapshot("cv.pdf", "application/pdf", 1L),
+                        List.of(new StatusHistoryEntry(ApplicationStatus.APPLIED, LocalDate.of(2026, 10, 9)),
+                                StatusHistoryEntry.advancedBy(ApplicationStatus.REJECTED,
+                                        LocalDate.of(2026, 10, 14), riley, "Thank you."))));
+
+        mockMvc.perform(post("/api/recruiter/applications/31/reject").principal(() -> RECRUITER)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fromStage\":\"APPLIED\",\"reason\":\"Other\",\"comment\":\"Thank you.\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stage").value("REJECTED"))
+                .andExpect(jsonPath("$.history[1].recruiter").value("Riley Chen"));
+    }
+
+    @Test
+    void aRefusedRejectionIsA409WithTheCurrentStageAndTheExplanation() throws Exception {
+        when(service.rejectApplication(any(), any(), any(), any(), any())).thenThrow(
+                new ApplicationActionRefusedException(ApplicationStatus.SCREENING, "It is at Screening."));
+
+        mockMvc.perform(post("/api/recruiter/applications/31/reject").principal(() -> RECRUITER)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fromStage\":\"APPLIED\",\"reason\":\"Other\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.currentStage").value("SCREENING"))
+                .andExpect(jsonPath("$.message").value("It is at Screening."));
+    }
+
+    @Test
+    void rejectingAnApplicationNotFoundIsA404() throws Exception {
+        when(service.rejectApplication(any(), any(), any(), any(), any()))
+                .thenThrow(new ApplicationNotFoundException(99L));
+
+        mockMvc.perform(post("/api/recruiter/applications/99/reject").principal(() -> RECRUITER)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fromStage\":\"APPLIED\",\"reason\":\"Other\"}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void aReasonOutsideTheListOrACommentThatIsTooLongIsA400() throws Exception {
+        when(service.rejectApplication(any(), any(), any(), eq("Posting closed"), any()))
+                .thenThrow(new RejectionReasonInvalidException());
+        when(service.rejectApplication(any(), any(), any(), eq("Other"), eq("long")))
+                .thenThrow(new StageNoteTooLongException("comment", 1000));
+
+        mockMvc.perform(post("/api/recruiter/applications/31/reject").principal(() -> RECRUITER)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fromStage\":\"APPLIED\",\"reason\":\"Posting closed\"}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/recruiter/applications/31/reject").principal(() -> RECRUITER)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fromStage\":\"APPLIED\",\"reason\":\"Other\",\"comment\":\"long\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string("The comment is longer than 1000 characters."));
+    }
+
+    @Test
+    void rejectingWithoutTheStageTheRecruiterSawIsA400AndRejectsNothing() throws Exception {
+        mockMvc.perform(post("/api/recruiter/applications/31/reject").principal(() -> RECRUITER)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Other\"}"))
+                .andExpect(status().isBadRequest());
+
+        verify(service, never()).rejectApplication(any(), any(), any(), any(), any());
     }
 }
