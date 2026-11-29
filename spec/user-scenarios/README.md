@@ -211,7 +211,7 @@ up on its own, except:
 | UC-09 | 3a.2: the new organization is in Pending Approval; the search by website domain | The request's type, a new organization, shows it was created; its own status is UC-10's to show. Every lookup searches by name; `MembershipServiceTest` covers the search. |
 | UC-09 | 7a: the Notification Service is unavailable; the alert and confirmation of step 7 | No mail service exists yet. |
 | UC-10 | 2a: the queue is empty | Other requests are always waiting on a shared database. |
-| UC-10 | 5a and 5b: the notice to the requester; 7a: the Notification Service is unavailable | No mail service exists yet. The scenarios show the reason and the question where the requester meets them, on logging in. |
+| UC-10 | Step 7, 5a and 5b: the notice to the requester; 7a: the Notification Service is unavailable | No mail service exists yet. The scenarios show the reason and the question where the requester meets them, on logging in. |
 | UC-10 | 6a: the request was cancelled by the requester after step 3 | The same answer, the request's current status, as for a request decided in another session; `MembershipApprovalServiceTest` checks both. |
 | UC-10 | Every decision is logged with who decided, when and why (special requirement) | The decision is stored with the administrator and the date, but no screen shows them and the audit log is not built yet (SCRUM-201). |
 | UC-10 | Variation 5a: the organization's website opens from the request | The main scenario checks the website is shown as a link; opening it leaves the system. |

@@ -13,6 +13,7 @@ Feature: UC-10 Approve Recruiter/Organization Request
     When the administrator approves the membership in the registered "Freight Co" instead
     Then the administrator is back at the recruiter requests, without the request of "Kim" for "Freight Company"
     And "Freight Company" is not a registered organization
+    And the name "Freight Company" is free for a new organization
     When the administrator logs out
     And "Kim" logs in
     And "Kim" views the organizations they recruit for

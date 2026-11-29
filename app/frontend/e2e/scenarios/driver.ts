@@ -1454,6 +1454,25 @@ export async function registeredOrganizationsNamed(request: APIRequestContext, o
   return organizations.filter((each) => each.name === organization.name).length;
 }
 
+// A record still waiting for approval holds its name (OrganizationRules.rejectDuplicate), so a new
+// registration under the name shows the record is gone
+export async function nameFreeForNewOrganization(request: APIRequestContext, cast: Cast, organization: Organization) {
+  const elsewhere = { ...cast.organization(`${organization.name} elsewhere`), name: organization.name };
+  const registrant = cast.withWorkEmail("Max", elsewhere.domain);
+  const registered = await request.post(`${API}/api/recruiters`, {
+    data: {
+      fullName: registrant.fullName,
+      jobTitle: JOB_TITLE,
+      email: registrant.email,
+      phone: "",
+      password: registrant.password,
+      organization: { name: elsewhere.name, website: elsewhere.website, industry: "", headquarters: "", size: "", description: "" },
+      joinOrganizationId: null,
+    },
+  });
+  return registered.ok();
+}
+
 export async function recruiterRequestsAnswerFor(request: APIRequestContext, cast: Cast, someone: Person) {
   return (await request.get(`${API}/api/admin/requests`, { headers: await cast.token(request, someone) })).status();
 }

@@ -1202,6 +1202,10 @@ Then("{string} is not a registered organization", async ({ request, cast }, orga
   expect(await system.registeredOrganizationsNamed(request, cast.organization(organization))).toBe(0);
 });
 
+Then("the name {string} is free for a new organization", async ({ request, cast }, organization: string) => {
+  expect(await system.nameFreeForNewOrganization(request, cast, cast.organization(organization))).toBeTruthy();
+});
+
 Then("{string} is refused because only an administrator reviews recruiter requests", async ({ page, request, cast }, alias: string) => {
   await system.expectOnlyAdministratorReviewsRequests(page);
   expect(await system.recruiterRequestsAnswerFor(request, cast, cast.person(alias))).toBe(403);
