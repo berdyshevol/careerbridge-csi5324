@@ -1,7 +1,7 @@
 # User scenarios
 
 Acceptance scenarios for UC-01 Search Job Postings, UC-02 Register as Applicant, UC-03 Update
-Applicant Profile, UC-04 Apply for Job, UC-05 Track Application Status, UC-11 Create Job Posting, UC-12 Approve Job Posting, UC-14 Screen Applications (steps
+Applicant Profile, UC-04 Apply for Job, UC-05 Track Application Status, UC-06 Withdraw Application, UC-11 Create Job Posting, UC-12 Approve Job Posting, UC-14 Screen Applications (steps
 1-7 and extensions 3a, 5b and \*a so far) and Log In, written in Gherkin (`.feature` files) and run as end-to-end tests with
 [playwright-bdd](https://github.com/vitalets/playwright-bdd). Every scenario comes from a use case in
 [use-cases.md](../use-cases.md), its main success scenario or one of its extensions, and names the item
@@ -120,6 +120,10 @@ Feature: UC-02 Register as Applicant
 | [An applicant lists only the active or only the terminal applications](applicant-8-view-applications-filtered.feature) | UC-05 extension 2b; minimum scope Applicant 8 |
 | [A withdrawn application shows the date it was withdrawn and offers no further action](applicant-8-view-application-withdrawn.feature) | UC-05 extension 4c; minimum scope Applicant 8 |
 | [An application of another applicant is reported as not found and nothing of it is shown](applicant-8-view-application-not-found.feature) | UC-05 extension \*a, the answer "not found"; minimum scope Applicant 8, permissions by role |
+| [An applicant withdraws an application with a reason, frees its slot and cannot apply to the posting again](applicant-9-withdraw.feature) | UC-06 main success scenario, steps 1-7; minimum scope Applicant 9 |
+| [An applicant who wants to change a submitted application is told it can only be withdrawn](applicant-9-withdraw-instead-of-change.feature) | UC-06 extension 1a; minimum scope Applicant 9 |
+| [An applicant who goes back from withdrawing keeps the application as it was](applicant-9-withdraw-cancelled.feature) | UC-06 extension 3a; minimum scope Applicant 9 |
+| [An application withdrawn in another session while the applicant was confirming is reported as withdrawn and not changed again](applicant-9-withdraw-already-ended.feature) | UC-06 extension 4b, withdrawn in another session; minimum scope Applicant 9, meaningful errors |
 | [A recruiter logs in and reaches only the recruiter's work](recruiter-1-log-in.feature) | Log In; minimum scope Recruiter 1 |
 | [A recruiter sees every posting of the organization, whatever its status, with its applications at each stage](recruiter-3-view-postings.feature) | UC-14 main success scenario, steps 1-2; minimum scope Recruiter 3 (view own postings), permissions by role |
 | [A recruiter reviews one application and sees its resume copy, the applicant's details and its history, and nothing of the applicant's other applications](recruiter-review-application.feature) | UC-14 main success scenario, steps 3-4; minimum-scope item to confirm with Oleg, permissions by role |
@@ -144,13 +148,13 @@ Feature: UC-02 Register as Applicant
 
 **Minimum scope.** Of the items that belong to these use cases, every one has a scenario: Applicant 1
 (register), 2 (log in), 3 (view and update own profile), 4 (browse and search jobs), 5 (view a job's
-details), 6 (submit an application, UC-04), 7 (the resume that goes with an application, uploaded in UC-03) and 8 (view own applications and their status, UC-05), Recruiter 1 and
+details), 6 (submit an application, UC-04), 7 (the resume that goes with an application, uploaded in UC-03) 8 (view own applications and their status, UC-05) and 9 (withdraw an application, UC-06), Recruiter 1 and
 Administrator 1 (log in), Administrator 2 (view users and their roles), and Recruiter 2 (create a job
 posting), 3 (view own postings, UC-14 step 2, and modify them) and 4 (close own postings). Approving a
 posting (UC-12) is not an item of the minimum scope, so its scenarios carry no scope tag. The system-wide
 requirements shown are input validation, meaningful errors,
-authentication and permissions by role. Applicant 9 and the other recruiter and administrator
-items belong to UC-06 to UC-15.
+authentication and permissions by role. The other recruiter and administrator items belong to UC-07
+to UC-15.
 
 **Use cases.** Every main success scenario has a scenario, and so does every extension a scenario can set
 up on its own, except:
@@ -172,6 +176,11 @@ up on its own, except:
 | UC-05 | 5b: an application at Offer | Only UC-15 makes an offer; `e2e/respond-to-offer.spec.ts` uses the sample data. |
 | UC-05 | \*a: that the attempt is recorded | The backend writes it to its log, which a scenario cannot read. The scenario checks the answer "not found" only. |
 | UC-05 | A stage change is visible within 1 minute (special requirement) | The history scenario shows the change at once; a time limit is not something a scenario checks. |
+| UC-06 | Step 5: the reason given is recorded | The backend keeps it (`ApplicationServiceTest` checks it), but no screen or answer shows it, to the applicant or the recruiters. The scenario checks that the recruiters still have the application, as withdrawn. |
+| UC-06 | 4a: the application reached Offer after step 1 | Only UC-15 makes an offer. |
+| UC-06 | 4b: rejected after step 1, including because the posting closed | Rejecting (UC-14 5a) is not built, and filling a posting needs an offer. Shown by "withdrawn in another session", the same refusal. |
+| UC-06 | \*a: the system fails; 6a: the Notification Service is unavailable; step 6: the notices | Needs the backend to fail in the middle of a request; no mail service exists yet. |
+| UC-06 | Recruiters see Withdrawn within 1 minute (special requirement) | The scenario shows it at once; a time limit is not something a scenario checks. |
 | Log In | A recruiter in Pending Approval sees only the request's status | Needs UC-08, not on main yet. |
 | UC-11 | \*a, 2a: the recruiter's memberships | Needs Organization Membership (UC-08 to UC-10), not on main yet. |
 | UC-11 | 3a: start from an earlier posting | Not built. |
