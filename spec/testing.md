@@ -18,8 +18,7 @@ At least one test case per implemented feature, in the template's columns; the A
 left empty until the case has run. Each member writes and runs the cases of their own use cases.
 
 **UC-01 Search Job Postings.** Written and reviewed by Oleg Berdyshev. Claude Code (Anthropic) helped
-draft the cases and match each one to its automated test. All cases were run on November 28, 2026,
-on the branch `oleg/SCRUM-273-search-query-short-name` (JUnit 382, Vitest 367, Playwright 177 passed);
+draft the cases and match each one to its automated test. All cases were run on November 28, 2026 (JUnit 382, Vitest 367, Playwright 177 passed);
 the Actual Result names the test that checked it.
 
 **UC-11 to UC-13, the administrator's list of users (TC-ADM) and the forgotten password of Log In (TC-LI).** Written and reviewed by Zeba Tusnia Towshi. Claude Code (Anthropic) helped
