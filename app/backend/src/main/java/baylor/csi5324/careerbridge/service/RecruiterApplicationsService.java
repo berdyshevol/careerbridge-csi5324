@@ -141,7 +141,7 @@ public class RecruiterApplicationsService {
         return reviewOf(application);
     }
 
-    // CO-14.4. A newly arranged round; the applicant is sent its details, never the interviewers (A12)
+    // CO-14.4, a newly arranged round
     @Transactional
     public ApplicationReview recordInterview(String recruiterEmail, Long applicationId, InterviewDetails details) {
         Application application = lockOwnApplication(recruiterEmail, applicationId);
@@ -196,7 +196,7 @@ public class RecruiterApplicationsService {
         }
     }
 
-    // CO-14.4. The outcome of a round that has taken place; it is never sent to the applicant (A12)
+    // CO-14.4, the outcome of a round that has taken place
     @Transactional
     public ApplicationReview recordInterview(String recruiterEmail, Long applicationId, Long interviewId,
                                              InterviewOutcome outcome, String notes) {

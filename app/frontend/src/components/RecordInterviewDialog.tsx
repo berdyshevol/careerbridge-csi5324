@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import type { NewInterview } from "@/lib/api";
 import FormField from "./FormField";
+import DialogShell from "./DialogShell";
 
-// UC-14 extension 5c: an interview already arranged with the applicant. The applicant is sent the date, time,
-// format and location, not the interviewers (A12).
+// UC-14 extension 5c: the interview was arranged outside the system, so this records it and tells the applicant
 export default function RecordInterviewDialog({
   roundNumber,
   busy,
@@ -22,25 +22,8 @@ export default function RecordInterviewDialog({
   const [location, setLocation] = useState("");
   const [interviewers, setInterviewers] = useState("");
   const [missing, setMissing] = useState<Record<string, string>>({});
-  const dialogRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    dialogRef.current?.focus();
-  }, []);
-
   return (
-    <div
-      ref={dialogRef}
-      role="dialog"
-      aria-labelledby="interview-dialog-title"
-      tabIndex={-1}
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && !busy) {
-          onCancel();
-        }
-      }}
-      className="max-w-md rounded-2xl border border-base-300 bg-base-100 p-5 shadow-md outline-none"
-    >
+    <DialogShell titleId="interview-dialog-title" busy={busy} onCancel={onCancel}>
       <form
         noValidate
         onSubmit={(event) => {
@@ -101,6 +84,6 @@ export default function RecordInterviewDialog({
           </button>
         </div>
       </form>
-    </div>
+    </DialogShell>
   );
 }

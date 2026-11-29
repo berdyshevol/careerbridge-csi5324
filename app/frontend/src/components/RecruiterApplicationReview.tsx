@@ -34,6 +34,8 @@ function fileSize(bytes: number): string {
 
 const card = "flex flex-col gap-3 rounded-2xl border border-base-300 bg-base-100 p-5";
 
+type DialogKind = "advance" | "reject" | "interview" | "outcome";
+
 // The pipeline is fixed (BR-8): from Interview the next step is an offer or a rejection, which other tickets build
 const NEXT_STAGE: Partial<Record<ApplicationReview["stage"], "Screening" | "Interview">> = {
   Applied: "Screening",
@@ -48,7 +50,7 @@ export default function RecruiterApplicationReview({ token, applicationId }: { t
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState("");
   const [downloadError, setDownloadError] = useState("");
-  const [dialog, setDialog] = useState<"advance" | "reject" | "interview" | "outcome" | null>(null);
+  const [dialog, setDialog] = useState<DialogKind | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState("");
 
@@ -162,7 +164,7 @@ export default function RecruiterApplicationReview({ token, applicationId }: { t
 
   const { resume, profile } = review;
   const next = NEXT_STAGE[review.stage];
-  const open = (kind: "advance" | "reject" | "interview" | "outcome") => {
+  const open = (kind: DialogKind) => {
     setActionError("");
     setDialog(kind);
   };

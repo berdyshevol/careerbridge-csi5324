@@ -41,9 +41,7 @@ Figure 25; classes and associations that are not in the figure are listed in sec
   optional comment for the applicant in the same _note_ field; the applicant is sent it in the rejection notice (UC-14 extension 5a). The operation contracts call
   the entries of an application its _statusHistory_.
 - An **Interview**'s _location_ holds a place or a meeting link, and its _interviewers_ are the names the Recruiter
-  types, as one text. Its _outcome_ is Passed, Not passed or No-show, and is empty until the Recruiter records it
-  (UC-14 extension 5c). Outcome and notes are for the organization only (A12, NFR-UC14.3); the applicant sees
-  the round, date, time, format and location, not the interviewers.
+  types, as one optional text. Its _outcome_ is empty until the Recruiter records it (FR-UC14.7, CO-14.4).
 - A **Job Posting**'s _location_ is On-site, Hybrid or Remote (UC-11 step 3), and its
   _employmentType_ is Full-time, Part-time, Internship, Contract or Temporary. The job board
   filters by these same values (UC-01 step 1).

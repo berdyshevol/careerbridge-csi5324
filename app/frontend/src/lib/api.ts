@@ -1050,8 +1050,7 @@ export async function rejectApplication(
 
 export type NewInterview = { scheduledTime: string; format: string; location: string; interviewers: string };
 
-// UC-14 extension 5c, CO-14.4: a newly arranged round; refused (ApplicationActionRefused) if the application is
-// no longer at the Interview stage or already has two rounds
+// CO-14.4, a newly arranged round
 export async function recordInterview(
   token: string,
   applicationId: number,
@@ -1071,8 +1070,7 @@ export async function recordInterview(
   return mapReview(await recruiterRead<RawApplicationReview>(response, (answer) => answer.json()));
 }
 
-// CO-14.4: what came of a round that has taken place. Final, and refused (ApplicationActionRefused) if the round
-// already has an outcome or the application has left the Interview stage
+// CO-14.4, the outcome of a round that has taken place
 export async function recordInterviewOutcome(
   token: string,
   applicationId: number,

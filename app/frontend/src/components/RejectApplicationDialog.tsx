@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { REJECTION_REASONS } from "@/lib/api";
 import { SelectField, TextAreaField } from "./FormField";
+import DialogShell from "./DialogShell";
 
 // UC-14 extension 5a: a reason from the fixed list (A18) and an optional comment the applicant is sent. At the
 // Offer stage the recruiter is first warned that the offer is rescinded.
@@ -22,25 +23,8 @@ export default function RejectApplicationDialog({
   const [reason, setReason] = useState("");
   const [comment, setComment] = useState("");
   const [reasonError, setReasonError] = useState("");
-  const dialogRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    dialogRef.current?.focus();
-  }, []);
-
   return (
-    <div
-      ref={dialogRef}
-      role="dialog"
-      aria-labelledby="reject-dialog-title"
-      tabIndex={-1}
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && !busy) {
-          onCancel();
-        }
-      }}
-      className="max-w-md rounded-2xl border border-base-300 bg-base-100 p-5 shadow-md outline-none"
-    >
+    <DialogShell titleId="reject-dialog-title" busy={busy} onCancel={onCancel}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -95,6 +79,6 @@ export default function RejectApplicationDialog({
           </button>
         </div>
       </form>
-    </div>
+    </DialogShell>
   );
 }

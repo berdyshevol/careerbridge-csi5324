@@ -1,6 +1,5 @@
 package baylor.csi5324.careerbridge.model;
 
-// CO-14.4: what a recruiter records once an interview has taken place; never shown to the applicant (A12)
 public enum InterviewOutcome {
     PASSED("Passed"),
     NOT_PASSED("Not passed"),

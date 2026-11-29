@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { INTERVIEW_OUTCOMES } from "@/lib/api";
 import { SelectField, TextAreaField } from "./FormField";
+import DialogShell from "./DialogShell";
 
-// UC-14 extension 5c: what came of an interview that has taken place. Only this organization sees it (A12).
+// UC-14 extension 5c
 export default function RecordOutcomeDialog({
   roundNumber,
   busy,
@@ -19,25 +20,8 @@ export default function RecordOutcomeDialog({
   const [outcome, setOutcome] = useState("");
   const [notes, setNotes] = useState("");
   const [outcomeError, setOutcomeError] = useState("");
-  const dialogRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    dialogRef.current?.focus();
-  }, []);
-
   return (
-    <div
-      ref={dialogRef}
-      role="dialog"
-      aria-labelledby="outcome-dialog-title"
-      tabIndex={-1}
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && !busy) {
-          onCancel();
-        }
-      }}
-      className="max-w-md rounded-2xl border border-base-300 bg-base-100 p-5 shadow-md outline-none"
-    >
+    <DialogShell titleId="outcome-dialog-title" busy={busy} onCancel={onCancel}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -87,6 +71,6 @@ export default function RecordOutcomeDialog({
           </button>
         </div>
       </form>
-    </div>
+    </DialogShell>
   );
 }

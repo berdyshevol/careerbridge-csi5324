@@ -66,7 +66,7 @@ The requirements below come from the use cases in section 4.2. Each functional r
 
 - **FR-UC14.6:** The system shall let the Recruiter reject an application at any active stage with a reason from the fixed list and an optional comment of at most 1000 characters, warning first that a rejection at the Offer stage rescinds the offer. It shall record the stage, reason, date and Recruiter, and ask the Notification Service to send the applicant the reason and the comment within the time A11 allows for that stage. The system shall refuse a reason outside the list, a comment that is too long, and a rejection from a stage the Recruiter no longer sees (extension 6a). (BR-11, A8, A18; UC-14 extensions 5a, 6a)
 
-- **FR-UC14.7:** At the Interview stage, the system shall let the Recruiter record up to two interview rounds with their date and time, format, location or meeting link and interviewers, and later each round's outcome (Passed, Not passed or No-show) and notes of at most 2000 characters, once per round. For a newly arranged interview it shall ask the Notification Service to send the applicant the date, time, format and location, within the time A11 allows, and never the interviewers, the outcome or the notes. The system shall refuse a record for an application that is not at the Interview stage, a third round, a second outcome for a round, and a record with a missing or too long field. (BR-12, A12, A13; UC-14 extensions 5c, 6a)
+- **FR-UC14.7:** At the Interview stage, the system shall let the Recruiter record up to two interview rounds with their date and time, format, location or meeting link and, optionally, interviewers, and later each round's outcome (Passed, Not passed or No-show) and notes of at most 2000 characters, once per round. For a newly arranged interview it shall ask the Notification Service to send the applicant the date, time, format and location, within the time A11 allows, and never the interviewers, the outcome or the notes. The system shall refuse a record for an application that is not at the Interview stage, a third round, a second outcome for a round, and a record with a missing date and time, format or location, or a field that is too long. (BR-12, A12, A13; UC-14 extensions 5c, 6a)
 
 - **FR-UC14.8:** The system shall let the Recruiter advance several applications together and report any it could not move. (UC-14 extension 5d)
 
@@ -560,7 +560,7 @@ Table 4 traces each functional requirement to the use-case steps it cites, the S
 |FR-UC14.4|UC-14 step 7|advanceApplication(applicationId, fromStage, note)|CO-14.2|
 |FR-UC14.5|UC-14 extension 5b|advanceApplication(applicationId, fromStage, note)|CO-14.2|
 |FR-UC14.6|UC-14 extensions 5a, 6a|rejectApplication(applicationId, fromStage,<br/>reason, comment)|CO-14.3|
-|FR-UC14.7|UC-14 extensions 5c, 6a|recordInterview(applicationId, interviewDetails)|CO-14.4|
+|FR-UC14.7|UC-14 extensions 5c, 6a|recordInterview(applicationId, interviewDetails),<br/>recordInterview(applicationId, interviewId,<br/>outcome, notes)|CO-14.4|
 |FR-UC14.8|UC-14 extension 5d|advanceApplication(applicationId, fromStage, note)|CO-14.2|
 |FR-UC14.9|UC-14 extension *a|reviewApplication(applicationId)|CO-14.1|
 |FR-UC14.10|UC-14 extension 6a|advanceApplication(applicationId, fromStage, note),<br/>rejectApplication(applicationId, fromStage,<br/>reason, comment)|CO-14.2, CO-14.3|

@@ -158,6 +158,26 @@ class RecordInterviewServiceTest {
     }
 
     @Test
+    void acceptsEachFieldAtExactlyItsLimit() {
+        Application application = applicationAt(ApplicationStatus.INTERVIEW);
+
+        service.recordInterview(RECRUITER, application.getApplicationId(),
+                new InterviewDetails(WHEN, "f".repeat(50), "l".repeat(500), "i".repeat(500)));
+        applicationRepository.flush();
+        Interview arranged = applicationRepository.findById(application.getApplicationId()).orElseThrow()
+                .getInterviews().get(0);
+        service.recordInterview(RECRUITER, application.getApplicationId(), arranged.getInterviewId(),
+                InterviewOutcome.PASSED, "n".repeat(2000));
+
+        Interview round = applicationRepository.findById(application.getApplicationId()).orElseThrow()
+                .getInterviews().get(0);
+        assertEquals(50, round.getFormat().length());
+        assertEquals(500, round.getLocation().length());
+        assertEquals(500, round.getInterviewers().length());
+        assertEquals(2000, round.getNotes().length());
+    }
+
+    @Test
     void handsTheApplicantAPendingNoticeWithWhenAndWhereButNotWhoInterviews() {
         Application application = applicationAt(ApplicationStatus.INTERVIEW);
 

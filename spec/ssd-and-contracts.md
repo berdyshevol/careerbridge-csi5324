@@ -246,7 +246,8 @@ listPostings() is a query that changes nothing, so it has no contract. At step 3
 
 #### CO-14.4: recordInterview
 
-**Operation:** recordInterview(applicationId, interviewDetails)
+**Operation:** recordInterview(applicationId, interviewDetails) for a newly arranged interview, and
+recordInterview(applicationId, interviewId, outcome, notes) for an interview that has taken place
 
 **Cross-references:** UC-14 extension 5c; extensions 6a, 7a; FR-UC14.7
 
@@ -266,7 +267,7 @@ listPostings() is a query that changes nothing, so it has no contract. At step 3
 
 - The application is not at the Interview stage (the current stage is shown, extension 6a), already has two Interviews and a third is being arranged (A13), or the Interview already has an _outcome_: no postcondition holds.
 
-- A new interview lacks its date and time, _format_ or _location_, a text is longer than its limit (_format_ 50, _location_ and _interviewers_ 500, _notes_ 2000 characters), or the _outcome_ is not Passed, Not passed or No-show: no postcondition holds (400).
+- A new interview lacks its date and time, _format_ or _location_ (the _interviewers_ are optional), a text is longer than its limit (_format_ 50, _location_ and _interviewers_ 500, _notes_ 2000 characters), or the _outcome_ is not Passed, Not passed or No-show: no postcondition holds (400).
 
 - The Interview is not one of this Application's: no postcondition holds, and the Recruiter is told it was not found.
 
