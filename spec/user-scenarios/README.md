@@ -1,7 +1,7 @@
 # User scenarios
 
 Acceptance scenarios for UC-01 Search Job Postings, UC-02 Register as Applicant, UC-03 Update
-Applicant Profile, UC-04 Apply for Job, UC-05 Track Application Status, UC-06 Withdraw Application, UC-08 Register Recruiter and Organization, UC-11 Create Job Posting, UC-12 Approve Job Posting, UC-14 Screen Applications (steps
+Applicant Profile, UC-04 Apply for Job, UC-05 Track Application Status, UC-06 Withdraw Application, UC-08 Register Recruiter and Organization, UC-09 Join Additional Organization, UC-11 Create Job Posting, UC-12 Approve Job Posting, UC-14 Screen Applications (steps
 1-7 and extensions 3a, 5b and \*a so far) and Log In, written in Gherkin (`.feature` files) and run as end-to-end tests with
 [playwright-bdd](https://github.com/vitalets/playwright-bdd). Every scenario comes from a use case in
 [use-cases.md](../use-cases.md), its main success scenario or one of its extensions, and names the item
@@ -131,6 +131,11 @@ Feature: UC-02 Register as Applicant
 | [A recruiter registration is refused when an account already exists for the email](recruiter-register-email-taken.feature) | UC-08 extension 4b; meaningful errors |
 | [A visitor who enters an organization that is already registered asks to join it instead](recruiter-register-organization-taken.feature) | UC-08 extension 4c |
 | [A work email outside the organization's website is accepted but flagged for the administrator's closer review](recruiter-register-domain-mismatch.feature) | UC-08 extension 4d |
+| [An approved recruiter asks to join another registered organization and the request waits for the administrator](recruiter-join-organization.feature) | UC-09 main success scenario, steps 1-8 |
+| [A recruiter cancels a pending request to join and it leaves the administrator's queue](recruiter-join-organization-cancelled.feature) | UC-09 extension \*a |
+| [A recruiter registers an organization that is not listed and asks to join it](recruiter-join-organization-new.feature) | UC-09 extension 3a |
+| [A recruiter who asks to join an organization they already belong to is told so](recruiter-join-organization-already-member.feature) | UC-09 extension 6a; meaningful errors |
+| [A second request to join an organization shows the pending one and creates nothing new](recruiter-join-organization-already-pending.feature) | UC-09 extension 6b; meaningful errors |
 | [A recruiter logs in and reaches only the recruiter's work](recruiter-1-log-in.feature) | Log In; minimum scope Recruiter 1 |
 | [A recruiter sees every posting of the organization, whatever its status, with its applications at each stage](recruiter-3-view-postings.feature) | UC-14 main success scenario, steps 1-2; minimum scope Recruiter 3 (view own postings), permissions by role |
 | [A recruiter reviews one application and sees its resume copy, the applicant's details and its history, and nothing of the applicant's other applications](recruiter-review-application.feature) | UC-14 main success scenario, steps 3-4; minimum-scope item to confirm with Oleg, permissions by role |
@@ -158,7 +163,7 @@ Feature: UC-02 Register as Applicant
 details), 6 (submit an application, UC-04), 7 (the resume that goes with an application, uploaded in UC-03), 8 (view own applications and their status, UC-05) and 9 (withdraw an application, UC-06), Recruiter 1 and
 Administrator 1 (log in), Administrator 2 (view users and their roles), and Recruiter 2 (create a job
 posting), 3 (view own postings, UC-14 step 2, and modify them) and 4 (close own postings). Approving a
-posting (UC-12) and registering a recruiter (UC-08) are not items of the minimum scope, so their scenarios carry
+posting (UC-12), registering a recruiter (UC-08) and joining another organization (UC-09) are not items of the minimum scope, so their scenarios carry
 no scope tag. The system-wide
 requirements shown are input validation, meaningful errors,
 authentication and permissions by role. The other recruiter and administrator items belong to UC-07
@@ -194,6 +199,8 @@ up on its own, except:
 | UC-08 | 6a: the verification link has expired | A scenario cannot move the clock; `VerifyEmail.test.tsx` and the backend's tests check it. |
 | UC-08 | 7a: the Notification Service is unavailable; the alert and emails of steps 5 and 7 | No mail service exists yet. |
 | UC-08 | The request is in the queue within 1 minute (special requirement); 3a: a logo | The scenario finds it at once; no logo upload is built. |
+| UC-09 | Postcondition: no access to the organization's postings and applications until approved; the special requirements on one organization at a time | The switch between a recruiter's organizations is not built (`RecruiterOrganization` says so), so a scenario has no second view to compare. |
+| UC-09 | 7a: the Notification Service is unavailable; the alert and confirmation of step 7 | No mail service exists yet. |
 | UC-11 | \*a: the membership is revoked before step 6; 2a: a recruiter of several organizations chooses one | No endpoint revokes a membership, and the step that asks which organization is not built. |
 | UC-11 | 3a: start from an earlier posting | Not built. |
 | UC-11 | 5a: other missing or invalid fields | Shown by "no title", the same refusal of the same request. |
