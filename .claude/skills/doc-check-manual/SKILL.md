@@ -24,13 +24,21 @@ browser instead.
 Never the live site, never the shared Neon database. Use free ports, so another app on 3000 or
 8080 is not what you test (`lsof -i :3100 -i :8180`; pick others if busy):
 
-- Backend: always the in-memory H2 database with the demo data the manual describes. The three
-  variables win over `app/backend/.env`, so it does not matter whether that file exists, and every
-  demo account logs in with the demo password of app/README.md.
+- No `app/backend/.env`: the in-memory H2 database with the demo data the manual describes. Every
+  demo account logs in with `Baylor@2026` (app/README.md).
 
   ```bash
-  cd app/backend && DATABASE_URL=jdbc:h2:mem:careerbridge DATABASE_USERNAME=sa DATABASE_PASSWORD= \
-    PORT=8180 FRONTEND_ORIGINS=http://localhost:3100 ./mvnw -q spring-boot:run
+  cd app/backend && PORT=8180 FRONTEND_ORIGINS=http://localhost:3100 ./mvnw -q spring-boot:run
+  ```
+
+- With `app/backend/.env`: the way the end-to-end tests start it (`playwright.config.ts`), a fresh
+  database from the test classpath. The demo accounts log in with the test password of
+  `app/backend/src/test/resources/config/application.properties`; demo postings are switched on
+  here because the walk needs them.
+
+  ```bash
+  cd app/backend && PORT=8180 FRONTEND_ORIGINS=http://localhost:3100 ./mvnw -q spring-boot:test-run \
+    -Dspring-boot.run.arguments=--careerbridge.demo.postings=true
   ```
 
 - Frontend: `cd app/frontend && NEXT_PUBLIC_API_URL=http://localhost:8180 npx next dev -p 3100`.
@@ -62,9 +70,7 @@ applicant (§12.3), recruiter (§12.4), administrator (§12.5). Give each:
 
 Stop both servers: stop the background jobs you started, or kill only the processes listening on
 the ports, `lsof -ti tcp:8180 -ti tcp:3100 -sTCP:LISTEN | xargs kill` (without `-sTCP:LISTEN`
-it also kills clients connected to them, such as a browser). The backend's Java process can hold
-its port for a few seconds after the kill: check again until `lsof -i :3100 -i :8180` shows
-nothing, and kill what is still listening. Report:
+it also kills clients connected to them, such as a browser). Check the ports are free. Report:
 the label check, then per role the mismatches with the proposed text, then what could not be
 checked and why. Ask "Shall I make these changes to spec/user-manual.md?". On a yes, hand them to
 the `implement-task` skill.
