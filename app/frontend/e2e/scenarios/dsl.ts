@@ -923,10 +923,11 @@ Given(
 );
 
 Given(
-  "a recruiter {string} of a new organization {string} has registered and confirmed the work email",
-  async ({ request, cast }, alias: string, organization: string) => {
+  /^a recruiter "([^"]*)" of a new organization "([^"]*)" has registered and confirmed (?:the|a) work email( at another domain)?$/,
+  async ({ request, cast }, alias: string, organization: string, elsewhere?: string) => {
     const registered = cast.organization(organization);
-    await system.registerRecruiterByApi(request, cast, cast.withWorkEmail(alias, registered.domain), registered, false);
+    const recruiter = cast.withWorkEmail(alias, elsewhere ? "mail.example" : registered.domain);
+    await system.registerRecruiterByApi(request, cast, recruiter, registered, false);
   },
 );
 
@@ -996,7 +997,7 @@ const REQUEST_TYPES = {
   "to join": "NEW_RECRUITER_EXISTING_ORGANIZATION",
   "to join, as an additional organization,": "ADDITIONAL_ORGANIZATION",
   "for an additional new organization": "ADDITIONAL_NEW_ORGANIZATION",
-};
+} as const;
 
 Then(
   /^the administrator has the request of "(.*)" (for a new organization|to join, as an additional organization,|to join|for an additional new organization) "(.*)" waiting for approval(, flagged for closer review)?$/,
@@ -1072,3 +1073,141 @@ Then(
     expect(await system.recruiterRequestsOf(request, cast, cast.person(alias), cast.organization(organization))).toEqual([]);
   },
 );
+
+
+// UC-10 Approve Recruiter/Organization Request
+
+Given(
+  /^the request of "(.*)" for "(.*)" has been approved(?: in another session)?$/,
+  async ({ request, cast }, alias: string, organization: string) => {
+    await system.approveRequestByApi(request, cast, cast.person(alias), cast.organization(organization));
+  },
+);
+
+Given(
+  "a recruiter {string} of a new organization {string} at the website of {string} has registered and confirmed the work email",
+  async ({ request, cast }, alias: string, organization: string, other: string) => {
+    const registered = cast.organizationAtWebsiteOf(organization, other);
+    await system.registerRecruiterByApi(request, cast, cast.withWorkEmail(alias, registered.domain), registered, false);
+  },
+);
+
+When("the administrator opens the recruiter requests", async ({ page }) => {
+  await system.openRecruiterRequests(page);
+});
+
+When("{string} asks to review the recruiter requests", async ({ page }, _alias: string) => {
+  await system.openRecruiterRequests(page);
+});
+
+When("the administrator selects the request of {string} for {string}", async ({ page, cast }, alias: string, organization: string) => {
+  await system.selectRequestOnScreen(page, cast.person(alias), cast.organization(organization));
+});
+
+When("the administrator approves the request", async ({ page }) => {
+  await system.approveRequestOnScreen(page);
+});
+
+When("the administrator approves the membership in the registered {string} instead", async ({ page, cast }, organization: string) => {
+  await system.approveMembershipInsteadOnScreen(page, cast.organization(organization));
+});
+
+When("the administrator denies the request without a reason", async ({ page }) => {
+  await system.denyRequestOnScreen(page, "");
+});
+
+When("the administrator denies the request with the reason {string}", async ({ page }, reason: string) => {
+  await system.denyRequestOnScreen(page, reason);
+});
+
+When("the administrator asks for more information: {string}", async ({ page }, question: string) => {
+  await system.askForInformationOnScreen(page, question);
+});
+
+When("the administrator logs out", async ({ page }) => {
+  await system.logOutOnScreen(page);
+});
+
+When("{string} tries to log in", async ({ page, cast }, alias: string) => {
+  const recruiter = cast.person(alias);
+  await system.tryToLogIn(page, recruiter.email, recruiter.password);
+});
+
+When("{string} views the organizations they recruit for", async ({ page }, _alias: string) => {
+  await system.openMemberships(page);
+});
+
+Then(
+  /^the request of "(.*)" (for a new organization|to join, as an additional organization,|to join|for an additional new organization) "(.*)" is listed with its submission date(, flagged for closer review)?$/,
+  async ({ page, cast }, alias: string, kind: keyof typeof REQUEST_TYPES, organization: string, flagged?: string) => {
+    await system.expectRequestListed(page, cast.person(alias), cast.organization(organization), REQUEST_TYPES[kind], Boolean(flagged));
+  },
+);
+
+Then(
+  "the request of {string} for {string} is listed before the request of {string} for {string}",
+  async ({ page, cast }, first: string, firstOrganization: string, second: string, secondOrganization: string) => {
+    await system.expectRequestListedBefore(
+      page,
+      [cast.person(first), cast.organization(firstOrganization)],
+      [cast.person(second), cast.organization(secondOrganization)],
+    );
+  },
+);
+
+Then(
+  "the administrator is shown the work email, job title and memberships of {string} and the website of {string}",
+  async ({ page, cast }, alias: string, organization: string) => {
+    await system.expectRequestDetails(page, cast.person(alias), cast.organization(organization));
+  },
+);
+
+Then(
+  "the administrator is back at the recruiter requests, without the request of {string} for {string}",
+  async ({ page, cast }, alias: string, organization: string) => {
+    await system.expectBackAtRequestsWithout(page, cast.person(alias), cast.organization(organization));
+  },
+);
+
+Then(
+  "the request of {string} for {string} is still waiting, marked as information requested",
+  async ({ page, cast }, alias: string, organization: string) => {
+    await system.expectInformationRequested(page, cast.person(alias), cast.organization(organization));
+  },
+);
+
+Then("the administrator is told that a reason is required", async ({ page }) => {
+  await system.expectReasonRequired(page);
+});
+
+Then(
+  "the administrator is offered to approve the membership in the registered {string} instead",
+  async ({ page, cast }, organization: string) => {
+    await system.expectMembershipInsteadOffered(page, cast.organization(organization));
+  },
+);
+
+Then("the administrator is told that the request is already approved and nothing changes", async ({ page }) => {
+  await system.expectAlreadyDecided(page, "Approved");
+});
+
+Then("{string} is told that the request was denied because {string}", async ({ page }, _alias: string, reason: string) => {
+  await system.expectDeniedLogIn(page, reason);
+});
+
+Then("{string} is told that the administrator asks {string}", async ({ page }, _alias: string, question: string) => {
+  await system.expectAskedLogIn(page, question);
+});
+
+Then("{string} is a registered organization", async ({ request, cast }, organization: string) => {
+  expect(await system.registeredOrganizationsNamed(request, cast.organization(organization))).toBe(1);
+});
+
+Then("{string} is not a registered organization", async ({ request, cast }, organization: string) => {
+  expect(await system.registeredOrganizationsNamed(request, cast.organization(organization))).toBe(0);
+});
+
+Then("{string} is refused because only an administrator reviews recruiter requests", async ({ page, request, cast }, alias: string) => {
+  await system.expectOnlyAdministratorReviewsRequests(page);
+  expect(await system.recruiterRequestsAnswerFor(request, cast, cast.person(alias))).toBe(403);
+});
