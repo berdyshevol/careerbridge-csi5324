@@ -226,6 +226,21 @@ class AdvanceApplicationServiceTest {
         assertEquals("Recruiter", entry.getRecruiter().getFirstName());
     }
 
+    @Test
+    void theAnswerToAMoveCarriesTheColleaguesEarlierChangesToo() {
+        Application application = applicationAt(ApplicationStatus.SCREENING);
+        Recruiter casey = recruiterRepository.findByEmailIgnoreCase("recruiter1@example.com").orElseThrow();
+        application.getStatusHistory().add(StatusHistoryEntry.advancedBy(ApplicationStatus.SCREENING,
+                LocalDate.now(clock), casey, null));
+        entityManager.flush();
+        entityManager.clear();
+
+        ApplicationReview review = service.advanceApplication(RECRUITER, application.getApplicationId(),
+                ApplicationStatus.SCREENING, null);
+
+        review.history().forEach(entry -> assertTrue(Hibernate.isInitialized(entry.getRecruiter())));
+    }
+
     private Application applicationAt(ApplicationStatus status) {
         Application application = new Application(applicant(), analyst,
                 new ResumeSnapshot("cv.pdf", "application/pdf", 1024L), LocalDate.now());

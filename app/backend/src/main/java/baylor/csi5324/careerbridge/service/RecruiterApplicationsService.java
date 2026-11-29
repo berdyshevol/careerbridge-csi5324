@@ -68,7 +68,9 @@ public class RecruiterApplicationsService {
         return reviewOf(ownApplication(recruiterEmail, applicationId));
     }
 
-    private static ApplicationReview reviewOf(Application application) {
+    // The recruiters of the history are read here, while the session is open: the response is written after it
+    private ApplicationReview reviewOf(Application application) {
+        applicationRepository.withHistoryRecruiters(application);
         return new ApplicationReview(application.getApplicationId(), application.getJobPosting().getJobPostId(),
                 application.getJobPosting().getTitle(), nameOf(application), application.getApplicationStatus(),
                 application.getApplicant(), application.getResumeSnapshot(),
@@ -80,21 +82,11 @@ public class RecruiterApplicationsService {
     @Transactional
     public ApplicationReview advanceApplication(String recruiterEmail, Long applicationId,
                                                 ApplicationStatus fromStage, String note) {
-        // The row is locked before the stage is read, as the applicant's withdraw and offer answers do, so two
-        // moves at once, or a move against a withdrawal, are decided one after the other
-        Application application = applicationRepository.findByIdForUpdate(applicationId)
-                .filter(found -> actsFor(recruiterEmail, found.getJobPosting().getOrganization()))
-                .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
+        Application application = lockOwnApplication(recruiterEmail, applicationId);
         ApplicationStatus current = application.getApplicationStatus();
-        if (current != fromStage) {
-            throw new ApplicationActionRefusedException(current, "This application is no longer at the "
-                    + fromStage.getLabel() + " stage. It is at " + current.getLabel() + ".");
-        }
+        requireStage(current, fromStage);
         ApplicationStatus next = nextStage(current);
-        String trimmed = note == null || note.isBlank() ? null : note.strip();
-        if (trimmed != null && trimmed.length() > StatusHistoryEntry.NOTE_LIMIT) {
-            throw new StageNoteTooLongException(StatusHistoryEntry.NOTE_LIMIT);
-        }
+        String trimmed = cleanNote(note, "note");
 
         Recruiter recruiter = recruiterRepository.findByEmailIgnoreCase(recruiterEmail).orElseThrow();
         application.setApplicationStatus(next);
@@ -112,23 +104,17 @@ public class RecruiterApplicationsService {
     @Transactional
     public ApplicationReview rejectApplication(String recruiterEmail, Long applicationId,
                                                ApplicationStatus fromStage, String reason, String comment) {
-        Application application = applicationRepository.findByIdForUpdate(applicationId)
-                .filter(found -> actsFor(recruiterEmail, found.getJobPosting().getOrganization()))
-                .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
+        Application application = lockOwnApplication(recruiterEmail, applicationId);
         ApplicationStatus current = application.getApplicationStatus();
-        if (current != fromStage || !current.isActive()) {
-            throw new ApplicationActionRefusedException(current, current.isActive()
-                    ? "This application is no longer at the " + fromStage.getLabel() + " stage. It is at "
-                    + current.getLabel() + "."
-                    : "This application is " + current.getLabel().toLowerCase() + " and cannot be rejected.");
+        if (!current.isActive()) {
+            throw new ApplicationActionRefusedException(current,
+                    "This application is " + current.getLabel().toLowerCase() + " and cannot be rejected.");
         }
+        requireStage(current, fromStage);
         if (reason == null || !RejectionReasons.ALL.contains(reason)) {
             throw new RejectionReasonInvalidException();
         }
-        String trimmed = comment == null || comment.isBlank() ? null : comment.strip();
-        if (trimmed != null && trimmed.length() > StatusHistoryEntry.NOTE_LIMIT) {
-            throw new StageNoteTooLongException("comment", StatusHistoryEntry.NOTE_LIMIT);
-        }
+        String trimmed = cleanNote(comment, "comment");
 
         Recruiter recruiter = recruiterRepository.findByEmailIgnoreCase(recruiterEmail).orElseThrow();
         application.setApplicationStatus(ApplicationStatus.REJECTED);
@@ -142,6 +128,29 @@ public class RecruiterApplicationsService {
                 "Your application for " + application.getJobPosting().getTitle() + " was not taken further. Reason: "
                         + reason + "." + (trimmed == null ? "" : " " + trimmed));
         return reviewOf(application);
+    }
+
+    // The row is locked before the stage is read, as the applicant's withdraw and offer answers do, so two
+    // actions at once, or an action against a withdrawal, are decided one after the other
+    private Application lockOwnApplication(String recruiterEmail, Long applicationId) {
+        return applicationRepository.findByIdForUpdate(applicationId)
+                .filter(found -> actsFor(recruiterEmail, found.getJobPosting().getOrganization()))
+                .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
+    }
+
+    private static void requireStage(ApplicationStatus current, ApplicationStatus fromStage) {
+        if (current != fromStage) {
+            throw new ApplicationActionRefusedException(current, "This application is no longer at the "
+                    + fromStage.getLabel() + " stage. It is at " + current.getLabel() + ".");
+        }
+    }
+
+    private static String cleanNote(String text, String what) {
+        String trimmed = text == null || text.isBlank() ? null : text.strip();
+        if (trimmed != null && trimmed.length() > StatusHistoryEntry.NOTE_LIMIT) {
+            throw new StageNoteTooLongException(what, StatusHistoryEntry.NOTE_LIMIT);
+        }
+        return trimmed;
     }
 
     // The pipeline is fixed and its changes are final (BR-8, A8); Interview leads to an offer or a rejection
@@ -165,7 +174,6 @@ public class RecruiterApplicationsService {
     private Application ownApplication(String recruiterEmail, Long applicationId) {
         return applicationRepository.findWithDetailsByApplicationId(applicationId)
                 .filter(found -> actsFor(recruiterEmail, found.getJobPosting().getOrganization()))
-                .map(applicationRepository::withHistoryRecruiters)
                 .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
     }
 

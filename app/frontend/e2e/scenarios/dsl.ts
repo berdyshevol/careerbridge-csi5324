@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 import { createBdd, test as base } from "playwright-bdd";
+import { ACCOUNTS } from "../accounts";
 import * as system from "./driver";
 import { ADMINISTRATOR, Cast } from "./driver";
 
@@ -45,7 +46,7 @@ Given("a recruiter {string} with an active account", async ({ cast }, alias: str
 });
 
 Given("a recruiter {string} of the same organization with an active account", async ({ cast }, alias: string) => {
-  cast.castAsDemoColleague(alias);
+  cast.castAsDemoRecruiter(alias, ACCOUNTS.colleague);
 });
 
 // The administrator is set up with the system, not created by anyone

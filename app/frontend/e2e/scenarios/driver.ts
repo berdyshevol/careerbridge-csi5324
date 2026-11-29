@@ -55,13 +55,8 @@ export class Cast {
   }
 
   // The system cannot create recruiters yet (UC-08), so a recruiter is the demo recruiter
-  castAsDemoRecruiter(alias: string) {
-    this.people.set(alias, fromAccount(ACCOUNTS.recruiter));
-  }
-
-  // A second recruiter of the same organization (BR-14); the demo data has them acting for the same ones as Riley
-  castAsDemoColleague(alias: string) {
-    this.people.set(alias, fromAccount(ACCOUNTS.colleague));
+  castAsDemoRecruiter(alias: string, account = ACCOUNTS.recruiter) {
+    this.people.set(alias, fromAccount(account));
   }
 
   addPosting(alias: string, id: number): Posting {
@@ -656,8 +651,10 @@ export async function expectProfileDetails(page: Page, applicant: Person) {
   await expect(profile.getByText(applicant.email)).toBeVisible();
 }
 
+const stageHistory = (page: Page) => page.getByRole("heading", { name: "Stage history" }).locator("xpath=ancestor::section[1]");
+
 export async function expectApplicationAt(page: Page, stage: string) {
-  const history = page.getByRole("heading", { name: "Stage history" }).locator("xpath=ancestor::section[1]");
+  const history = stageHistory(page);
   await expect(history.getByRole("listitem").last()).toContainText(stage);
 }
 
@@ -716,7 +713,7 @@ export async function moveOnScreen(page: Page, stage: string, note: string) {
 }
 
 export async function expectNoteOnLastStageChange(page: Page, note: string) {
-  const history = page.getByRole("heading", { name: "Stage history" }).locator("xpath=ancestor::section[1]");
+  const history = stageHistory(page);
   await expect(history.getByRole("listitem").last()).toContainText(`${ACCOUNTS.recruiter.name}`);
   await expect(history.getByRole("listitem").last()).toContainText(`Note: “${note}”`);
 }
@@ -764,7 +761,7 @@ export async function rejectApplicationOnScreen(page: Page, reason: string, comm
 }
 
 export async function expectRejectedOnScreen(page: Page) {
-  const history = page.getByRole("heading", { name: "Stage history" }).locator("xpath=ancestor::section[1]");
+  const history = stageHistory(page);
   await expect(history.getByRole("listitem").last()).toContainText("Rejected");
   await expect(page.getByRole("button", { name: /^(Reject|Move to)/ })).toHaveCount(0);
 }
@@ -772,7 +769,7 @@ export async function expectRejectedOnScreen(page: Page) {
 export async function expectStillAtAndNotRejected(page: Page, stage: string) {
   await expect(page.getByRole("main").getByRole("alert")).toContainText(`It is at ${stage}.`);
   await expectApplicationAt(page, stage);
-  const history = page.getByRole("heading", { name: "Stage history" }).locator("xpath=ancestor::section[1]");
+  const history = stageHistory(page);
   await expect(history.getByText("Rejected")).toHaveCount(0);
 }
 

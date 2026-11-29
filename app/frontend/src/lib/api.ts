@@ -1,4 +1,4 @@
-import { STAGES, type ApplicationStage, type Stage } from "./stages";
+import { isActiveStage, type ApplicationStage, type Stage } from "./stages";
 import type { Role, Session } from "./session";
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
@@ -326,7 +326,6 @@ const STAGE_LABELS: Record<string, ApplicationStage> = {
   OFFER_DECLINED: "Offer Declined",
 };
 
-const ACTIVE_STAGES: ReadonlySet<ApplicationStage> = new Set<ApplicationStage>(STAGES);
 
 function stageLabel(status: string): ApplicationStage {
   return STAGE_LABELS[status] ?? "Applied";
@@ -388,7 +387,7 @@ export async function viewApplications(token: string): Promise<Applications> {
   const active: DeskApplication[] = [];
   for (const item of body.applications) {
     const label = stageLabel(item.applicationStatus);
-    const isActive = ACTIVE_STAGES.has(label);
+    const isActive = isActiveStage(label);
     const base = {
       applicationId: item.applicationId,
       postingId: item.postingId,
