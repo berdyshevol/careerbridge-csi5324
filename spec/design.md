@@ -31,7 +31,8 @@ of its name, and location and employment type match exactly. It returns them new
 (FR-UC01.1, FR-UC01.2). The controller turns each posting into a `PublicPosting`, which leaves out
 who approved it and when, the review comment and the organization's account status, and adds the
 moment applications close, so the answer holds no internal data (BR-3). An empty answer is
-extension 2a with no criteria, 2b with criteria.
+extension 2a with no criteria, 2b with criteria. If the database fails (extension \*a), no handler
+catches the exception, and the answer is Spring's 500.
 
 ```mermaid
 sequenceDiagram
@@ -39,15 +40,30 @@ sequenceDiagram
     participant JC as JobPosting<br/>Controller
     participant JS as JobPosting<br/>Service
     participant JR as JobPosting<br/>Repository
+    participant P as :JobPosting
+    participant PP as PublicPosting
 
     V->>JC: GET /api/postings?keyword&location&organization&employmentType<br/>(criteria left blank are left out)
     JC->>JS: searchPostings(criteria)
-    JS->>JR: findByPostStatusAndApplicationDeadline...<br/>(PUBLISHED, today in the latest zone)
-    JR-->>JS: List<JobPosting>, newest first
-    JS->>JS: keep posting.isOpen(now) and<br/>each criterion given, ignoring case
-    JS-->>JC: List<JobPosting>
-    JC->>JC: PublicPosting.of(posting) for each
-    JC-->>V: 200 List<PublicPosting> with their details<br/>(empty: ext. 2a, 2b)
+    JS->>JR: findWithDeadlineFrom(PUBLISHED, today in the latest zone)
+    alt the database fails (ext. *a)
+        JR-->>JS: exception
+        JS-->>JC: exception
+        JC-->>V: 500
+    else rows read
+        JR-->>JS: List<JobPosting>, newest first
+        loop each posting
+            JS->>P: isOpen(now)
+            P-->>JS: boolean
+            JS->>JS: if open, keep it when it matches<br/>each criterion given, ignoring case
+        end
+        JS-->>JC: List<JobPosting>
+        loop each posting
+            JC->>PP: of(posting)
+            PP-->>JC: PublicPosting
+        end
+        JC-->>V: 200 List<PublicPosting> with their details<br/>(empty: ext. 2a, 2b)
+    end
 ```
 
 **Figure 26: SD-1 Search Job Postings (UC-01)**
@@ -844,7 +860,7 @@ the DCD must contain each of them.
 
 | Diagram | Controller method | Service method | Repository calls |
 | --- | --- | --- | --- |
-| SD-1 | `JobPostingController.searchPostings`; `PublicPosting.of` | `JobPostingService.searchPostings`; `JobPosting.isOpen` | `JobPostingRepository.findByPostStatusAndApplicationDeadlineGreaterThanEqualOrderByDatePostedDescJobPostIdDesc` |
+| SD-1 | `JobPostingController.searchPostings`; `PublicPosting.of` | `JobPostingService.searchPostings`; `JobPosting.isOpen` | `JobPostingRepository.findWithDeadlineFrom` |
 | SD-3 | `ApplicationController.startApplication`, `submitApplication` | `ApplicationService.startApplication`, `submitApplication`; `JobPosting.isOpen`; `ResumeSnapshot.of` | `JobPostingRepository.findById`; `ApplicantRepository.findByEmailIgnoreCase`; `ApplicationRepository.findByApplicantAndApplicationStatusIn`, `existsByApplicantAndJobPosting`, `countActiveByApplicant`, `saveAndFlush` |
 | SD-8 | `RegistrationController.register` | `RegistrationService.register`; `LogInService.startSession` | `UserRepository.findByEmailIgnoreCase`, `saveAndFlush` |
 | SD-9 | `ApplicantProfileController.viewProfile`, `updateProfile` | `ApplicantProfileService.viewProfile`, `updateProfile` | `ApplicantRepository.findByEmailIgnoreCase`, `save` |

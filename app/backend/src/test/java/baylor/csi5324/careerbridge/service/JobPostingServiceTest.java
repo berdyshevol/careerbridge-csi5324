@@ -168,6 +168,21 @@ class JobPostingServiceTest {
     }
 
     @Test
+    void searchPostingsWithoutCriteriaReturnsNothingWhenNoPostingIsOpen() {
+        save("Draft Developer", PostStatus.DRAFT, today, today.plusDays(10));
+        save("Expired Developer", PostStatus.PUBLISHED, today.minusDays(20), today.minusDays(1));
+
+        assertEquals(List.of(), titlesFound(null, null, null, null));
+    }
+
+    @Test
+    void searchPostingsReturnsNothingWhenNoOpenPostingMatchesTheCriteria() {
+        save("Backend Developer", PostStatus.PUBLISHED, today, today.plusDays(10));
+
+        assertEquals(List.of(), titlesFound("astronaut", null, null));
+    }
+
+    @Test
     void searchPostingsKeepsAFixedOrderForPostingsOfTheSameDay() {
         save("First approved", PostStatus.PUBLISHED, today, today.plusDays(10));
         save("Second approved", PostStatus.PUBLISHED, today, today.plusDays(10));
