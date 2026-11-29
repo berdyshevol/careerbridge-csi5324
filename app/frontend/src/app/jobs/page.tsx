@@ -5,6 +5,7 @@ import PostingCard from "@/components/PostingCard";
 import { searchCriteria, searchPostings, searchQuery, type JobPosting, type PageQuery } from "@/lib/api";
 import { EMPLOYMENT_TYPES, LOCATIONS } from "@/lib/postingOptions";
 import { serverSession } from "@/lib/serverSession";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 export default async function JobsPage({
@@ -57,7 +58,8 @@ export default async function JobsPage({
         Open job postings
       </PageTitle>
 
-      <form action="/jobs" aria-label="Search criteria" className="card border border-base-300 bg-base-100">
+      {/* Fields keep their old value across a client-side navigation such as Clear; a new key draws them anew */}
+      <form key={search} action="/jobs" aria-label="Search criteria" className="card border border-base-300 bg-base-100">
         <div className="card-body gap-4 p-5">
           <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-4">
             <FormField id="keyword" name="keyword" type="search" label="Keywords" defaultValue={criteria.keyword ?? ""} />
@@ -96,7 +98,12 @@ export default async function JobsPage({
               ))}
             </SelectField>
           </div>
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-2">
+            {search && (
+              <Link href="/jobs" className="btn btn-ghost">
+                Clear
+              </Link>
+            )}
             <button type="submit" className="btn btn-primary">
               Search
             </button>
