@@ -6,7 +6,7 @@ Feature: UC-04 Apply for Job
     Given a recruiter "Riley" with an active account
     And an open posting "Data Analyst"
     And an applicant "Sam" with a resume on file is logged in
-    When "Sam" views "Data Analyst"
+    When "Sam" views the details of "Data Analyst"
     And "Riley" closes "Data Analyst" meanwhile
     And "Sam" asks to apply to "Data Analyst"
     Then "Sam" is told that "Data Analyst" no longer accepts applications

@@ -169,9 +169,7 @@ export async function applyByApi(request: APIRequestContext, cast: Cast, applica
 
 // An applicant who already applied somewhere applies again; the account and resume exist
 export async function applyAgainByApi(request: APIRequestContext, cast: Cast, applicant: Person, posting: Posting) {
-  const applied = await request.post(`${API}/api/postings/${posting.id}/application`, {
-    headers: await cast.token(request, applicant),
-  });
+  const applied = await applicationAnswer(request, cast, applicant, posting);
   expect(applied.ok(), await applied.text()).toBeTruthy();
 }
 
@@ -659,9 +657,16 @@ export async function expectNoApplications(page: Page) {
   await expect(page.getByText("No applications.")).toBeVisible();
 }
 
-async function applicationIdOf(request: APIRequestContext, cast: Cast, applicant: Person, posting?: Posting) {
+async function applicationsOf(request: APIRequestContext, cast: Cast, applicant: Person) {
   const answer = await request.get(`${API}/api/applicant/applications`, { headers: await cast.token(request, applicant) });
-  const { applications }: { applications: { applicationId: number; postingId: number }[] } = await answer.json();
+  expect(answer.ok(), await answer.text()).toBeTruthy();
+  const { applications }: { applications: { applicationId: number; postingId: number; applicationStatus: string }[] } =
+    await answer.json();
+  return applications;
+}
+
+async function applicationIdOf(request: APIRequestContext, cast: Cast, applicant: Person, posting?: Posting) {
+  const applications = await applicationsOf(request, cast, applicant);
   const application = posting ? applications.find((candidate) => candidate.postingId === posting.id) : applications[0];
   expect(application, `${applicant.fullName} has no application to ${posting?.title ?? "any posting"}`).toBeDefined();
   return application!.applicationId;
@@ -734,7 +739,8 @@ export async function expectNoMoveOffered(page: Page) {
 
 const APPLICATION_LIMIT = 5;
 
-async function resumeByApi(request: APIRequestContext, cast: Cast, applicant: Person) {
+export async function registerWithResumeByApi(request: APIRequestContext, cast: Cast, applicant: Person) {
+  await registerByApi(request, applicant);
   const resume = await request.post(`${API}/api/applicant/resume`, {
     headers: await cast.token(request, applicant),
     multipart: { file: { name: RESUME_NAME, mimeType: "application/pdf", buffer: readFileSync(RESUME_PDF) } },
@@ -742,16 +748,13 @@ async function resumeByApi(request: APIRequestContext, cast: Cast, applicant: Pe
   expect(resume.ok(), await resume.text()).toBeTruthy();
 }
 
-export async function registerWithResumeByApi(request: APIRequestContext, cast: Cast, applicant: Person) {
-  await registerByApi(request, applicant);
-  await resumeByApi(request, cast, applicant);
-}
-
 // Each application goes to a posting of its own, which this scenario creates
+const opening = (n: number) => `Opening ${n}`;
+
 export async function activeApplicationsByApi(request: APIRequestContext, cast: Cast, applicant: Person, count: number) {
   for (let n = 1; n <= count; n++) {
-    await postingByApi(request, cast, `Opening ${n}`, true);
-    await applyAgainByApi(request, cast, applicant, cast.posting(`Opening ${n}`));
+    await postingByApi(request, cast, opening(n), true);
+    await applyAgainByApi(request, cast, applicant, cast.posting(opening(n)));
   }
 }
 
@@ -764,10 +767,7 @@ export async function closeByApi(request: APIRequestContext, cast: Cast, posting
 
 // The backend's own answer to an application, whatever the screens offer
 export async function applicationAnswer(request: APIRequestContext, cast: Cast, person: Person, posting: Posting) {
-  const answer = await request.post(`${API}/api/postings/${posting.id}/application`, {
-    headers: await cast.token(request, person),
-  });
-  return answer.status();
+  return request.post(`${API}/api/postings/${posting.id}/application`, { headers: await cast.token(request, person) });
 }
 
 // What the backend says before the form opens; null when nothing stands in the way
@@ -780,10 +780,7 @@ export async function applicationRefusalOf(request: APIRequestContext, cast: Cas
 }
 
 export async function applicationsTo(request: APIRequestContext, cast: Cast, applicant: Person, posting: Posting) {
-  const answer = await request.get(`${API}/api/applicant/applications`, { headers: await cast.token(request, applicant) });
-  expect(answer.ok(), await answer.text()).toBeTruthy();
-  const { applications }: { applications: { postingId: number; applicationStatus: string }[] } = await answer.json();
-  return applications.filter((application) => application.postingId === posting.id);
+  return (await applicationsOf(request, cast, applicant)).filter((application) => application.postingId === posting.id);
 }
 
 const offered = (page: Page, name: string) =>
@@ -874,10 +871,11 @@ export async function expectLimitReached(page: Page) {
   await expect(page.getByRole("main")).toContainText("A slot frees up when you withdraw one");
 }
 
-export async function expectActiveApplicationsListed(page: Page, postings: Posting[]) {
+// The applications made by activeApplicationsByApi
+export async function expectActiveApplicationsListed(page: Page, cast: Cast, count: number) {
   const refused = page.getByRole("main").getByRole("status");
-  for (const posting of postings) {
-    await expect(refused.getByRole("listitem").filter({ hasText: posting.title })).toBeVisible();
+  for (let n = 1; n <= count; n++) {
+    await expect(refused.getByRole("listitem").filter({ hasText: cast.posting(opening(n)).title })).toBeVisible();
   }
 }
 

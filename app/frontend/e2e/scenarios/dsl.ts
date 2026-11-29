@@ -318,7 +318,7 @@ When("a visitor searches the open postings for {string}", async ({ page, cast },
   await system.search(page, keyword);
 });
 
-When("a visitor views the details of {string}", async ({ page, cast }, posting: string) => {
+When(/^(?:a visitor|"(?:.*)") views the details of "(.*)"$/, async ({ page, cast }, posting: string) => {
   await system.openPosting(page, cast.posting(posting));
 });
 
@@ -627,10 +627,6 @@ Given("{string} has {int} active applications", async ({ request, cast }, alias:
   await system.activeApplicationsByApi(request, cast, cast.person(alias), count);
 });
 
-When("{string} views {string}", async ({ page, cast }, _alias: string, posting: string) => {
-  await system.openPosting(page, cast.posting(posting));
-});
-
 When("{string} asks to apply to {string}", async ({ page, cast }, _alias: string, posting: string) => {
   await system.askToApply(page, cast.posting(posting));
 });
@@ -693,7 +689,8 @@ Then("{string} can still apply to {string}", async ({ request, cast }, alias: st
 
 // Not only the screens: the backend itself takes no such application
 Then("the system takes no application from {string} to {string}", async ({ request, cast }, alias: string, posting: string) => {
-  expect(await system.applicationAnswer(request, cast, cast.person(alias), cast.posting(posting))).toBeGreaterThanOrEqual(400);
+  const answer = await system.applicationAnswer(request, cast, cast.person(alias), cast.posting(posting));
+  expect(answer.status()).toBeGreaterThanOrEqual(400);
 });
 
 Then("{string} is asked to log in or register before applying", async ({ page }, _alias: string) => {
@@ -724,8 +721,7 @@ Then(
 );
 
 Then("{string} is shown the {int} active applications", async ({ page, cast }, _alias: string, count: number) => {
-  const postings = Array.from({ length: count }, (_, n) => cast.posting(`Opening ${n + 1}`));
-  await system.expectActiveApplicationsListed(page, postings);
+  await system.expectActiveApplicationsListed(page, cast, count);
 });
 
 Then(
