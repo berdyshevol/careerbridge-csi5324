@@ -31,6 +31,7 @@ Figure 25; classes and associations that are not in the figure are listed in sec
 | Offer | offerId, dateExtended, startDate, salary, terms, expirationDate, offerLetterFileName, status, responseDate, revision |
 | Interview | interviewId, roundNumber, scheduledTime, format, location, interviewers, outcome, notes |
 | Notification | notificationId, type, message, sentAt, status |
+| Audit Entry | auditEntryId, occurred at, action, outcome, target type, target id, detail |
 
 - **Resume Snapshot** is the copy of the resume kept with an application as it was at submission
   (A6), the file's content included, so it outlives a Resume that is replaced and deleted. The
@@ -85,13 +86,13 @@ Multiplicities are read as "one A is linked to … B".
 | Recruiter | 1 | Job Posting | * | A job posting is created by one recruiter. |
 | Application | 1 | Offer | 0..1 | An application has at most one offer. |
 | Application | 1 | Interview | * | An application has any number of interviews. |
+| Audit Entry | * | Recruiter | 1 | An audit entry records the recruiter who acted or asked. |
+| Audit Entry | * | Organization | 0..1 | An audit entry records the organization the recruiter was acting for; none when they had no Active membership. |
 
 ### 5.4 Differences from Figure 25
 
-The figure was drawn for Iteration 1 and has not been redrawn. The text above corrects it in thirteen
-places: five needed for UC-04 Apply for Job, one for UC-12 Approve Job Posting, two for UC-13
-Expire Job Posting, one for UC-03 Update Applicant Profile, one for UC-05 Track Application
-Status, one for UC-07 Respond to Job Offer, and two for UC-08 to UC-10:
+The figure was drawn for Iteration 1 and has not been redrawn. The text above corrects it in fifteen
+places:
 
 | # | Figure 25 | Current model | Why |
 | --- | --- | --- | --- |
@@ -109,6 +110,7 @@ Status, one for UC-07 Respond to Job Offer, and two for UC-08 to UC-10:
 | 12 | Recruiter has no attributes of its own; Organization has no industry, headquarters or size | Recruiter has job title and email verified; Organization has industry, headquarters and size | UC-08 step 3 asks for them, and UC-10 step 4 shows them to the Administrator. Email verified is UC-08 steps 6-7. |
 | 13 | Organization Membership has status, membershipId, requested at and approved at only | It also has request type, role, justification, review flag, decided by, decided at and decision note | CO-09.1 takes the role and the justification; UC-10 step 2 shows the request type and the review flag of A17; UC-10 records who decided, when, and why (NFR-UC10.1). |
 | 14 | Interview has no interviewers and an outcome of any text | Interview has interviewers, and its outcome is Passed, Not passed or No-show | UC-14 extension 5c and FR-UC14.7 record who interviews, and CO-14.4 limits the outcome to three values. |
+| 15 | No class for the log that NFR-UC14.4 and FR-UC14.9 require | Class Audit Entry (occurred at, action, outcome, target type, target id, detail), with the Recruiter and the Organization they acted for | The Status History Entry holds the stage changes the applicant may see, with a date and no time, and nothing for an interview or a refused request. [ADR-0017](adr/0017-recruiter-audit-log.md). |
 
 Two more things in the figure are not carried into the text:
 
