@@ -230,7 +230,7 @@ listPostings() is a query that changes nothing, so it has no contract. At step 3
 
 - The Application's _statusHistory_ gained an entry Rejected with the current date, the Recruiter and the comment, if one was given; the stage at rejection is the entry before it. The comment is for the applicant, so it is also in the Notification below.
 
-- If the Application was at the Offer stage: the Offer's _status_ became Rescinded.
+- If the Application was at the Offer stage and the Offer was Pending: the Offer's _status_ became Rescinded. An Offer that had already Expired stays Expired, because rescinding it would rewrite what happened.
 
 - A Notification instance was created with _type_ Rejection and _status_ Pending, and associated with the Applicant who owns the Application's Resume.
 

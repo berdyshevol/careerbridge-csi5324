@@ -117,6 +117,35 @@ class ApplicantApplicationsControllerTest {
     }
 
     @Test
+    void showsTheRejectionReasonButNeverTheRecruitersCommentToTheApplicant() throws Exception {
+        JobPosting posting = new JobPosting();
+        posting.setJobPostId(4L);
+        posting.setTitle("Data Analyst");
+        posting.setOrganization(new Organization("Brazos Health"));
+        posting.setLocation("On-site");
+        posting.setEmploymentType("Full-time");
+
+        Application application = new Application(
+                new Applicant(),
+                posting,
+                new ResumeSnapshot("cv.pdf", "application/pdf", 1024L),
+                LocalDate.of(2026, 10, 1));
+        application.setApplicationStatus(ApplicationStatus.REJECTED);
+        application.setRejectionReason("Position filled");
+        application.getStatusHistory().add(StatusHistoryEntry.advancedBy(
+                ApplicationStatus.REJECTED, LocalDate.of(2026, 10, 15), null, "Secret rejection comment"));
+
+        when(applicationService.viewApplication(42L, "jordan.lee@example.com")).thenReturn(application);
+
+        mockMvc.perform(get("/api/applicant/applications/42").principal(() -> "jordan.lee@example.com"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rejectionReason").value("Position filled"))
+                .andExpect(jsonPath("$.statusHistory[1].status").value("REJECTED"))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("Secret rejection comment"))));
+    }
+
+    @Test
     void returnsNotFoundWhenAnotherApplicantsApplicationIsRequested() throws Exception {
         when(applicationService.viewApplication(99L, "sam.rivera@example.com"))
                 .thenThrow(new ApplicationNotFoundException(99L));
