@@ -7,6 +7,7 @@ import {
   SessionEnded,
   advanceApplication,
   downloadApplicationResume,
+  rejectApplication,
   reviewApplication,
   type ApplicationReview,
 } from "@/lib/api";
@@ -16,8 +17,10 @@ import BackLink from "./BackLink";
 import EmptyState from "./EmptyState";
 import Loading from "./Loading";
 import PageTitle from "./PageTitle";
+import RejectApplicationDialog from "./RejectApplicationDialog";
 import StageTimeline from "./StageTimeline";
 import { StageBadge } from "./StageBadge";
+import { isActiveStage } from "@/lib/stages";
 
 function fileSize(bytes: number): string {
   return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
@@ -39,9 +42,9 @@ export default function RecruiterApplicationReview({ token, applicationId }: { t
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState("");
   const [downloadError, setDownloadError] = useState("");
-  const [advancing, setAdvancing] = useState(false);
+  const [dialog, setDialog] = useState<"advance" | "reject" | null>(null);
   const [busy, setBusy] = useState(false);
-  const [moveError, setMoveError] = useState("");
+  const [actionError, setActionError] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -82,32 +85,37 @@ export default function RecruiterApplicationReview({ token, applicationId }: { t
     }
   }
 
-  async function advance(note: string) {
+  // The shared ladder of a stage action: a stale screen (extension 6a) shows where the application is now
+  async function act(call: (stage: ApplicationReview["stage"]) => Promise<ApplicationReview>, failure: string) {
     if (!review) {
       return;
     }
     setBusy(true);
-    setMoveError("");
+    setActionError("");
     try {
-      setReview(await advanceApplication(token, applicationId, review.stage, note));
-      setAdvancing(false);
+      setReview(await call(review.stage));
+      setDialog(null);
     } catch (err) {
       if (err instanceof SessionEnded) {
         setEnded(true);
       } else if (err instanceof RecruiterNotFound) {
         setMissing(true);
       } else if (err instanceof ApplicationActionRefused) {
-        // Someone moved it since this page loaded (extension 6a): show where it is now
-        setMoveError(err.message);
-        setAdvancing(false);
+        setActionError(err.message);
+        setDialog(null);
         setReview(await reviewApplication(token, applicationId).catch(() => review));
       } else {
-        setMoveError("The application could not be moved. Try again in a moment.");
+        setActionError(failure);
       }
     } finally {
       setBusy(false);
     }
   }
+
+  const advance = (note: string) =>
+    act((stage) => advanceApplication(token, applicationId, stage, note), "The application could not be moved. Try again in a moment.");
+  const reject = (reason: string, comment: string) =>
+    act((stage) => rejectApplication(token, applicationId, stage, reason, comment), "The application could not be rejected. Try again in a moment.");
 
   if (ended) {
     return (
@@ -139,11 +147,27 @@ export default function RecruiterApplicationReview({ token, applicationId }: { t
 
   const { resume, profile } = review;
   const next = NEXT_STAGE[review.stage];
+  const open = (kind: "advance" | "reject") => {
+    setActionError("");
+    setDialog(kind);
+  };
   // Hidden while the dialog is open, so the dialog's button is the one main action
-  const moveButton = next && !advancing && (
-    <button type="button" className="btn btn-primary" onClick={() => setAdvancing(true)}>
+  const moveButton = next && !dialog && (
+    <button type="button" className="btn btn-primary" onClick={() => open("advance")}>
       Move to {next}
     </button>
+  );
+  // Offered at every active stage (FR-UC14.6); a rejection is final, so nothing is offered after one (A8)
+  const rejectButton = isActiveStage(review.stage) && !dialog && (
+    <button type="button" className="btn btn-outline btn-error" onClick={() => open("reject")}>
+      Reject
+    </button>
+  );
+  const actions = (moveButton || rejectButton) && (
+    <>
+      {moveButton}
+      {rejectButton}
+    </>
   );
   const details: [string, string | null][] = [
     ["Email", profile.email],
@@ -159,20 +183,29 @@ export default function RecruiterApplicationReview({ token, applicationId }: { t
       <div className="flex flex-wrap items-center gap-3">
         <PageTitle>{review.applicantName}</PageTitle>
         <StageBadge stage={review.stage} />
-        {moveButton && <div className="ml-auto lg:hidden">{moveButton}</div>}
+        {actions && <div className="ml-auto flex flex-wrap gap-3 lg:hidden">{actions}</div>}
       </div>
-      {moveError && (
+      {actionError && (
         <div role="alert" className="alert alert-error">
-          <span>{moveError}</span>
+          <span>{actionError}</span>
         </div>
       )}
-      {advancing && next && (
+      {dialog === "advance" && next && (
         <AdvanceApplicationDialog
           applicantName={review.applicantName}
           nextStage={next}
           busy={busy}
-          onCancel={() => setAdvancing(false)}
+          onCancel={() => setDialog(null)}
           onConfirm={advance}
+        />
+      )}
+      {dialog === "reject" && (
+        <RejectApplicationDialog
+          applicantName={review.applicantName}
+          atOffer={review.stage === "Offer"}
+          busy={busy}
+          onCancel={() => setDialog(null)}
+          onConfirm={reject}
         />
       )}
 
@@ -211,10 +244,10 @@ export default function RecruiterApplicationReview({ token, applicationId }: { t
         </div>
 
         <aside className="flex flex-col gap-6">
-          {moveButton && (
+          {actions && (
             <section className={`${card} hidden lg:flex`}>
               <h2 className="font-semibold">Next step</h2>
-              {moveButton}
+              {actions}
             </section>
           )}
           <section className={card}>

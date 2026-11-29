@@ -9,5 +9,6 @@ public enum NotificationType {
     REQUEST_APPROVED,
     REQUEST_DENIED,
     INFORMATION_REQUESTED,
-    STAGE_CHANGE
+    STAGE_CHANGE,
+    REJECTION
 }

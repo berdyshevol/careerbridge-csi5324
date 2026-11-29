@@ -35,6 +35,13 @@ public interface ApplicationRepository extends JpaRepository<Application, Long> 
         return application;
     }
 
+    // The recruiter's review names who made each stage change after the read has ended; a graph cannot reach
+    // the recruiter through the history, which is a collection of embeddables
+    default Application withHistoryRecruiters(Application application) {
+        application.getStatusHistory().forEach(entry -> Hibernate.initialize(entry.getRecruiter()));
+        return application;
+    }
+
     // Row lock without outer-join fetch so PostgreSQL accepts FOR UPDATE during state transitions (CO-06.2, CO-07.2)
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT a FROM Application a WHERE a.applicationId = :applicationId")

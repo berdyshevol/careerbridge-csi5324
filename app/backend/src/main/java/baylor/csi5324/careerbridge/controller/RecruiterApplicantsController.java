@@ -2,6 +2,7 @@ package baylor.csi5324.careerbridge.controller;
 
 import baylor.csi5324.careerbridge.controller.dto.ActionRefusalResponse;
 import baylor.csi5324.careerbridge.controller.dto.AdvanceApplicationRequest;
+import baylor.csi5324.careerbridge.controller.dto.RejectApplicationRequest;
 import baylor.csi5324.careerbridge.controller.dto.ApplicationReviewResponse;
 import baylor.csi5324.careerbridge.controller.dto.PostingApplicantsResponse;
 import baylor.csi5324.careerbridge.model.ResumeSnapshot;
@@ -52,6 +53,21 @@ public class RecruiterApplicantsController {
         try {
             return ResponseEntity.ok(ApplicationReviewResponse.from(service.advanceApplication(
                     recruiter.getName(), applicationId, body.fromStage(), body.note())));
+        } catch (ApplicationActionRefusedException refused) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(ActionRefusalResponse.from(refused));
+        }
+    }
+
+    @PostMapping("/applications/{applicationId}/reject")
+    public ResponseEntity<?> rejectApplication(Principal recruiter, @PathVariable Long applicationId,
+                                               @RequestBody RejectApplicationRequest body) {
+        // Without the stage the recruiter saw, a rejection could land on an application that has moved on
+        if (body.fromStage() == null) {
+            return ResponseEntity.badRequest().body("Say which stage the application is at.");
+        }
+        try {
+            return ResponseEntity.ok(ApplicationReviewResponse.from(service.rejectApplication(
+                    recruiter.getName(), applicationId, body.fromStage(), body.reason(), body.comment())));
         } catch (ApplicationActionRefusedException refused) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(ActionRefusalResponse.from(refused));
         }

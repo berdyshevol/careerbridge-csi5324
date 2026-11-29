@@ -15,6 +15,7 @@ import baylor.csi5324.careerbridge.model.OrganizationMembership;
 import baylor.csi5324.careerbridge.model.PostStatus;
 import baylor.csi5324.careerbridge.model.Recruiter;
 import baylor.csi5324.careerbridge.model.ResumeSnapshot;
+import baylor.csi5324.careerbridge.model.StatusHistoryEntry;
 import baylor.csi5324.careerbridge.repository.ApplicantRepository;
 import baylor.csi5324.careerbridge.repository.ApplicationRepository;
 import baylor.csi5324.careerbridge.repository.JobPostingRepository;
@@ -22,6 +23,8 @@ import baylor.csi5324.careerbridge.repository.NotificationRepository;
 import baylor.csi5324.careerbridge.repository.OrganizationMembershipRepository;
 import baylor.csi5324.careerbridge.repository.OrganizationRepository;
 import baylor.csi5324.careerbridge.repository.RecruiterRepository;
+import jakarta.persistence.EntityManager;
+import org.hibernate.Hibernate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -63,6 +66,8 @@ class AdvanceApplicationServiceTest {
     private NotificationRepository notificationRepository;
     @Autowired
     private Clock clock;
+    @Autowired
+    private EntityManager entityManager;
 
     private Organization organization;
     private JobPosting analyst;
@@ -202,6 +207,23 @@ class AdvanceApplicationServiceTest {
         applicant.setEmail("jordan" + System.nanoTime() + "@example.com");
         applicant.setAccountStatus(AccountStatus.ACTIVE);
         return applicantRepository.save(applicant);
+    }
+
+    // The review is read after the service call has ended, so the recruiter of each stage change must come with it
+    @Test
+    void aReviewCarriesTheColleagueWhoMovedTheApplicationWithoutAnotherQuery() {
+        Application application = applicationAt(ApplicationStatus.SCREENING);
+        Recruiter casey = recruiterRepository.findByEmailIgnoreCase("recruiter1@example.com").orElseThrow();
+        application.getStatusHistory().add(StatusHistoryEntry.advancedBy(ApplicationStatus.SCREENING,
+                LocalDate.now(clock), casey, null));
+        entityManager.flush();
+        entityManager.clear();
+
+        ApplicationReview review = service.reviewApplication(RECRUITER, application.getApplicationId());
+
+        var entry = review.history().get(review.history().size() - 1);
+        assertTrue(Hibernate.isInitialized(entry.getRecruiter()));
+        assertEquals("Recruiter", entry.getRecruiter().getFirstName());
     }
 
     private Application applicationAt(ApplicationStatus status) {

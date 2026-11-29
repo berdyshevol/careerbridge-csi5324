@@ -211,6 +211,17 @@ has applications in progress.
    rejection. If a colleague moved the application since you opened it, the page says so and shows
    the stage it is at now.
 
+**Workflow: reject an application.**
+
+1. On the application, select **Reject**. It is offered at every active stage.
+2. A dialog asks for a **Reason**: Does not meet the requirements, Another candidate was selected,
+   Interview outcome, Position no longer available, or Other. You may add a comment for the applicant
+   (up to 1000 characters). At **Offer** the dialog first warns that rejecting rescinds the offer.
+3. Select **Reject application** to confirm, or **Cancel**. The stage history gains Rejected with the
+   date, your name and the comment, and the applicant is sent the reason and the comment.
+4. A rejection is final. If a colleague moved the application since you opened it, the page says so
+   and shows the stage it is at now; nothing is rejected.
+
 **Workflow: close a posting.**
 
 1. On **Postings**, select **Close** next to a published posting.

@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 import { createBdd, test as base } from "playwright-bdd";
+import { ACCOUNTS } from "../accounts";
 import * as system from "./driver";
 import { ADMINISTRATOR, Cast } from "./driver";
 
@@ -42,6 +43,10 @@ Given("{string} is logged in", async ({ page, cast }, alias: string) => {
 
 Given("a recruiter {string} with an active account", async ({ cast }, alias: string) => {
   cast.castAsDemoRecruiter(alias);
+});
+
+Given("a recruiter {string} of the same organization with an active account", async ({ cast }, alias: string) => {
+  cast.castAsDemoRecruiter(alias, ACCOUNTS.colleague);
 });
 
 // The administrator is set up with the system, not created by anyone
@@ -611,6 +616,44 @@ Then(
 Then("{string} is offered no move to another stage", async ({ page }, _recruiter: string) => {
   await system.expectNoMoveOffered(page);
 });
+
+// UC-14 extension 5a and 6a: rejecting an application
+
+When(
+  "{string} rejects the application with the reason {string} and the comment {string}",
+  async ({ page }, _recruiter: string, reason: string, comment: string) => {
+    await system.rejectApplicationOnScreen(page, reason, comment);
+  },
+);
+
+When("{string} rejects the application with the reason {string}", async ({ page }, _recruiter: string, reason: string) => {
+  await system.rejectApplicationOnScreen(page, reason);
+});
+
+Then("{string} is shown that the application is rejected", async ({ page }, _recruiter: string) => {
+  await system.expectRejectedOnScreen(page);
+});
+
+Then(
+  "{string} is shown the application as rejected at {word} with the reason {string}",
+  async ({ request, cast }, applicant: string, stage: string, reason: string) => {
+    await system.expectApplicantSeesRejection(request, cast, cast.person(applicant), cast.onlyPosting(), stage, reason);
+  },
+);
+
+Given(
+  "{string} moves the application of {string} to Screening",
+  async ({ request, cast }, colleague: string, applicant: string) => {
+    await system.colleagueMovesToScreeningByApi(request, cast, cast.person(colleague), cast.person(applicant), cast.onlyPosting());
+  },
+);
+
+Then(
+  "{string} is shown that the application is at {word} and was not rejected",
+  async ({ page }, _recruiter: string, stage: string) => {
+    await system.expectStillAtAndNotRejected(page, stage);
+  },
+);
 
 // UC-04 Apply for Job
 

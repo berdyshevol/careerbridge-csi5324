@@ -218,7 +218,7 @@ listPostings() is a query that changes nothing, so it has no contract. At step 3
 
 #### CO-14.3: rejectApplication
 
-**Operation:** rejectApplication(applicationId, reason, comment)
+**Operation:** rejectApplication(applicationId, fromStage, reason, comment)
 
 **Cross-references:** UC-14 extension 5a; extensions 6a, 7a; FR-UC14.6, FR-UC14.10
 
@@ -228,15 +228,17 @@ listPostings() is a query that changes nothing, so it has no contract. At step 3
 
 - The Application's _applicationStatus_ became Rejected and its _rejectionReason_ became reason.
 
-- The Application's _statusHistory_ gained an entry with the stage at rejection, the current date, the Recruiter and the comment, if one was given.
+- The Application's _statusHistory_ gained an entry Rejected with the current date, the Recruiter and the comment, if one was given; the stage at rejection is the entry before it. The comment is for the applicant, so it is also in the Notification below.
 
-- If the Application was at the Offer stage: the Offer's _status_ became Rescinded.
+- If the Application was at the Offer stage and the Offer was Pending: the Offer's _status_ became Rescinded. An Offer that had already Expired stays Expired, because rescinding it would rewrite what happened.
 
 - A Notification instance was created with _type_ Rejection and _status_ Pending, and associated with the Applicant who owns the Application's Resume.
 
 **Output:** System hands the new Notification to the Notification Service.
 
 **Exceptions:**
+
+- The request does not say which stage the Recruiter saw (_fromStage_), the _reason_ is not one of the fixed list (A18), or the _comment_ is longer than 1000 characters: no postcondition holds (400).
 
 - The application was withdrawn, rejected or moved since step 3 (extension 6a): no postcondition holds; the current stage is shown.
 

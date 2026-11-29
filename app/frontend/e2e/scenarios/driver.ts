@@ -56,8 +56,8 @@ export class Cast {
   }
 
   // The demo recruiter, so a scenario need not take a recruiter of its own through UC-08 and UC-10
-  castAsDemoRecruiter(alias: string) {
-    this.people.set(alias, fromAccount(ACCOUNTS.recruiter));
+  castAsDemoRecruiter(alias: string, account = ACCOUNTS.recruiter) {
+    this.people.set(alias, fromAccount(account));
   }
 
   addPosting(alias: string, id: number): Posting {
@@ -69,6 +69,12 @@ export class Cast {
     };
     this.postings.set(alias, posting);
     return posting;
+  }
+
+  // For a step that does not name the posting: the scenario has just the one
+  onlyPosting(): Posting {
+    expect(this.postings.size, "the scenario has more than one posting").toBe(1);
+    return [...this.postings.values()][0];
   }
 
   posting(alias: string): Posting {
@@ -661,8 +667,10 @@ export async function expectProfileDetails(page: Page, applicant: Person) {
   await expect(profile.getByText(applicant.email)).toBeVisible();
 }
 
+const stageHistory = (page: Page) => page.getByRole("heading", { name: "Stage history" }).locator("xpath=ancestor::section[1]");
+
 export async function expectApplicationAt(page: Page, stage: string) {
-  const history = page.getByRole("heading", { name: "Stage history" }).locator("xpath=ancestor::section[1]");
+  const history = stageHistory(page);
   await expect(history.getByRole("listitem").last()).toContainText(stage);
 }
 
@@ -732,7 +740,7 @@ export async function moveOnScreen(page: Page, stage: string, note: string) {
 }
 
 export async function expectNoteOnLastStageChange(page: Page, note: string) {
-  const history = page.getByRole("heading", { name: "Stage history" }).locator("xpath=ancestor::section[1]");
+  const history = stageHistory(page);
   await expect(history.getByRole("listitem").last()).toContainText(`${ACCOUNTS.recruiter.name}`);
   await expect(history.getByRole("listitem").last()).toContainText(`Note: “${note}”`);
 }
@@ -755,6 +763,59 @@ export async function expectApplicantSeesStageNotNote(
 export async function expectNoMoveOffered(page: Page) {
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Move to/ })).toHaveCount(0);
+}
+
+// UC-14 extension 5a: rejecting an application, and extension 6a: a colleague moved it first
+
+export async function colleagueMovesToScreeningByApi(request: APIRequestContext, cast: Cast, colleague: Person, applicant: Person, posting: Posting) {
+  const id = await applicationIdOf(request, cast, applicant, posting);
+  const moved = await request.post(`${API}/api/recruiter/applications/${id}/advance`, {
+    headers: await cast.token(request, colleague),
+    data: { fromStage: "APPLIED" },
+  });
+  expect(moved.ok(), await moved.text()).toBeTruthy();
+}
+
+export async function rejectApplicationOnScreen(page: Page, reason: string, comment = "") {
+  await page.getByRole("button", { name: "Reject", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: /^Reject .*application\?$/ });
+  await dialog.getByLabel("Reason").selectOption(reason);
+  if (comment) {
+    await dialog.getByLabel(/Comment for the applicant/).fill(comment);
+  }
+  await dialog.getByRole("button", { name: "Reject application" }).click();
+  await expect(dialog).toHaveCount(0);
+}
+
+export async function expectRejectedOnScreen(page: Page) {
+  const history = stageHistory(page);
+  await expect(history.getByRole("listitem").last()).toContainText("Rejected");
+  await expect(page.getByRole("button", { name: /^(Reject|Move to)/ })).toHaveCount(0);
+}
+
+export async function expectStillAtAndNotRejected(page: Page, stage: string) {
+  await expect(page.getByRole("main").getByRole("alert")).toContainText(`It is at ${stage}.`);
+  await expectApplicationAt(page, stage);
+  const history = stageHistory(page);
+  await expect(history.getByText("Rejected")).toHaveCount(0);
+}
+
+// The applicant's own view carries the rejection date, stage and reason; the comment goes in the notice only
+export async function expectApplicantSeesRejection(
+  request: APIRequestContext,
+  cast: Cast,
+  applicant: Person,
+  posting: Posting,
+  stage: string,
+  reason: string,
+) {
+  const id = await applicationIdOf(request, cast, applicant, posting);
+  const answer = await request.get(`${API}/api/applicant/applications/${id}`, { headers: await cast.token(request, applicant) });
+  const body = await answer.json();
+  expect(body.applicationStatus).toBe("REJECTED");
+  expect(body.rejectedAtStage).toBe(stage.toUpperCase());
+  expect(body.rejectionReason).toBe(reason);
+  expect(body.rejectionDate).toBeTruthy();
 }
 
 // UC-04 Apply for Job
@@ -989,8 +1050,6 @@ export async function openApplicationHistory(page: Page, posting: Posting) {
   await applicationRow(page, posting).getByRole("link").click();
   await expect(page.getByRole("heading", { level: 1, name: posting.title })).toBeVisible();
 }
-
-const stageHistory = (page: Page) => page.getByRole("heading", { name: "Stage history" }).locator("xpath=ancestor::section[1]");
 
 export async function expectStagesEntered(page: Page, stages: string[]) {
   const entries = stageHistory(page).getByRole("listitem");

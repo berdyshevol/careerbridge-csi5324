@@ -1,4 +1,4 @@
-import { STAGES, type ApplicationStage, type Stage } from "./stages";
+import { isActiveStage, type ApplicationStage, type Stage } from "./stages";
 import type { Role, Session } from "./session";
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080";
@@ -326,7 +326,6 @@ const STAGE_LABELS: Record<string, ApplicationStage> = {
   OFFER_DECLINED: "Offer Declined",
 };
 
-const ACTIVE_STAGES: ReadonlySet<ApplicationStage> = new Set<ApplicationStage>(STAGES);
 
 function stageLabel(status: string): ApplicationStage {
   return STAGE_LABELS[status] ?? "Applied";
@@ -388,7 +387,7 @@ export async function viewApplications(token: string): Promise<Applications> {
   const active: DeskApplication[] = [];
   for (const item of body.applications) {
     const label = stageLabel(item.applicationStatus);
-    const isActive = ACTIVE_STAGES.has(label);
+    const isActive = isActiveStage(label);
     const base = {
       applicationId: item.applicationId,
       postingId: item.postingId,
@@ -987,6 +986,33 @@ export async function advanceApplication(
     method: "POST",
     headers: { ...bearer(token), "Content-Type": "application/json" },
     body: JSON.stringify({ fromStage: fromStage.toUpperCase(), note: note.trim() || null }),
+  });
+  await throwIfActionRefused(response);
+  return mapReview(await recruiterRead<RawApplicationReview>(response, (answer) => answer.json()));
+}
+
+// A18: the reasons a recruiter may give; the backend refuses any other
+export const REJECTION_REASONS = [
+  "Does not meet the requirements",
+  "Another candidate was selected",
+  "Interview outcome",
+  "Position no longer available",
+  "Other",
+] as const;
+
+// UC-14 extension 5a, CO-14.3: final, and refused (ApplicationActionRefused) if the application is no longer at
+// the stage the recruiter was looking at (extension 6a)
+export async function rejectApplication(
+  token: string,
+  applicationId: number,
+  fromStage: ApplicationStage,
+  reason: string,
+  comment: string,
+): Promise<ApplicationReview> {
+  const response = await backendFetch(`/api/recruiter/applications/${applicationId}/reject`, {
+    method: "POST",
+    headers: { ...bearer(token), "Content-Type": "application/json" },
+    body: JSON.stringify({ fromStage: fromStage.toUpperCase(), reason, comment: comment.trim() || null }),
   });
   await throwIfActionRefused(response);
   return mapReview(await recruiterRead<RawApplicationReview>(response, (answer) => answer.json()));
