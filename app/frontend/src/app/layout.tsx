@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import Link from "next/link";
 import AccountMenu from "@/components/AccountMenu";
+import ApplicantAssistant from "@/components/ApplicantAssistant";
 import DeskNav from "@/components/DeskNav";
 import { BrandMark } from "@/components/Icons";
 import { serverSession } from "@/lib/serverSession";
@@ -49,6 +50,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             About CareerBridge
           </Link>
         </footer>
+        {session?.user.role === "APPLICANT" && <ApplicantAssistant token={session.token} />}
       </body>
     </html>
   );
