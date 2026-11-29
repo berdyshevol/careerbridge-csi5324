@@ -991,10 +991,15 @@ Then(
   },
 );
 
-const REQUEST_TYPES = { "for a new organization": "NEW_RECRUITER_NEW_ORGANIZATION", "to join": "NEW_RECRUITER_EXISTING_ORGANIZATION" };
+const REQUEST_TYPES = {
+  "for a new organization": "NEW_RECRUITER_NEW_ORGANIZATION",
+  "to join": "NEW_RECRUITER_EXISTING_ORGANIZATION",
+  "to join, as an additional organization,": "ADDITIONAL_ORGANIZATION",
+  "for an additional new organization": "ADDITIONAL_NEW_ORGANIZATION",
+};
 
 Then(
-  /^the administrator has the request of "(.*)" (for a new organization|to join) "(.*)" waiting for approval(, flagged for closer review)?$/,
+  /^the administrator has the request of "(.*)" (for a new organization|to join, as an additional organization,|to join|for an additional new organization) "(.*)" waiting for approval(, flagged for closer review)?$/,
   async ({ request, cast }, alias: string, kind: keyof typeof REQUEST_TYPES, organization: string, flagged?: string) => {
     const requests = await system.recruiterRequestsOf(request, cast, cast.person(alias), cast.organization(organization));
     expect(requests).toHaveLength(1);
@@ -1003,3 +1008,67 @@ Then(
   },
 );
 
+
+// UC-09 Join Additional Organization
+
+Given("{string} has asked to join {string}", async ({ request, cast }, alias: string, organization: string) => {
+  await system.askToJoinByApi(request, cast, cast.person(alias), cast.organization(organization));
+});
+
+When("{string} looks up the organization {string}", async ({ page, cast }, _alias: string, organization: string) => {
+  await system.lookUpOrganization(page, cast.organization(organization));
+});
+
+When(
+  /^"(.*)" asks to join "(.*)" as "(.*)", because "(.*)"$/,
+  async ({ page, cast }, _alias: string, organization: string, role: string, justification: string) => {
+    await system.askToJoinOnScreen(page, cast.organization(organization), role, justification);
+  },
+);
+
+When(
+  /^"(.*)" registers the new organization "(.*)" to join it as "(.*)", because "(.*)"$/,
+  async ({ page, cast }, _alias: string, organization: string, role: string, justification: string) => {
+    await system.registerOrganizationToJoin(page, cast.organization(organization), role, justification);
+  },
+);
+
+When("{string} cancels the request to join {string}", async ({ page, cast }, _alias: string, organization: string) => {
+  await system.cancelRequestOnScreen(page, cast.organization(organization));
+});
+
+Then("{string} is shown the website of {string}", async ({ page, cast }, _alias: string, organization: string) => {
+  await system.expectOrganizationSummary(page, cast.organization(organization));
+});
+
+Then(
+  /^"(.*)" is listed as (Active|Pending) among the memberships of "(.*)"$/,
+  async ({ page, cast }, organization: string, status: "Active" | "Pending", _alias: string) => {
+    await system.expectMembership(page, cast.organization(organization), status);
+  },
+);
+
+Then("{string} is not listed among the memberships of {string}", async ({ page, cast }, organization: string, _alias: string) => {
+  await system.expectNoMembership(page, cast.organization(organization));
+});
+
+Then(
+  "{string} is told that it already belongs to {string}",
+  async ({ page, cast }, _alias: string, organization: string) => {
+    await system.expectMembershipNotice(page, `You already belong to ${cast.organization(organization).name}.`);
+  },
+);
+
+Then(
+  "{string} is told that a request to join {string} is already pending",
+  async ({ page, cast }, _alias: string, organization: string) => {
+    await system.expectMembershipNotice(page, `You already asked to join ${cast.organization(organization).name}. Status: Pending.`);
+  },
+);
+
+Then(
+  "the administrator has no request of {string} to join {string}",
+  async ({ request, cast }, alias: string, organization: string) => {
+    expect(await system.recruiterRequestsOf(request, cast, cast.person(alias), cast.organization(organization))).toEqual([]);
+  },
+);

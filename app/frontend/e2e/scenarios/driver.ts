@@ -1252,3 +1252,75 @@ export async function registerRecruiterByApi(
     expect(decided.ok(), await decided.text()).toBeTruthy();
   }
 }
+
+// UC-09 Join Additional Organization
+
+const memberships = (page: Page) => page.getByRole("list", { name: "Your memberships" });
+const membership = (page: Page, organization: Organization) =>
+  memberships(page).getByRole("listitem").filter({ hasText: organization.name });
+const joinPanel = (page: Page) => page.getByRole("region", { name: "Join an organization" });
+
+export async function openMemberships(page: Page) {
+  await page.goto("/recruiter/organizations");
+  await expect(memberships(page)).toBeVisible();
+}
+
+export async function lookUpOrganization(page: Page, organization: Organization) {
+  await openMemberships(page);
+  await joinPanel(page).getByLabel("Search organizations by name or website").fill(organization.name);
+  await joinPanel(page).getByRole("button", { name: "Search", exact: true }).click();
+  await page.getByRole("list", { name: "Organizations found" }).getByRole("button", { name: organization.name }).click();
+}
+
+export async function expectOrganizationSummary(page: Page, organization: Organization) {
+  await expect(joinPanel(page).getByText(organization.website, { exact: true })).toBeVisible();
+}
+
+export async function expectMembership(page: Page, organization: Organization, status: "Active" | "Pending") {
+  await expect(membership(page, organization)).toContainText(status);
+}
+
+export async function expectNoMembership(page: Page, organization: Organization) {
+  await expect(memberships(page).getByRole("listitem").first()).toBeVisible();
+  await expect(membership(page, organization)).toHaveCount(0);
+}
+
+async function fillRequest(page: Page, organization: Organization, role: string, justification: string) {
+  await page.getByLabel(`Your role at ${organization.name}`).fill(role);
+  await page.getByLabel("Why you recruit for them").fill(justification);
+}
+
+export async function askToJoinOnScreen(page: Page, organization: Organization, role: string, justification: string) {
+  await fillRequest(page, organization, role, justification);
+  await joinPanel(page).getByRole("button", { name: "Send request" }).click();
+}
+
+export async function registerOrganizationToJoin(page: Page, organization: Organization, role: string, justification: string) {
+  await openMemberships(page);
+  await joinPanel(page).getByRole("button", { name: "Register a new organization" }).click();
+  const form = page.getByRole("region", { name: "Register a new organization" });
+  await form.getByLabel("Legal name").fill(organization.name);
+  await form.getByLabel("Website").fill(organization.website);
+  await fillRequest(page, organization, role, justification);
+  await form.getByRole("button", { name: "Send request" }).click();
+}
+
+export async function cancelRequestOnScreen(page: Page, organization: Organization) {
+  await openMemberships(page);
+  await memberships(page).getByRole("button", { name: `Cancel request for ${organization.name}` }).click();
+}
+
+export async function expectMembershipNotice(page: Page, notice: string) {
+  await expect(page.getByRole("main").getByRole("status")).toHaveText(notice);
+}
+
+export async function askToJoinByApi(request: APIRequestContext, cast: Cast, recruiter: Person, organization: Organization) {
+  const found = await request.get(`${API}/api/organizations?query=${encodeURIComponent(organization.name)}`);
+  expect(found.ok(), await found.text()).toBeTruthy();
+  const [registered]: { organizationId: number }[] = await found.json();
+  const asked = await request.post(`${API}/api/recruiter/memberships`, {
+    headers: await cast.token(request, recruiter),
+    data: { organizationId: registered.organizationId, organization: null, role: "Contract recruiter", justification: "We share a hiring team." },
+  });
+  expect(asked.ok(), await asked.text()).toBeTruthy();
+}
