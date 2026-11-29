@@ -1007,3 +1007,69 @@ export async function expectNoActionOffered(page: Page) {
   await expect(withdrawButton(page)).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^(Accept|Decline)/ })).toHaveCount(0);
 }
+
+// UC-06 Withdraw Application
+
+const withdrawal = (page: Page) => page.getByRole("dialog", { name: /^Withdraw your / });
+
+export async function askToWithdraw(page: Page, posting: Posting) {
+  await openApplicationHistory(page, posting);
+  await withdrawButton(page).click();
+  await expect(withdrawal(page)).toBeVisible();
+}
+
+export async function expectWithdrawalPrompt(page: Page, posting: Posting, stage: string) {
+  const prompt = withdrawal(page);
+  await expect(prompt.getByRole("heading")).toHaveText(`Withdraw your ${posting.title} application?`);
+  await expect(prompt).toContainText(`${posting.organization} · Current stage: ${stage}`);
+  await expect(prompt.getByRole("status")).toHaveText(
+    "Withdrawing this application is final. You cannot reapply to this posting.",
+  );
+}
+
+export async function confirmWithdrawal(page: Page, reason: string) {
+  await withdrawal(page).getByLabel("Reason, optional").selectOption(reason);
+  await withdrawal(page).getByRole("button", { name: "Withdraw, final" }).click();
+}
+
+export async function goBackFromWithdrawal(page: Page) {
+  await withdrawal(page).getByRole("button", { name: "Go back" }).click();
+  await expect(withdrawal(page)).toHaveCount(0);
+}
+
+export async function expectWithdrawnWithCount(page: Page, active: number) {
+  await expect(page.getByRole("main").getByText(
+    `Application withdrawn. You now have ${active} of 5 active applications.`,
+  )).toBeVisible();
+}
+
+export async function expectNotWithdrawable(page: Page, stage: string) {
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(
+    `This application is already ${stage} and can no longer be withdrawn.`,
+  );
+}
+
+export async function expectCannotBeEdited(page: Page) {
+  await expect(page.getByRole("main").getByText(/^Submitted applications cannot be edited\. You can withdraw/)).toBeVisible();
+}
+
+// The recruiter's own view of the application keeps it, read-only, with the date it was withdrawn
+export async function expectRecruitersSeeWithdrawn(request: APIRequestContext, cast: Cast, applicant: Person, posting: Posting) {
+  const id = await applicationIdOf(request, cast, applicant, posting);
+  const answer = await request.get(`${API}/api/recruiter/applications/${id}`, {
+    headers: await cast.token(request, ACCOUNTS.recruiter),
+  });
+  expect(answer.ok(), await answer.text()).toBeTruthy();
+  const view: { stage: string; history: { stage: string; date: string }[] } = await answer.json();
+  expect(view.stage).toBe("WITHDRAWN");
+  expect(view.history.at(-1)?.stage).toBe("WITHDRAWN");
+  expect(view.history.at(-1)?.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+}
+
+export async function withdrawalsOf(request: APIRequestContext, cast: Cast, applicant: Person, posting: Posting) {
+  const id = await applicationIdOf(request, cast, applicant, posting);
+  const answer = await request.get(`${API}/api/applicant/applications/${id}`, { headers: await cast.token(request, applicant) });
+  expect(answer.ok(), await answer.text()).toBeTruthy();
+  const { statusHistory }: { statusHistory: { status: string }[] } = await answer.json();
+  return statusHistory.filter((entry) => entry.status === "WITHDRAWN").length;
+}

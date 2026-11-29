@@ -733,7 +733,7 @@ Then(
 
 // UC-05 Track Application Status
 
-Given("{string} has withdrawn the application to {string}", async ({ request, cast }, alias: string, posting: string) => {
+Given(/^"(.*)" has withdrawn the application to "(.*?)"(?: in another session)?$/, async ({ request, cast }, alias: string, posting: string) => {
   await system.withdrawByApi(request, cast, cast.person(alias), cast.posting(posting));
 });
 
@@ -804,4 +804,67 @@ Then("{string} is shown the date the application was withdrawn", async ({ page }
 
 Then("{string} is offered no further action on the application", async ({ page }, _alias: string) => {
   await system.expectNoActionOffered(page);
+});
+
+// UC-06 Withdraw Application
+
+When("{string} asks to withdraw the application to {string}", async ({ page, cast }, _alias: string, posting: string) => {
+  await system.askToWithdraw(page, cast.posting(posting));
+});
+
+// No change of a submitted application is offered anywhere, so asking for one ends where a withdrawal starts
+When("{string} asks to change the application to {string}", async ({ page, cast }, _alias: string, posting: string) => {
+  await system.openApplicationHistory(page, cast.posting(posting));
+});
+
+When("{string} withdraws it, giving the reason {string}", async ({ page }, _alias: string, reason: string) => {
+  await system.confirmWithdrawal(page, reason);
+});
+
+When("{string} goes back without withdrawing", async ({ page }, _alias: string) => {
+  await system.goBackFromWithdrawal(page);
+});
+
+Then(
+  /^"(.*)" is shown "(.*)", its organization and the stage (Applied|Screening|Interview), and told that withdrawing is final and the posting cannot be applied to again$/,
+  async ({ page, cast }, _alias: string, posting: string, stage: string) => {
+    await system.expectWithdrawalPrompt(page, cast.posting(posting), stage);
+  },
+);
+
+Then(
+  /^"(.*)" is told the application is withdrawn, with (\d) of 5 active applications$/,
+  async ({ page }, _alias: string, active: string) => {
+    await system.expectWithdrawnWithCount(page, Number(active));
+  },
+);
+
+Then(
+  "{string} still has the application of {string} to {string}, as withdrawn on a recorded date",
+  async ({ request, cast }, _recruiter: string, applicant: string, posting: string) => {
+    await system.expectRecruitersSeeWithdrawn(request, cast, cast.person(applicant), cast.posting(posting));
+  },
+);
+
+Then(
+  /^"(.*)" is told that the application is already (Withdrawn|Rejected) and can no longer be withdrawn$/,
+  async ({ page }, _alias: string, stage: string) => {
+    await system.expectNotWithdrawable(page, stage);
+  },
+);
+
+Then(
+  "the application of {string} to {string} was withdrawn only once",
+  async ({ request, cast }, applicant: string, posting: string) => {
+    expect(await system.withdrawalsOf(request, cast, cast.person(applicant), cast.posting(posting))).toBe(1);
+  },
+);
+
+Then("{string} cannot apply to {string} again, because a posting takes one application", async ({ request, cast }, alias: string, posting: string) => {
+  const refusal = await system.applicationRefusalOf(request, cast, cast.person(alias), cast.posting(posting));
+  expect(refusal?.reason).toBe("ALREADY_APPLIED");
+});
+
+Then("{string} is told that a submitted application cannot be edited, only withdrawn", async ({ page }, _alias: string) => {
+  await system.expectCannotBeEdited(page);
 });
