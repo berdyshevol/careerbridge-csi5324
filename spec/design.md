@@ -31,7 +31,8 @@ of its name, and location and employment type match exactly. It returns them new
 (FR-UC01.1, FR-UC01.2). The controller turns each posting into a `PublicPosting`, which leaves out
 who approved it and when, the review comment and the organization's account status, and adds the
 moment applications close, so the answer holds no internal data (BR-3). An empty answer is
-extension 2a with no criteria, 2b with criteria.
+extension 2a with no criteria, 2b with criteria. If the database fails (extension \*a), no handler
+catches the exception, and the answer is Spring's 500.
 
 ```mermaid
 sequenceDiagram
@@ -43,11 +44,17 @@ sequenceDiagram
     V->>JC: GET /api/postings?keyword&location&organization&employmentType<br/>(criteria left blank are left out)
     JC->>JS: searchPostings(criteria)
     JS->>JR: findWithDeadlineFrom(PUBLISHED, today in the latest zone)
-    JR-->>JS: List<JobPosting>, newest first
-    JS->>JS: keep posting.isOpen(now) and<br/>each criterion given, ignoring case
-    JS-->>JC: List<JobPosting>
-    JC->>JC: PublicPosting.of(posting) for each
-    JC-->>V: 200 List<PublicPosting> with their details<br/>(empty: ext. 2a, 2b)
+    alt the database fails (ext. *a)
+        JR-->>JS: exception
+        JS-->>JC: exception
+        JC-->>V: 500
+    else rows read
+        JR-->>JS: List<JobPosting>, newest first
+        JS->>JS: keep posting.isOpen(now) and<br/>each criterion given, ignoring case
+        JS-->>JC: List<JobPosting>
+        JC->>JC: PublicPosting.of(posting) for each
+        JC-->>V: 200 List<PublicPosting> with their details<br/>(empty: ext. 2a, 2b)
+    end
 ```
 
 **Figure 26: SD-1 Search Job Postings (UC-01)**
