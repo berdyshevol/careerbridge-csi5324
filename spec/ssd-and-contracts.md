@@ -248,15 +248,15 @@ listPostings() is a query that changes nothing, so it has no contract. At step 3
 
 **Operation:** recordInterview(applicationId, interviewDetails)
 
-**Cross-references:** UC-14 extension 5c; extension 7a; FR-UC14.7
+**Cross-references:** UC-14 extension 5c; extensions 6a, 7a; FR-UC14.7
 
 **Preconditions:** The Recruiter is logged in and is an Active member of the organization they are acting for (BR-14, A16).
 
 **Postconditions:**
 
-- For a newly arranged interview: an Interview instance was created and associated with the Application, and its _scheduledTime_ became the date and time in interviewDetails.
+- For a newly arranged interview: an Interview instance was created and associated with the Application, its _roundNumber_ became the next round (1 or 2), and its _scheduledTime_, _format_, _location_ and _interviewers_ became the values in interviewDetails.
 
-- For an interview that has taken place: the Interview's _outcome_ became Passed, Not passed or Noshow, and its _notes_ became the notes given (BR-12).
+- For an interview that has taken place: the Interview's _outcome_ became Passed, Not passed or No-show, and its _notes_ became the notes given, if any (BR-12).
 
 - For a newly arranged interview: a Notification instance was created with _type_ Interview details and _status_ Pending, and associated with the Applicant who owns the Application's Resume. Outcomes and notes are never sent (A12).
 
@@ -264,7 +264,11 @@ listPostings() is a query that changes nothing, so it has no contract. At step 3
 
 **Exceptions:**
 
-- The application is not at the Interview stage, or already has two Interviews and a third is being arranged (A13): no postcondition holds.
+- The application is not at the Interview stage (the current stage is shown, extension 6a), already has two Interviews and a third is being arranged (A13), or the Interview already has an _outcome_: no postcondition holds.
+
+- A new interview lacks its date and time, _format_ or _location_, a text is longer than its limit (_format_ 50, _location_ and _interviewers_ 500, _notes_ 2000 characters), or the _outcome_ is not Passed, Not passed or No-show: no postcondition holds (400).
+
+- The Interview is not one of this Application's: no postcondition holds, and the Recruiter is told it was not found.
 
 - The Notification Service is unavailable (extension 7a): the postconditions still hold, and each Notification keeps _status_ Pending until the service accepts it.
 

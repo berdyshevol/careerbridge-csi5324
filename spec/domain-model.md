@@ -29,7 +29,7 @@ Figure 25; classes and associations that are not in the figure are listed in sec
 | Organization | organizationId, name, organization Status, website, description, timeZone, industry, headquarters, size |
 | Job Posting | jobPostId, title, description, location, applicationDeadline, postStatus, date posted, numberOfOpenings, salaryRange, approvalStatus, approvedBy, approvedAt, reviewComment, employmentType, jobRequirements, closingReason, closedAt |
 | Offer | offerId, dateExtended, startDate, salary, terms, expirationDate, offerLetterFileName, status, responseDate, revision |
-| Interview | interviewId, roundNumber, scheduledTime, format, location, outcome, notes |
+| Interview | interviewId, roundNumber, scheduledTime, format, location, interviewers, outcome, notes |
 | Notification | notificationId, type, message, sentAt, status |
 
 - **Resume Snapshot** is the copy of the resume kept with an application as it was at submission
@@ -40,6 +40,10 @@ Figure 25; classes and associations that are not in the figure are listed in sec
   internal _note_ (UC-14 step 5), which no applicant sees (NFR-UC14.3). A rejection stores the Recruiter's
   optional comment for the applicant in the same _note_ field; the applicant is sent it in the rejection notice (UC-14 extension 5a). The operation contracts call
   the entries of an application its _statusHistory_.
+- An **Interview**'s _location_ holds a place or a meeting link, and its _interviewers_ are the names the Recruiter
+  types, as one text. Its _outcome_ is Passed, Not passed or No-show, and is empty until the Recruiter records it
+  (UC-14 extension 5c). Outcome and notes are for the organization only (A12, NFR-UC14.3); the applicant sees
+  the round, date, time, format and location, not the interviewers.
 - A **Job Posting**'s _location_ is On-site, Hybrid or Remote (UC-11 step 3), and its
   _employmentType_ is Full-time, Part-time, Internship, Contract or Temporary. The job board
   filters by these same values (UC-01 step 1).
@@ -106,6 +110,7 @@ Status, one for UC-07 Respond to Job Offer, and two for UC-08 to UC-10:
 | 11 | Offer has no start date, other terms, offer letter, or revision | Offer has startDate, terms, offerLetterFileName, and revision | UC-07 step 2 and FR-UC07.1 show start date, terms, and optional offer letter; FR-UC07.11 (ext 6b) detects revised terms before recording a response. |
 | 12 | Recruiter has no attributes of its own; Organization has no industry, headquarters or size | Recruiter has job title and email verified; Organization has industry, headquarters and size | UC-08 step 3 asks for them, and UC-10 step 4 shows them to the Administrator. Email verified is UC-08 steps 6-7. |
 | 13 | Organization Membership has status, membershipId, requested at and approved at only | It also has request type, role, justification, review flag, decided by, decided at and decision note | CO-09.1 takes the role and the justification; UC-10 step 2 shows the request type and the review flag of A17; UC-10 records who decided, when, and why (NFR-UC10.1). |
+| 14 | Interview has no interviewers and an outcome of any text | Interview has interviewers, and its outcome is Passed, Not passed or No-show | UC-14 extension 5c and FR-UC14.7 record who interviews, and CO-14.4 limits the outcome to three values. |
 
 Two more things in the figure are not carried into the text:
 
@@ -123,7 +128,7 @@ are left for the iteration that implements the use cases named.
 | --- | --- | --- |
 | Job Posting | approvedBy is an attribute, not an association to Administrator; approvalStatus repeats postStatus; no submission date | CO-12.1; UC-12; Close Job Posting |
 | Offer | Offer letter stores filename only until UC-15 adds PDF upload | UC-15 postconditions |
-| Interview | No interviewers; the limit of two rounds (A13) is not in the multiplicity | FR-UC14.7; CO-14.4 |
+| Interview | The limit of two rounds (A13) is not in the multiplicity; the service enforces it. A cancelled interview, which A13 does not count, cannot be recorded yet | FR-UC14.7; CO-14.4 |
 | Status History Entry | No link to the Recruiter who made the change | CO-14.2, CO-14.3 |
 
 Wording elsewhere in the specification that still follows the figure and should be aligned with
