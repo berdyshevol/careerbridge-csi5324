@@ -287,11 +287,13 @@ answers otherwise ([ADR-0016](../spec/adr/0016-applicant-ai-assistant.md)); the 
 | Minimum scope | 19 of 19: applicant 9, recruiter 7, administrator 3 |
 | Additional features | Advanced search, resume management, deadline enforcement, password reset, an AI help assistant, a basic recruiter dashboard, and the earlier-iteration features |
 
-Not built yet, to say out loud: extending an offer from the recruiter's side (UC-15; the offers shown
-come from demo data), AI job recommendations, and dashboard charts.
+**What's not done yet.** Say it plainly: a recruiter can't send an offer yet (UC-15), so the offers
+you saw were set up in our demo data. We also don't have AI job recommendations or charts on the
+dashboard.
 
-Say: the data lives in PostgreSQL and survives restarts; JUnit, Vitest and Playwright tests, with
-success and failure cases, run on every pull request.
+**Then wrap up.** Everything is saved in a PostgreSQL database, so nothing is lost when the server
+restarts. Every pull request runs our tests (JUnit for the backend, Vitest and Playwright for the
+frontend), and they check that bad input is refused, not only that the normal case works.
 
 ## Coverage
 
