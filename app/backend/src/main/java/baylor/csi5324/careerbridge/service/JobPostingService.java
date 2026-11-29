@@ -69,9 +69,7 @@ public class JobPostingService {
 
         // UTC-12 is the last to leave each date, so an earlier deadline has passed everywhere;
         // the rows left are checked against their organization's own 23:59
-        return jobPostingRepository
-                .findByPostStatusAndApplicationDeadlineGreaterThanEqualOrderByDatePostedDescJobPostIdDesc(
-                        PostStatus.PUBLISHED, LocalDate.ofInstant(now, LATEST_ZONE))
+        return jobPostingRepository.findWithDeadlineFrom(PostStatus.PUBLISHED, LocalDate.ofInstant(now, LATEST_ZONE))
                 .stream()
                 .filter(posting -> posting.isOpen(now))
                 .filter(posting -> keyword == null

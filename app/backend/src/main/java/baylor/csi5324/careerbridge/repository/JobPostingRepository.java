@@ -24,8 +24,9 @@ public interface JobPostingRepository extends JpaRepository<JobPosting, Long> {
     Optional<JobPosting> findByIdForUpdate(@Param("jobPostId") Long jobPostId);
 
     // Approval stamps datePosted with today, so postings approved the same day need the id to keep a fixed order
-    List<JobPosting> findByPostStatusAndApplicationDeadlineGreaterThanEqualOrderByDatePostedDescJobPostIdDesc(
-            PostStatus postStatus, LocalDate today);
+    @Query("SELECT p FROM JobPosting p WHERE p.postStatus = :postStatus AND p.applicationDeadline >= :today"
+            + " ORDER BY p.datePosted DESC, p.jobPostId DESC")
+    List<JobPosting> findWithDeadlineFrom(@Param("postStatus") PostStatus postStatus, @Param("today") LocalDate today);
 
     // UC-14 step 2: every posting of the organization, in any status
     List<JobPosting> findByOrganizationOrderByDatePostedDescJobPostIdDesc(Organization organization);

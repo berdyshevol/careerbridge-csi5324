@@ -42,7 +42,7 @@ sequenceDiagram
 
     V->>JC: GET /api/postings?keyword&location&organization&employmentType<br/>(criteria left blank are left out)
     JC->>JS: searchPostings(criteria)
-    JS->>JR: findByPostStatusAndApplicationDeadline...<br/>(PUBLISHED, today in the latest zone)
+    JS->>JR: findWithDeadlineFrom(PUBLISHED, today in the latest zone)
     JR-->>JS: List<JobPosting>, newest first
     JS->>JS: keep posting.isOpen(now) and<br/>each criterion given, ignoring case
     JS-->>JC: List<JobPosting>
@@ -844,7 +844,7 @@ the DCD must contain each of them.
 
 | Diagram | Controller method | Service method | Repository calls |
 | --- | --- | --- | --- |
-| SD-1 | `JobPostingController.searchPostings`; `PublicPosting.of` | `JobPostingService.searchPostings`; `JobPosting.isOpen` | `JobPostingRepository.findByPostStatusAndApplicationDeadlineGreaterThanEqualOrderByDatePostedDescJobPostIdDesc` |
+| SD-1 | `JobPostingController.searchPostings`; `PublicPosting.of` | `JobPostingService.searchPostings`; `JobPosting.isOpen` | `JobPostingRepository.findWithDeadlineFrom` |
 | SD-3 | `ApplicationController.startApplication`, `submitApplication` | `ApplicationService.startApplication`, `submitApplication`; `JobPosting.isOpen`; `ResumeSnapshot.of` | `JobPostingRepository.findById`; `ApplicantRepository.findByEmailIgnoreCase`; `ApplicationRepository.findByApplicantAndApplicationStatusIn`, `existsByApplicantAndJobPosting`, `countActiveByApplicant`, `saveAndFlush` |
 | SD-8 | `RegistrationController.register` | `RegistrationService.register`; `LogInService.startSession` | `UserRepository.findByEmailIgnoreCase`, `saveAndFlush` |
 | SD-9 | `ApplicantProfileController.viewProfile`, `updateProfile` | `ApplicantProfileService.viewProfile`, `updateProfile` | `ApplicantRepository.findByEmailIgnoreCase`, `save` |
