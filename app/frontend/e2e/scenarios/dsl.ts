@@ -92,6 +92,14 @@ When(
   },
 );
 
+// The refused attempt saved nothing, or this second registration of the same email would be refused too
+When(
+  "{string} corrects the full name and the password and registers again with the same email address",
+  async ({ page, cast }, alias: string) => {
+    await system.correctRegistration(page, cast.person(alias));
+  },
+);
+
 When("a visitor registers as an applicant with the email address of {string}", async ({ page, cast }, alias: string) => {
   await system.registerWithTheEmailOf(page, cast.person(alias));
 });
