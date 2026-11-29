@@ -266,9 +266,9 @@ These are not part of a use case; they come from the minimum scope of the final 
 
 #### UC-01 Search Job Postings
 
-- **NFR-UC01.1 (Performance):** Search results appear within 2 seconds for up to 10,000 open postings.
+- **NFR-UC01.1 (Performance):** Search results should appear within 2 seconds for up to 10,000 open postings (team target, not yet measured).
 
-- **NFR-UC01.2 (Usability):** Pages work on current desktop and mobile browsers and meet WCAG 2.1 AA.
+- **NFR-UC01.2 (Usability):** Pages work on current desktop and mobile browsers and aim at WCAG 2.1 AA (not yet audited).
 
 #### UC-02 Register as Applicant
 
