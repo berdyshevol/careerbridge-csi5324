@@ -7,4 +7,4 @@ Feature: UC-08 Register Recruiter and Organization
     When "Lee" registers as a recruiter with no job title and a password that does not meet the policy
     Then the registration is refused because the job title is missing
     And the registration is refused because the password needs at least 10 characters, including a letter and a number
-    And the administrator has no request of "Lee"
+    And no account exists for "Lee"

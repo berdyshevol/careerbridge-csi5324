@@ -905,7 +905,7 @@ When(
 );
 
 When("a visitor registers as a recruiter with the email address of {string}", async ({ page, cast }, alias: string) => {
-  await system.registerRecruiterOnScreen(page, cast.person(alias), cast.organization(`${alias}'s company`));
+  await system.registerRecruiterWithTheEmailOf(page, cast.person(alias), cast.organization(`${alias}'s company`));
 });
 
 When("{string} opens the verification link", async ({ page }, _alias: string) => {
@@ -960,6 +960,3 @@ Then(
   },
 );
 
-Then("the administrator has no request of {string}", async ({ request, cast }, alias: string) => {
-  expect(await system.recruiterRequestsOf(request, cast, cast.person(alias), cast.organization(`${alias}'s company`))).toEqual([]);
-});

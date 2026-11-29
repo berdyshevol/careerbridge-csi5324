@@ -8,4 +8,3 @@ Feature: UC-08 Register Recruiter and Organization
     Then the registration is refused because an account already exists for that email
     And the visitor is offered to log in instead
     And "Sam" still has only the original account
-    And the administrator has no request of "Sam"

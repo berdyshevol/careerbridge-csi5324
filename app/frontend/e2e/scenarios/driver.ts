@@ -55,7 +55,7 @@ export class Cast {
     return this.people.get(alias)!;
   }
 
-  // The system cannot create recruiters yet (UC-08), so a recruiter is the demo recruiter
+  // The demo recruiter, so a scenario need not take a recruiter of its own through UC-08 and UC-10
   castAsDemoRecruiter(alias: string) {
     this.people.set(alias, fromAccount(ACCOUNTS.recruiter));
   }
@@ -263,8 +263,9 @@ export async function expectRegistrationRefused(page: Page, reason: "last name" 
   if (reason === "last name") {
     await expect(page.getByText("Enter your first and last name.")).toBeVisible();
   } else if (reason === "password policy") {
+    const policy = "The password needs at least 10 characters, including a letter and a number.";
     await expect(page.getByLabel("Password")).toHaveAccessibleDescription(
-      /The password needs at least 10 characters, including a letter and a number\./,
+      page.url().includes("/recruiter/register") ? new RegExp(`${policy.replace(/\./g, "\\.")}$`) : policy,
     );
   } else if (page.url().includes("/recruiter/register")) {
     await expect(page.getByRole("main").getByRole("alert")).toContainText("An account already exists for this email.");
@@ -1094,7 +1095,7 @@ export async function withdrawalsOf(request: APIRequestContext, cast: Cast, appl
 
 const recruiterRegistration = (page: Page) => page.getByRole("form", { name: "Recruiter registration" });
 
-async function fillRecruiterRegistration(page: Page, recruiter: Person, organization: Organization, jobTitle = "HR manager", password = recruiter.password) {
+export async function registerRecruiterOnScreen(page: Page, recruiter: Person, organization: Organization, jobTitle = "HR manager", password = recruiter.password) {
   await page.goto("/recruiter/register");
   const form = recruiterRegistration(page);
   await form.getByLabel("Full name").fill(recruiter.fullName);
@@ -1106,12 +1107,12 @@ async function fillRecruiterRegistration(page: Page, recruiter: Person, organiza
   await form.getByRole("button", { name: "Send for review" }).click();
 }
 
-export async function registerRecruiterOnScreen(page: Page, recruiter: Person, organization: Organization) {
-  await fillRecruiterRegistration(page, recruiter, organization);
+export async function registerRecruiterWithTheEmailOf(page: Page, someone: Person, organization: Organization) {
+  await registerRecruiterOnScreen(page, { ...someone, fullName: "Other Person" }, organization, "HR manager", OTHER_PASSWORD);
 }
 
 export async function registerRecruiterWithoutJobTitleAndWeakPassword(page: Page, recruiter: Person, organization: Organization) {
-  await fillRecruiterRegistration(page, recruiter, organization, "", "short1");
+  await registerRecruiterOnScreen(page, recruiter, organization, "", "short1");
 }
 
 export async function expectAskedToConfirmEmail(page: Page) {
@@ -1122,7 +1123,7 @@ export async function expectAskedToConfirmEmail(page: Page) {
 export async function openVerificationLink(page: Page) {
   await page.getByRole("link", { name: "Open the verification link" }).click();
   await expect(page).toHaveURL(/\/recruiter\/verify/);
-  await expect(page.getByText("Checking your link…")).toHaveCount(0);
+  await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
 }
 
 export async function expectRequestUnderReview(page: Page) {
