@@ -3,6 +3,7 @@ package baylor.csi5324.careerbridge.service;
 import baylor.csi5324.careerbridge.model.AccountStatus;
 import baylor.csi5324.careerbridge.model.Applicant;
 import baylor.csi5324.careerbridge.model.User;
+import baylor.csi5324.careerbridge.repository.NotificationRepository;
 import baylor.csi5324.careerbridge.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,6 +38,9 @@ class RegistrationServiceTest {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    @Autowired
+    private NotificationRepository notificationRepository;
+
     private static String freshEmail() {
         return "new-" + System.nanoTime() + "@example.com";
     }
@@ -56,6 +60,7 @@ class RegistrationServiceTest {
         assertEquals(email, jwtDecoder.decode(loggedIn.token()).getSubject());
         // The new password works for the next log-in too
         assertEquals(email, logInService.logIn(email, "Sunrise-2026x").user().getEmail());
+        assertTrue(notificationRepository.findByRecipientOrderByNotificationIdAsc(saved).isEmpty());
     }
 
     @Test
