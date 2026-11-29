@@ -83,7 +83,7 @@ class RecruiterApplicantsControllerTest {
                 "Jordan Lee", ApplicationStatus.SCREENING, jordan,
                 new ResumeSnapshot("jordan-lee.pdf", "application/pdf", 2048L),
                 List.of(new StatusHistoryEntry(ApplicationStatus.APPLIED, LocalDate.of(2026, 10, 9)),
-                        new StatusHistoryEntry(ApplicationStatus.SCREENING, LocalDate.of(2026, 10, 14)))));
+                        new StatusHistoryEntry(ApplicationStatus.SCREENING, LocalDate.of(2026, 10, 14))), List.of()));
 
         mockMvc.perform(get("/api/recruiter/applications/31").principal(() -> RECRUITER))
                 .andExpect(status().isOk())
@@ -113,7 +113,7 @@ class RecruiterApplicantsControllerTest {
         // Snapshots taken before uploads existed have a name and a size but no file
         when(service.reviewApplication(RECRUITER, 31L)).thenReturn(new ApplicationReview(31L, 7L, "Data Analyst",
                 "Jordan Lee", ApplicationStatus.APPLIED, jordan,
-                new ResumeSnapshot("old.pdf", "application/pdf", 10L), List.of()));
+                new ResumeSnapshot("old.pdf", "application/pdf", 10L), List.of(), List.of()));
 
         mockMvc.perform(get("/api/recruiter/applications/31").principal(() -> RECRUITER))
                 .andExpect(jsonPath("$.resume.fileName").value("old.pdf"))
@@ -162,7 +162,7 @@ class RecruiterApplicantsControllerTest {
                         ApplicationStatus.SCREENING, jordan, new ResumeSnapshot("cv.pdf", "application/pdf", 1L),
                         List.of(new StatusHistoryEntry(ApplicationStatus.APPLIED, LocalDate.of(2026, 10, 9)),
                                 StatusHistoryEntry.advancedBy(ApplicationStatus.SCREENING,
-                                        LocalDate.of(2026, 10, 14), riley, "Strong SQL test."))));
+                                        LocalDate.of(2026, 10, 14), riley, "Strong SQL test.")), List.of()));
 
         mockMvc.perform(post("/api/recruiter/applications/31/advance").principal(() -> RECRUITER)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -217,7 +217,7 @@ class RecruiterApplicantsControllerTest {
                         ApplicationStatus.REJECTED, jordan, new ResumeSnapshot("cv.pdf", "application/pdf", 1L),
                         List.of(new StatusHistoryEntry(ApplicationStatus.APPLIED, LocalDate.of(2026, 10, 9)),
                                 StatusHistoryEntry.advancedBy(ApplicationStatus.REJECTED,
-                                        LocalDate.of(2026, 10, 14), riley, "Thank you."))));
+                                        LocalDate.of(2026, 10, 14), riley, "Thank you.")), List.of()));
 
         mockMvc.perform(post("/api/recruiter/applications/31/reject").principal(() -> RECRUITER)
                         .contentType(MediaType.APPLICATION_JSON)

@@ -2,6 +2,8 @@ package baylor.csi5324.careerbridge.model;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -14,6 +16,11 @@ import java.time.LocalDateTime;
 @Entity
 @Table(name = "interviews")
 public class Interview {
+
+    public static final int FORMAT_LIMIT = 50;
+    public static final int LOCATION_LIMIT = 500;
+    public static final int INTERVIEWERS_LIMIT = 500;
+    public static final int NOTES_LIMIT = 2000;
 
     @Id
     @GeneratedValue(strategy = GenerationType.AUTO)
@@ -32,13 +39,17 @@ public class Interview {
     @Column(nullable = false)
     private String format;
 
-    @Column(nullable = false)
+    @Column(nullable = false, length = LOCATION_LIMIT)
     private String location;
 
-    // Recruiter-only fields (BR-12, A12): never included in applicant responses
-    private String outcome;
+    @Column(length = INTERVIEWERS_LIMIT)
+    private String interviewers;
 
-    @Column(length = 2000)
+    // Recruiter-only fields (BR-12, A12): never included in applicant responses
+    @Enumerated(EnumType.STRING)
+    private InterviewOutcome outcome;
+
+    @Column(length = NOTES_LIMIT)
     private String notes;
 
     public Interview() {
@@ -51,6 +62,12 @@ public class Interview {
         this.scheduledTime = scheduledTime;
         this.format = format;
         this.location = location;
+    }
+
+    public Interview(Application application, int roundNumber, LocalDateTime scheduledTime,
+                     String format, String location, String interviewers) {
+        this(application, roundNumber, scheduledTime, format, location);
+        this.interviewers = interviewers;
     }
 
     public Long getInterviewId() {
@@ -77,11 +94,15 @@ public class Interview {
         return location;
     }
 
-    public String getOutcome() {
+    public String getInterviewers() {
+        return interviewers;
+    }
+
+    public InterviewOutcome getOutcome() {
         return outcome;
     }
 
-    public void setOutcome(String outcome) {
+    public void setOutcome(InterviewOutcome outcome) {
         this.outcome = outcome;
     }
 

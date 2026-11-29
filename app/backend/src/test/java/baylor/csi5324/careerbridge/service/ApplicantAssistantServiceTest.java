@@ -5,6 +5,7 @@ import baylor.csi5324.careerbridge.model.Applicant;
 import baylor.csi5324.careerbridge.model.Application;
 import baylor.csi5324.careerbridge.model.ApplicationStatus;
 import baylor.csi5324.careerbridge.model.Interview;
+import baylor.csi5324.careerbridge.model.InterviewOutcome;
 import baylor.csi5324.careerbridge.model.JobPosting;
 import baylor.csi5324.careerbridge.model.Offer;
 import baylor.csi5324.careerbridge.model.Organization;
@@ -100,7 +101,7 @@ class ApplicantAssistantServiceTest {
         Interview interview = new Interview(
                 interviewApp, 1, LocalDateTime.of(2026, 11, 2, 14, 0), "On-site", "1200 Austin Ave, Waco");
         // Recruiter-only fields must never appear in prompts or guided answers (A12)
-        interview.setOutcome("TOP_SECRET_OUTCOME");
+        interview.setOutcome(InterviewOutcome.NOT_PASSED);
         interview.setNotes("TOP_SECRET_RECRUITER_NOTE");
         interviewApp.getInterviews().add(interview);
         applicationRepository.save(interviewApp);
@@ -148,7 +149,7 @@ class ApplicantAssistantServiceTest {
 
         var interviewReply = service.chat(EMAIL, "When is my interview?", List.of());
         assertTrue(interviewReply.reply().contains("1200 Austin Ave, Waco"));
-        assertFalse(interviewReply.reply().contains("TOP_SECRET_OUTCOME"));
+        assertFalse(interviewReply.reply().contains("NOT_PASSED"));
         assertFalse(interviewReply.reply().contains("TOP_SECRET_RECRUITER_NOTE"));
 
         var offerReply = service.chat(EMAIL, "Tell me about my offer", List.of());
@@ -183,7 +184,7 @@ class ApplicantAssistantServiceTest {
         assertEquals("Focus on your Data Analyst offer before Nov 5.", reply.reply());
         assertTrue(capturedSystemPrompt.get().contains("Data Analyst"));
         assertTrue(capturedSystemPrompt.get().contains("1200 Austin Ave, Waco"));
-        assertFalse(capturedSystemPrompt.get().contains("TOP_SECRET_OUTCOME"));
+        assertFalse(capturedSystemPrompt.get().contains("NOT_PASSED"));
         assertFalse(capturedSystemPrompt.get().contains("TOP_SECRET_RECRUITER_NOTE"));
     }
 

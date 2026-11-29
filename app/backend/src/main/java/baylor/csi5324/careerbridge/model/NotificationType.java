@@ -10,5 +10,6 @@ public enum NotificationType {
     REQUEST_DENIED,
     INFORMATION_REQUESTED,
     STAGE_CHANGE,
-    REJECTION
+    REJECTION,
+    INTERVIEW_DETAILS
 }

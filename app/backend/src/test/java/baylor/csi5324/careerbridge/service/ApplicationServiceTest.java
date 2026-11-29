@@ -6,6 +6,7 @@ import baylor.csi5324.careerbridge.model.Applicant;
 import baylor.csi5324.careerbridge.model.Application;
 import baylor.csi5324.careerbridge.model.ApplicationStatus;
 import baylor.csi5324.careerbridge.model.Interview;
+import baylor.csi5324.careerbridge.model.InterviewOutcome;
 import baylor.csi5324.careerbridge.model.JobPosting;
 import baylor.csi5324.careerbridge.model.Offer;
 import baylor.csi5324.careerbridge.model.OfferStatus;
@@ -370,7 +371,7 @@ class ApplicationServiceTest {
         submitted.getStatusHistory().add(new StatusHistoryEntry(ApplicationStatus.SCREENING, today.plusDays(2)));
         submitted.getStatusHistory().add(new StatusHistoryEntry(ApplicationStatus.INTERVIEW, today.plusDays(5)));
         Interview interview = new Interview(submitted, 1, today.plusDays(7).atTime(14, 0), "On-site", "1200 Austin Ave");
-        interview.setOutcome("Passed");
+        interview.setOutcome(InterviewOutcome.PASSED);
         interview.setNotes("Strong SQL");
         submitted.getInterviews().add(interview);
         entityManager.flush();

@@ -4,6 +4,7 @@ import baylor.csi5324.careerbridge.model.Applicant;
 import baylor.csi5324.careerbridge.model.Application;
 import baylor.csi5324.careerbridge.model.ApplicationStatus;
 import baylor.csi5324.careerbridge.model.Interview;
+import baylor.csi5324.careerbridge.model.InterviewOutcome;
 import baylor.csi5324.careerbridge.model.JobPosting;
 import baylor.csi5324.careerbridge.model.Offer;
 import baylor.csi5324.careerbridge.model.OfferStatus;
@@ -98,7 +99,7 @@ class ApplicantApplicationsControllerTest {
         application.getStatusHistory().add(new StatusHistoryEntry(ApplicationStatus.INTERVIEW, LocalDate.of(2026, 10, 15)));
         Interview interview = new Interview(application, 1, LocalDateTime.of(2026, 10, 21, 14, 0),
                 "On-site", "1200 Austin Ave, Waco");
-        interview.setOutcome("Passed");
+        interview.setOutcome(InterviewOutcome.PASSED);
         interview.setNotes("Secret recruiter note");
         application.getInterviews().add(interview);
 
