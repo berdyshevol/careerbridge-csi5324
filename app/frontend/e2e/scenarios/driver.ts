@@ -1158,9 +1158,10 @@ export async function withdrawalsOf(request: APIRequestContext, cast: Cast, appl
 
 // UC-08 Register Recruiter and Organization
 
+const JOB_TITLE = "HR manager";
 const recruiterRegistration = (page: Page) => page.getByRole("form", { name: "Recruiter registration" });
 
-export async function registerRecruiterOnScreen(page: Page, recruiter: Person, organization: Organization, jobTitle = "HR manager", password = recruiter.password) {
+export async function registerRecruiterOnScreen(page: Page, recruiter: Person, organization: Organization, jobTitle = JOB_TITLE, password = recruiter.password) {
   await page.goto("/recruiter/register");
   const form = recruiterRegistration(page);
   await form.getByLabel("Full name").fill(recruiter.fullName);
@@ -1173,7 +1174,7 @@ export async function registerRecruiterOnScreen(page: Page, recruiter: Person, o
 }
 
 export async function registerRecruiterWithTheEmailOf(page: Page, someone: Person, organization: Organization) {
-  await registerRecruiterOnScreen(page, { ...someone, fullName: "Other Person" }, organization, "HR manager", OTHER_PASSWORD);
+  await registerRecruiterOnScreen(page, { ...someone, fullName: "Other Person" }, organization, JOB_TITLE, OTHER_PASSWORD);
 }
 
 export async function registerRecruiterWithoutJobTitleAndWeakPassword(page: Page, recruiter: Person, organization: Organization) {
@@ -1237,7 +1238,7 @@ export async function registerRecruiterByApi(
   const registered = await request.post(`${API}/api/recruiters`, {
     data: {
       fullName: recruiter.fullName,
-      jobTitle: "HR manager",
+      jobTitle: JOB_TITLE,
       email: recruiter.email,
       phone: "",
       password: recruiter.password,
@@ -1324,10 +1325,14 @@ export async function expectMembershipNotice(page: Page, notice: string) {
   await expect(page.getByRole("main").getByRole("status")).toHaveText(notice);
 }
 
-export async function askToJoinByApi(request: APIRequestContext, cast: Cast, recruiter: Person, organization: Organization) {
+async function organizationsFound(request: APIRequestContext, organization: Organization) {
   const found = await request.get(`${API}/api/organizations?query=${encodeURIComponent(organization.name)}`);
   expect(found.ok(), await found.text()).toBeTruthy();
-  const [registered]: { organizationId: number }[] = await found.json();
+  return found.json();
+}
+
+export async function askToJoinByApi(request: APIRequestContext, cast: Cast, recruiter: Person, organization: Organization) {
+  const [registered]: { organizationId: number }[] = await organizationsFound(request, organization);
   const asked = await request.post(`${API}/api/recruiter/memberships`, {
     headers: await cast.token(request, recruiter),
     data: { organizationId: registered.organizationId, organization: null, role: "Contract recruiter", justification: "We share a hiring team." },
@@ -1342,7 +1347,7 @@ const recruiterRequest = (page: Page, recruiter: Person, organization: Organizat
   recruiterRequests(page).getByRole("listitem").filter({ hasText: recruiter.fullName }).filter({ hasText: organization.name });
 const decision = (page: Page) => page.getByRole("region", { name: "Decision" });
 
-export const REQUEST_TYPE_LABELS = {
+const REQUEST_TYPE_LABELS = {
   NEW_RECRUITER_NEW_ORGANIZATION: "New recruiter, new organization",
   NEW_RECRUITER_EXISTING_ORGANIZATION: "New recruiter, existing organization",
   ADDITIONAL_ORGANIZATION: "Additional organization",
@@ -1383,7 +1388,7 @@ export async function selectRequestOnScreen(page: Page, recruiter: Person, organ
 export async function expectRequestDetails(page: Page, recruiter: Person, organization: Organization) {
   const requester = page.locator("section").filter({ has: page.getByRole("heading", { name: "Requester" }) });
   await expect(requester).toContainText(recruiter.email);
-  await expect(requester).toContainText("HR manager");
+  await expect(requester).toContainText(JOB_TITLE);
   await expect(requester).toContainText("None yet");
   await expect(page.getByRole("link", { name: new RegExp(organization.website) })).toBeVisible();
 }
@@ -1445,9 +1450,7 @@ export async function expectAskedLogIn(page: Page, question: string) {
 
 // The public search lists only registered organizations, so it counts the Active ones of this name
 export async function registeredOrganizationsNamed(request: APIRequestContext, organization: Organization) {
-  const found = await request.get(`${API}/api/organizations?query=${encodeURIComponent(organization.name)}`);
-  expect(found.ok(), await found.text()).toBeTruthy();
-  const organizations: { name: string }[] = await found.json();
+  const organizations: { name: string }[] = await organizationsFound(request, organization);
   return organizations.filter((each) => each.name === organization.name).length;
 }
 

@@ -961,7 +961,7 @@ When("{string} asks to join {string} instead", async ({ page }, _alias: string, 
 });
 
 // The password is right, so only the pending request stands between the recruiter and a session
-When("{string} tries to log in before the request is approved", async ({ page, cast }, alias: string) => {
+When(/^"(.*)" tries to log in(?: before the request is approved)?$/, async ({ page, cast }, alias: string) => {
   const recruiter = cast.person(alias);
   await system.tryToLogIn(page, recruiter.email, recruiter.password);
 });
@@ -998,9 +998,10 @@ const REQUEST_TYPES = {
   "to join, as an additional organization,": "ADDITIONAL_ORGANIZATION",
   "for an additional new organization": "ADDITIONAL_NEW_ORGANIZATION",
 } as const;
+const KINDS = `(${Object.keys(REQUEST_TYPES).join("|")})`;
 
 Then(
-  /^the administrator has the request of "(.*)" (for a new organization|to join, as an additional organization,|to join|for an additional new organization) "(.*)" waiting for approval(, flagged for closer review)?$/,
+  new RegExp(`^the administrator has the request of "(.*)" ${KINDS} "(.*)" waiting for approval(, flagged for closer review)?$`),
   async ({ request, cast }, alias: string, kind: keyof typeof REQUEST_TYPES, organization: string, flagged?: string) => {
     const requests = await system.recruiterRequestsOf(request, cast, cast.person(alias), cast.organization(organization));
     expect(requests).toHaveLength(1);
@@ -1074,7 +1075,6 @@ Then(
   },
 );
 
-
 // UC-10 Approve Recruiter/Organization Request
 
 Given(
@@ -1128,17 +1128,12 @@ When("the administrator logs out", async ({ page }) => {
   await system.logOutOnScreen(page);
 });
 
-When("{string} tries to log in", async ({ page, cast }, alias: string) => {
-  const recruiter = cast.person(alias);
-  await system.tryToLogIn(page, recruiter.email, recruiter.password);
-});
-
 When("{string} views the organizations they recruit for", async ({ page }, _alias: string) => {
   await system.openMemberships(page);
 });
 
 Then(
-  /^the request of "(.*)" (for a new organization|to join, as an additional organization,|to join|for an additional new organization) "(.*)" is listed with its submission date(, flagged for closer review)?$/,
+  new RegExp(`^the request of "(.*)" ${KINDS} "(.*)" is listed with its submission date(, flagged for closer review)?$`),
   async ({ page, cast }, alias: string, kind: keyof typeof REQUEST_TYPES, organization: string, flagged?: string) => {
     await system.expectRequestListed(page, cast.person(alias), cast.organization(organization), REQUEST_TYPES[kind], Boolean(flagged));
   },
