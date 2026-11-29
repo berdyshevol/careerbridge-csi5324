@@ -868,7 +868,9 @@ export async function expectLimitReached(page: Page) {
   await expect(page.getByRole("main")).toContainText(
     `You have ${APPLICATION_LIMIT} active applications, the most allowed at once.`,
   );
-  await expect(page.getByRole("main")).toContainText("A slot frees up when you withdraw one");
+  await expect(page.getByRole("main")).toContainText(
+    "A slot frees up when you withdraw one or it reaches Hired, Rejected or Offer Declined.",
+  );
 }
 
 // The applications made by activeApplicationsByApi

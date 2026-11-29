@@ -157,7 +157,8 @@ up on its own, except:
 | UC-01, UC-02, UC-03 | \*a: the system fails | Needs the backend to fail in the middle of a request. |
 | UC-01 | No applicant or application data on public pages (special requirement) | A check that something is absent from a page proves little; left to review. |
 | UC-04 | 3a: update the resume first | Shown by 2a, the same return from the profile to the application. |
-| UC-04 | 4c: a withdrawn application to the posting | The same refusal of the same request as an active one. |
+| UC-04 | 4c: a withdrawn application to the posting | The backend refuses it as it refuses an active one, which its tests check. The screen does not report its stage, only that "that application has ended": a gap against 4c, left for UC-04's owner. |
+| UC-04 | 1b: an administrator asks to apply | The same notice and the same backend refusal as for a recruiter. |
 | UC-04 | \*a: the system fails; 6a: the Notification Service is unavailable | Needs the backend to fail in the middle of a request; no mail service exists yet. |
 | UC-04 | The limit holds for submissions at the same moment (special requirement) | A scenario cannot send two at once. No test checks it, and `submitApplication` counts the active applications without a lock. 4b shows the limit checked again on submit. |
 | Log In | A recruiter in Pending Approval sees only the request's status | Needs UC-08, not on main yet. |
