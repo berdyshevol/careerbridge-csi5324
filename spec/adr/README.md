@@ -23,3 +23,4 @@ gets a new record that names the one it replaces, and the old one becomes "Super
 | [0014](0014-schema-from-flyway-migrations.md) | The database schema comes from Flyway migrations; Hibernate only checks it | Accepted |
 | [0015](0015-inter-font.md) | One typeface, Inter, for titles and text | Accepted |
 | [0016](0016-applicant-ai-assistant.md) | Read-only applicant help assistant with Gemini API and built-in fallback | Accepted |
+| [0017](0017-recruiter-audit-log.md) | Recruiter actions and refused requests are written to an audit log table | Accepted |

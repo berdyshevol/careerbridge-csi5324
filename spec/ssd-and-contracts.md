@@ -180,7 +180,7 @@ listPostings() is a query that changes nothing, so it has no contract. At step 3
 
 **Preconditions:** The Recruiter is logged in and is an Active member of the organization they are acting for (BR-14, A16).
 
-**Postconditions:** None. This is a query operation.
+**Postconditions:** None for the data: this is a query operation. If the application belongs to another organization, or does not exist, an AuditEntry was created with the _action_ Review application and the _outcome_ Not found (FR-UC14.9, NFR-UC14.4).
 
 **Output:** The Application's _resumeSnapshot_ , the applicant's User details and the Application's _statusHistory_ . If the application belongs to another organization, nothing is returned except "not found".
 
@@ -198,6 +198,8 @@ listPostings() is a query that changes nothing, so it has no contract. At step 3
 
 - The Application's _statusHistory_ gained an entry with the new stage, the current date, the Recruiter and the internal note, if one was given.
 
+- An AuditEntry was created with the _action_ Advance, the Recruiter, the organization they act for, the time, and the stages moved from and to (NFR-UC14.4).
+
 - A Notification instance was created with _type_ Stage change and _status_ Pending, and associated with the Applicant who owns the Application's Resume.
 
 **Output:** System hands the new Notification to the Notification Service.
@@ -210,7 +212,7 @@ listPostings() is a query that changes nothing, so it has no contract. At step 3
 
 - The move would skip or reverse a stage (extension 5b), or the application is at the Interview stage, where the next step is an offer (UC-15) or a rejection (extension 5c): no postcondition holds.
 
-- The application was withdrawn, rejected or moved since step 3 (extension 6a): no postcondition holds; the current stage is shown.
+- The application was withdrawn, rejected or moved since step 3 (extension 6a): no postcondition holds except an AuditEntry with the _outcome_ Stale stage; the current stage is shown.
 
 - Several applications are advanced together (extension 5d): the postconditions hold for each application that could be moved, and the others are reported.
 
@@ -230,6 +232,8 @@ listPostings() is a query that changes nothing, so it has no contract. At step 3
 
 - The Application's _statusHistory_ gained an entry Rejected with the current date, the Recruiter and the comment, if one was given; the stage at rejection is the entry before it. The comment is for the applicant, so it is also in the Notification below.
 
+- An AuditEntry was created with the _action_ Reject, the Recruiter, the organization they act for, the time and the _reason_ (NFR-UC14.4).
+
 - If the Application was at the Offer stage and the Offer was Pending: the Offer's _status_ became Rescinded. An Offer that had already Expired stays Expired, because rescinding it would rewrite what happened.
 
 - A Notification instance was created with _type_ Rejection and _status_ Pending, and associated with the Applicant who owns the Application's Resume.
@@ -240,7 +244,7 @@ listPostings() is a query that changes nothing, so it has no contract. At step 3
 
 - The request does not say which stage the Recruiter saw (_fromStage_), the _reason_ is not one of the fixed list (A18), or the _comment_ is longer than 1000 characters: no postcondition holds (400).
 
-- The application was withdrawn, rejected or moved since step 3 (extension 6a): no postcondition holds; the current stage is shown.
+- The application was withdrawn, rejected or moved since step 3 (extension 6a): no postcondition holds except an AuditEntry with the _outcome_ Stale stage; the current stage is shown.
 
 - The Notification Service is unavailable (extension 7a): the postconditions still hold, and each Notification keeps _status_ Pending until the service accepts it.
 
@@ -259,13 +263,15 @@ recordInterview(applicationId, interviewId, outcome, notes) for an interview tha
 
 - For an interview that has taken place: the Interview's _outcome_ became Passed, Not passed or No-show, and its _notes_ became the notes given, if any (BR-12).
 
+- An AuditEntry was created with the _action_ Record interview (a newly arranged interview) or Record outcome (an interview that has taken place), the Recruiter, the organization they act for, the time and the round (NFR-UC14.4).
+
 - For a newly arranged interview: a Notification instance was created with _type_ Interview details and _status_ Pending, and associated with the Applicant who owns the Application's Resume. Outcomes and notes are never sent (A12).
 
 **Output:** For a newly arranged interview, System hands the new Notification to the Notification Service.
 
 **Exceptions:**
 
-- The application is not at the Interview stage (the current stage is shown, extension 6a), already has two Interviews and a third is being arranged (A13), or the Interview already has an _outcome_: no postcondition holds.
+- The application is not at the Interview stage (the current stage is shown and an AuditEntry with the _outcome_ Stale stage is created, extension 6a), already has two Interviews and a third is being arranged (A13), or the Interview already has an _outcome_: no postcondition holds.
 
 - A new interview lacks its date and time, _format_ or _location_ (the _interviewers_ are optional), a text is longer than its limit (_format_ 50, _location_ and _interviewers_ 500, _notes_ 2000 characters), or the _outcome_ is not Passed, Not passed or No-show: no postcondition holds (400).
 

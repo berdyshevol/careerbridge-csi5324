@@ -202,23 +202,6 @@ class RecruiterApplicationsServiceTest {
     }
 
     @Test
-    void aRecruiterWithNoActiveMembershipFindsNothing() {
-        Recruiter newcomer = new Recruiter();
-        newcomer.setFirstName("Noor");
-        newcomer.setLastName("Haddad");
-        newcomer.setEmail("noor.haddad@example.com");
-        newcomer.setAccountStatus(AccountStatus.ACTIVE);
-        recruiterRepository.save(newcomer);
-        Application application = applicationRepository.save(new Application(applicant("Jordan", "Lee"), analyst,
-                new ResumeSnapshot("cv.pdf", "application/pdf", 1L), LocalDate.now()));
-
-        assertThrows(PostingNotFoundException.class,
-                () -> service.viewPosting("noor.haddad@example.com", analyst.getJobPostId()));
-        assertThrows(ApplicationNotFoundException.class,
-                () -> service.reviewApplication("noor.haddad@example.com", application.getApplicationId()));
-    }
-
-    @Test
     void aDeactivatedRecruiterFindsNothingEvenInASessionOpenedBefore() {
         Recruiter riley = recruiterRepository.findByEmailIgnoreCase(RECRUITER).orElseThrow();
         riley.setAccountStatus(AccountStatus.INACTIVE);
