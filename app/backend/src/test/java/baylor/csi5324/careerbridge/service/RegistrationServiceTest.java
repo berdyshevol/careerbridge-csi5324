@@ -7,6 +7,7 @@ import baylor.csi5324.careerbridge.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 
 import java.util.Map;
@@ -15,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 // UC-02 Register as Applicant, CO-02.1
 @SpringBootTest
@@ -31,6 +33,9 @@ class RegistrationServiceTest {
 
     @Autowired
     private JwtDecoder jwtDecoder;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
 
     private static String freshEmail() {
         return "new-" + System.nanoTime() + "@example.com";
@@ -87,17 +92,21 @@ class RegistrationServiceTest {
 
     @Test
     void needsAFirstAndALastName() {
+        String email = freshEmail();
         RegistrationRefusedException refused = assertThrows(RegistrationRefusedException.class,
-                () -> registrationService.register("Cher", freshEmail(), "Sunrise-2026x"));
+                () -> registrationService.register("Cher", email, "Sunrise-2026x"));
         assertEquals("Enter your first and last name.", refused.getFieldErrors().get("fullName"));
+        assertTrue(userRepository.findByEmailIgnoreCase(email).isEmpty());
     }
 
     @Test
     void appliesThePasswordPolicy() {
         for (String weak : new String[] {"onlyletters!", "1234567890", "Short-1a", ""}) {
+            String email = freshEmail();
             RegistrationRefusedException refused = assertThrows(RegistrationRefusedException.class,
-                    () -> registrationService.register("Pat Kim", freshEmail(), weak));
+                    () -> registrationService.register("Pat Kim", email, weak));
             assertEquals(Map.of("password", RegistrationService.PASSWORD_POLICY), refused.getFieldErrors(), weak);
+            assertTrue(userRepository.findByEmailIgnoreCase(email).isEmpty(), weak);
         }
     }
 
@@ -107,9 +116,25 @@ class RegistrationServiceTest {
         registrationService.register("Pat Kim", email, "Sunrise-2026x");
 
         AlreadyRegisteredException refused = assertThrows(AlreadyRegisteredException.class,
-                () -> registrationService.register("Pat Kim", email.toUpperCase(), "Sunrise-2026x"));
+                () -> registrationService.register("Sam Other", email.toUpperCase(), "Moonrise-2026y"));
         assertEquals("An account already exists for this email address. Log in instead.", refused.getMessage());
+        assertEquals("Kim", userRepository.findByEmailIgnoreCase(email).orElseThrow().getLastName());
+        assertEquals(email, logInService.logIn(email, "Sunrise-2026x").user().getEmail());
         assertThrows(AlreadyRegisteredException.class,
                 () -> registrationService.register("Riley Chen", "riley.chen@example.com", "Sunrise-2026x"));
+    }
+
+    @Test
+    void storesThePasswordAsASaltedBcryptHash() {
+        String first = freshEmail();
+        String second = freshEmail();
+        registrationService.register("Pat Kim", first, "Sunrise-2026x");
+        registrationService.register("Sam Lee", second, "Sunrise-2026x");
+
+        String firstHash = userRepository.findByEmailIgnoreCase(first).orElseThrow().getPasswordHash();
+        String secondHash = userRepository.findByEmailIgnoreCase(second).orElseThrow().getPasswordHash();
+        assertTrue(firstHash.startsWith("{bcrypt}"), firstHash);
+        assertTrue(passwordEncoder.matches("Sunrise-2026x", firstHash));
+        assertNotEquals(firstHash, secondHash);
     }
 }
