@@ -44,21 +44,18 @@ class JobPostingSearchDeadlineTest {
 
     @Test
     void asksTheDatabaseOnlyForDeadlinesNotYetPassedAtUtcMinus12() {
-        when(repository.findByPostStatusAndApplicationDeadlineGreaterThanEqualOrderByDatePostedDescJobPostIdDesc(
-                any(), any())).thenReturn(List.of());
+        when(repository.findWithDeadlineFrom(any(), any())).thenReturn(List.of());
 
         service.searchPostings(PostingSearchCriteria.ANY);
 
-        verify(repository).findByPostStatusAndApplicationDeadlineGreaterThanEqualOrderByDatePostedDescJobPostIdDesc(
-                eq(PostStatus.PUBLISHED), eq(LocalDate.of(2026, 10, 17)));
+        verify(repository).findWithDeadlineFrom(eq(PostStatus.PUBLISHED), eq(LocalDate.of(2026, 10, 17)));
     }
 
     @Test
     void dropsTheRowsWhoseOrganizationHasAlreadyReached2359() {
-        when(repository.findByPostStatusAndApplicationDeadlineGreaterThanEqualOrderByDatePostedDescJobPostIdDesc(
-                any(), any())).thenReturn(List.of(
-                        posting("Chicago role", "America/Chicago"),
-                        posting("Los Angeles role", "America/Los_Angeles")));
+        when(repository.findWithDeadlineFrom(any(), any())).thenReturn(List.of(
+                posting("Chicago role", "America/Chicago"),
+                posting("Los Angeles role", "America/Los_Angeles")));
 
         List<String> titles = service.searchPostings(PostingSearchCriteria.ANY).stream()
                 .map(JobPosting::getTitle)

@@ -20,7 +20,8 @@ const RECRUITERS_ORGANIZATION = { id: 2, name: "Waco Health Partners" };
 const POSTING_DETAILS = { location: "Hybrid", employmentType: "Contract", numberOfOpenings: 2 };
 
 export type Person = { firstName: string; lastName: string; fullName: string; email: string; password: string };
-export type Posting = { title: string; id: number; description: string; requirements: string };
+export type Organization = { name: string; website: string; domain: string };
+export type Posting = { title: string; id: number; description: string; requirements: string; organization?: string };
 
 const person = (firstName: string, lastName: string, email: string, password: string): Person => ({
   firstName,
@@ -54,7 +55,7 @@ export class Cast {
     return this.people.get(alias)!;
   }
 
-  // The system cannot create recruiters yet (UC-08), so a recruiter is the demo recruiter
+  // The demo recruiter, so a scenario need not take a recruiter of its own through UC-08 and UC-10
   castAsDemoRecruiter(alias: string, account = ACCOUNTS.recruiter) {
     this.people.set(alias, fromAccount(account));
   }
@@ -86,6 +87,19 @@ export class Cast {
 
   postingTitle(alias: string) {
     return `${alias} ${this.run}`;
+  }
+
+  // An organization of this run: its name and a website of its own
+  organization(alias: string): Organization {
+    const slug = alias.toLowerCase().replace(/[^a-z0-9]+/g, "");
+    return { name: `${alias} ${this.run}`, website: `${slug}${this.run}.example`, domain: `${slug}${this.run}.example` };
+  }
+
+  // A recruiter's work email, at the organization's domain or another one
+  withWorkEmail(alias: string, domain: string): Person {
+    const recruiter = { ...this.person(alias), email: `${alias.toLowerCase()}.${this.run}@${domain}` };
+    this.people.set(alias, recruiter);
+    return recruiter;
   }
 
   token(request: APIRequestContext, account: { email: string; password: string }) {
@@ -159,6 +173,7 @@ export async function postingByApi(
   });
   expect(created.ok(), await created.text()).toBeTruthy();
   const posting = cast.addPosting(alias, (await created.json()).jobPostId);
+  posting.organization = (ofTheRecruitersOrganization ? RECRUITERS_ORGANIZATION : ORGANIZATION).name;
   expect((await request.post(`${API}/api/postings/${posting.id}/submit`, { headers: recruiter })).ok()).toBeTruthy();
   if (open) {
     const administrator = await cast.token(request, ACCOUNTS.administrator);
@@ -169,22 +184,13 @@ export async function postingByApi(
 }
 
 export async function applyByApi(request: APIRequestContext, cast: Cast, applicant: Person, posting: Posting) {
-  await registerByApi(request, applicant);
-  const headers = await cast.token(request, applicant);
-  const resume = await request.post(`${API}/api/applicant/resume`, {
-    headers,
-    multipart: { file: { name: RESUME_NAME, mimeType: "application/pdf", buffer: readFileSync(RESUME_PDF) } },
-  });
-  expect(resume.ok(), await resume.text()).toBeTruthy();
-  const applied = await request.post(`${API}/api/postings/${posting.id}/application`, { headers });
-  expect(applied.ok(), await applied.text()).toBeTruthy();
+  await registerWithResumeByApi(request, cast, applicant);
+  await applyAgainByApi(request, cast, applicant, posting);
 }
 
 // An applicant who already applied somewhere applies again; the account and resume exist
 export async function applyAgainByApi(request: APIRequestContext, cast: Cast, applicant: Person, posting: Posting) {
-  const applied = await request.post(`${API}/api/postings/${posting.id}/application`, {
-    headers: await cast.token(request, applicant),
-  });
+  const applied = await applicationAnswer(request, cast, applicant, posting);
   expect(applied.ok(), await applied.text()).toBeTruthy();
 }
 
@@ -232,6 +238,13 @@ export async function registerWithOneWordNameAndWeakPassword(page: Page, applica
   await page.getByRole("button", { name: "Create account" }).click();
 }
 
+// UC-02 extensions 2a and 2c, step 2: the email stays in the form, the refused fields are fixed
+export async function correctRegistration(page: Page, applicant: Person) {
+  await page.getByLabel("Full name").fill(applicant.fullName);
+  await page.getByLabel("Password").fill(applicant.password);
+  await page.getByRole("button", { name: "Create account" }).click();
+}
+
 export async function registerWithTheEmailOf(page: Page, applicant: Person) {
   await fillRegistration(page, "Other Person", applicant.email, OTHER_PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
@@ -256,9 +269,12 @@ export async function expectRegistrationRefused(page: Page, reason: "last name" 
   if (reason === "last name") {
     await expect(page.getByText("Enter your first and last name.")).toBeVisible();
   } else if (reason === "password policy") {
+    const policy = "The password needs at least 10 characters, including a letter and a number.";
     await expect(page.getByLabel("Password")).toHaveAccessibleDescription(
-      "The password needs at least 10 characters, including a letter and a number.",
+      page.url().includes("/recruiter/register") ? new RegExp(`${policy.replace(/\./g, "\\.")}$`) : policy,
     );
+  } else if (page.url().includes("/recruiter/register")) {
+    await expect(page.getByRole("main").getByRole("alert")).toContainText("An account already exists for this email.");
   } else {
     await expect(page.getByLabel("Email")).toHaveAccessibleDescription(
       "An account already exists for this email. Log in instead",
@@ -269,7 +285,7 @@ export async function expectRegistrationRefused(page: Page, reason: "last name" 
 }
 
 export async function expectOfferedToLogInInstead(page: Page) {
-  await expect(page.getByRole("main").getByRole("link", { name: "Log in instead" })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("link", { name: /^Log in( instead)?$/ })).toBeVisible();
 }
 
 export async function logInOnScreen(page: Page, account: Person) {
@@ -667,27 +683,38 @@ export async function expectNoApplications(page: Page) {
   await expect(page.getByText("No applications.")).toBeVisible();
 }
 
-async function applicationIdOf(request: APIRequestContext, cast: Cast, applicant: Person, posting?: Posting) {
+async function applicationsOf(request: APIRequestContext, cast: Cast, applicant: Person) {
   const answer = await request.get(`${API}/api/applicant/applications`, { headers: await cast.token(request, applicant) });
-  const { applications }: { applications: { applicationId: number; postingId: number }[] } = await answer.json();
+  expect(answer.ok(), await answer.text()).toBeTruthy();
+  const { applications }: { applications: { applicationId: number; postingId: number; applicationStatus: string }[] } =
+    await answer.json();
+  return applications;
+}
+
+async function applicationIdOf(request: APIRequestContext, cast: Cast, applicant: Person, posting?: Posting) {
+  const applications = await applicationsOf(request, cast, applicant);
   const application = posting ? applications.find((candidate) => candidate.postingId === posting.id) : applications[0];
   expect(application, `${applicant.fullName} has no application to ${posting?.title ?? "any posting"}`).toBeDefined();
   return application!.applicationId;
 }
 
-// Another organization's application is not listed anywhere the recruiter can reach, so it is asked for by its address
+// Someone else's application is not listed anywhere the asker can reach, so it is asked for by its address
 export async function openApplicationByAddress(
   page: Page,
   request: APIRequestContext,
   cast: Cast,
+  asker: Person,
   applicant: Person,
   posting: Posting,
 ) {
-  await page.goto(`/recruiter/applications/${await applicationIdOf(request, cast, applicant, posting)}`);
+  const id = await applicationIdOf(request, cast, applicant, posting);
+  await page.goto(asker.email === ACCOUNTS.recruiter.email ? `/recruiter/applications/${id}` : `/applications/${id}`);
 }
 
-export async function expectApplicationNotFound(page: Page) {
-  await expect(page.getByText("There is no application at this address.")).toBeVisible();
+export async function expectApplicationNotFound(page: Page, asker: Person) {
+  const answer =
+    asker.email === ACCOUNTS.recruiter.email ? "There is no application at this address." : "This application could not be found.";
+  await expect(page.getByText(answer)).toBeVisible();
 }
 
 export async function expectNothingAboutPerson(page: Page, person: Person) {
@@ -740,7 +767,7 @@ export async function expectNoMoveOffered(page: Page) {
 
 // UC-14 extension 5a: rejecting an application, and extension 6a: a colleague moved it first
 
-export async function moveToScreeningByApi(request: APIRequestContext, cast: Cast, colleague: Person, applicant: Person, posting: Posting) {
+export async function colleagueMovesToScreeningByApi(request: APIRequestContext, cast: Cast, colleague: Person, applicant: Person, posting: Posting) {
   const id = await applicationIdOf(request, cast, applicant, posting);
   const moved = await request.post(`${API}/api/recruiter/applications/${id}/advance`, {
     headers: await cast.token(request, colleague),
@@ -789,4 +816,439 @@ export async function expectApplicantSeesRejection(
   expect(body.rejectedAtStage).toBe(stage.toUpperCase());
   expect(body.rejectionReason).toBe(reason);
   expect(body.rejectionDate).toBeTruthy();
+}
+
+// UC-04 Apply for Job
+
+const APPLICATION_LIMIT = 5;
+
+export async function registerWithResumeByApi(request: APIRequestContext, cast: Cast, applicant: Person) {
+  await registerByApi(request, applicant);
+  const resume = await request.post(`${API}/api/applicant/resume`, {
+    headers: await cast.token(request, applicant),
+    multipart: { file: { name: RESUME_NAME, mimeType: "application/pdf", buffer: readFileSync(RESUME_PDF) } },
+  });
+  expect(resume.ok(), await resume.text()).toBeTruthy();
+}
+
+// Each application goes to a posting of its own, which this scenario creates
+const opening = (n: number) => `Opening ${n}`;
+
+export async function activeApplicationsByApi(request: APIRequestContext, cast: Cast, applicant: Person, count: number) {
+  for (let n = 1; n <= count; n++) {
+    await postingByApi(request, cast, opening(n), true);
+    await applyAgainByApi(request, cast, applicant, cast.posting(opening(n)));
+  }
+}
+
+export async function closeByApi(request: APIRequestContext, cast: Cast, posting: Posting) {
+  const closed = await request.post(`${API}/api/postings/${posting.id}/close`, {
+    headers: await cast.token(request, ACCOUNTS.recruiter),
+  });
+  expect(closed.ok(), await closed.text()).toBeTruthy();
+}
+
+// The backend's own answer to an application, whatever the screens offer
+export async function applicationAnswer(request: APIRequestContext, cast: Cast, person: Person, posting: Posting) {
+  return request.post(`${API}/api/postings/${posting.id}/application`, { headers: await cast.token(request, person) });
+}
+
+// What the backend says before the form opens; null when nothing stands in the way
+export async function applicationRefusalOf(request: APIRequestContext, cast: Cast, applicant: Person, posting: Posting) {
+  const answer = await request.get(`${API}/api/postings/${posting.id}/application`, {
+    headers: await cast.token(request, applicant),
+  });
+  expect(answer.ok(), await answer.text()).toBeTruthy();
+  return (await answer.json()).refusal ?? null;
+}
+
+export async function applicationsTo(request: APIRequestContext, cast: Cast, applicant: Person, posting: Posting) {
+  return (await applicationsOf(request, cast, applicant)).filter((application) => application.postingId === posting.id);
+}
+
+const offered = (page: Page, name: string) =>
+  page.getByRole("main").getByRole("link", { name, exact: true }).filter({ visible: true }).first();
+
+// From the posting's page, as a person reading it would; a visitor and staff are offered no Apply
+export async function askToApply(page: Page, posting: Posting) {
+  if (!page.url().endsWith(`/jobs/${posting.id}`)) {
+    await openPosting(page, posting);
+  }
+  await expect(page.getByRole("heading", { level: 1, name: posting.title })).toBeVisible();
+  if (await offered(page, "Apply").count()) {
+    await offered(page, "Apply").click();
+    await expect(page).toHaveURL(new RegExp(`/jobs/${posting.id}/apply$`));
+  }
+}
+
+export async function expectApplicationSummary(page: Page, posting: Posting, applicant: Person, active: number) {
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { level: 1, name: posting.title })).toBeVisible();
+  await expect(main.getByText(ORGANIZATION.name).first()).toBeVisible();
+  await expect(main.getByText(applicant.email)).toBeVisible();
+  await expect(main.getByText(RESUME_NAME)).toBeVisible();
+  await expect(main.getByLabel(`${active} of ${APPLICATION_LIMIT} slots in use`)).toBeVisible();
+}
+
+export async function confirmApplication(page: Page) {
+  await page.getByRole("checkbox", { name: /cannot be edited/ }).check();
+  await page.getByRole("button", { name: "Submit application" }).click();
+}
+
+export async function expectSubmitted(page: Page, active: number) {
+  await expect(page.getByRole("heading", { level: 1, name: "Application submitted" })).toBeVisible();
+  await expect(page.getByText(`You now have ${active} of ${APPLICATION_LIMIT} active applications.`)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Track application status" })).toBeVisible();
+}
+
+export async function cancelApplication(page: Page, posting: Posting) {
+  await page.getByRole("main").getByRole("link", { name: "Cancel" }).click();
+  await expect(page).toHaveURL(new RegExp(`/jobs/${posting.id}$`));
+}
+
+export async function expectAskedToLogInToApply(page: Page) {
+  await expect(offered(page, "Log in to apply")).toBeVisible();
+  await expect(offered(page, "Register as an applicant")).toBeVisible();
+  await expect(offered(page, "Apply")).toHaveCount(0);
+}
+
+export async function logInToApply(page: Page, applicant: Person) {
+  await offered(page, "Log in to apply").click();
+  await page.getByLabel("Email").fill(applicant.email);
+  await page.getByLabel("Password").fill(applicant.password);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(accountMenu(page)).toBeVisible();
+}
+
+export async function expectOfferedToApplyTo(page: Page, posting: Posting) {
+  await expect(page).toHaveURL(new RegExp(`/jobs/${posting.id}$`));
+  await expect(page.getByRole("heading", { level: 1, name: posting.title })).toBeVisible();
+  await expect(offered(page, "Apply")).toBeVisible();
+}
+
+export async function expectOnlyApplicantsApply(page: Page) {
+  await expect(page.getByRole("main").getByText("Only applicant accounts can apply.").filter({ visible: true }).first()).toBeVisible();
+  await expect(offered(page, "Apply")).toHaveCount(0);
+}
+
+export async function expectNoLongerAccepting(page: Page) {
+  await expect(page.getByRole("main").getByText("This posting no longer accepts applications.")).toBeVisible();
+}
+
+export async function expectResumeRequired(page: Page) {
+  await expect(page.getByRole("main").getByRole("status")).toContainText("A resume is required to apply");
+  await expect(page.getByRole("button", { name: "Submit application" })).toHaveCount(0);
+}
+
+// The profile sends the applicant back to the application once the resume is on file
+export async function addResumeFromApplication(page: Page, posting: Posting) {
+  await page.getByRole("link", { name: "Upload one in Profile & resume" }).click();
+  await page.getByLabel("Choose a file").setInputFiles(RESUME_PDF);
+  await expect(page).toHaveURL(new RegExp(`/jobs/${posting.id}/apply$`));
+}
+
+export async function expectLimitReached(page: Page) {
+  await expect(page.getByRole("main")).toContainText(
+    `You have ${APPLICATION_LIMIT} active applications, the most allowed at once.`,
+  );
+  await expect(page.getByRole("main")).toContainText(
+    "A slot frees up when you withdraw one or it reaches Hired, Rejected or Offer Declined.",
+  );
+}
+
+// The applications made by activeApplicationsByApi
+export async function expectActiveApplicationsListed(page: Page, cast: Cast, count: number) {
+  const refused = page.getByRole("main").getByRole("status");
+  for (let n = 1; n <= count; n++) {
+    await expect(refused.getByRole("listitem").filter({ hasText: cast.posting(opening(n)).title })).toBeVisible();
+  }
+}
+
+export async function expectAlreadyApplied(page: Page, stage: string) {
+  const refused = page.getByRole("main").getByRole("status");
+  await expect(refused).toContainText("You already applied to this posting");
+  await expect(refused).toContainText(`the application is at the ${stage} stage`);
+  await expect(page.getByRole("button", { name: "Submit application" })).toHaveCount(0);
+}
+
+// UC-05 Track Application Status
+
+export async function withdrawByApi(request: APIRequestContext, cast: Cast, applicant: Person, posting: Posting) {
+  const id = await applicationIdOf(request, cast, applicant, posting);
+  const withdrawn = await request.post(`${API}/api/applicant/applications/${id}/withdraw`, {
+    headers: await cast.token(request, applicant),
+    data: { reason: null },
+  });
+  expect(withdrawn.ok(), await withdrawn.text()).toBeTruthy();
+}
+
+export async function moveToScreeningByApi(
+  request: APIRequestContext,
+  cast: Cast,
+  applicant: Person,
+  posting: Posting,
+  note: string,
+) {
+  const id = await applicationIdOf(request, cast, applicant, posting);
+  const moved = await request.post(`${API}/api/recruiter/applications/${id}/advance`, {
+    headers: await cast.token(request, ACCOUNTS.recruiter),
+    data: { fromStage: "APPLIED", note },
+  });
+  expect(moved.ok(), await moved.text()).toBeTruthy();
+}
+
+const A_DATE = String.raw`[A-Z][a-z]{2} \d{1,2}, \d{4}`;
+const applicationRows = (page: Page) => page.getByRole("main").getByRole("listitem");
+const applicationRow = (page: Page, posting: Posting) => applicationRows(page).filter({ hasText: posting.title });
+const APPLICATION_FILTERS = { active: "Active", terminal: "Closed" };
+
+export async function openApplications(page: Page, only?: keyof typeof APPLICATION_FILTERS) {
+  await page.goto("/applications");
+  await expect(page.getByRole("heading", { level: 1, name: "Applications" })).toBeVisible();
+  if (only) {
+    await page.getByRole("navigation", { name: "Filter applications" }).getByRole("link", { name: APPLICATION_FILTERS[only] }).click();
+    await expect(page).toHaveURL(new RegExp(`filter=${APPLICATION_FILTERS[only].toLowerCase()}$`));
+  }
+}
+
+export async function expectActiveCount(page: Page, active: number) {
+  await expect(page.getByRole("main").locator("section").filter({ hasText: "of 5 active" })).toHaveText(
+    new RegExp(`^\\s*${active}\\s*of 5 active\\s*$`),
+  );
+}
+
+export async function expectListedFirst(page: Page, first: Posting, then: Posting) {
+  await expect(applicationRows(page)).toHaveCount(2);
+  await expect(applicationRows(page).first()).toContainText(first.title);
+  await expect(applicationRows(page).last()).toContainText(then.title);
+}
+
+export async function expectListedWith(page: Page, posting: Posting, stage: string) {
+  const row = applicationRow(page, posting);
+  await expect(row).toContainText(posting.organization!);
+  await expect(row).toContainText(new RegExp(`Applied ${A_DATE}`));
+  await expect(row).toContainText(new RegExp(`last change ${A_DATE}`));
+  await expect(row.getByText(stage, { exact: true })).toBeVisible();
+}
+
+export async function expectNotListed(page: Page, posting: Posting) {
+  await expect(applicationRows(page).first()).toBeVisible();
+  await expect(applicationRow(page, posting)).toHaveCount(0);
+}
+
+export async function expectNoApplicationsYet(page: Page) {
+  await expect(page.getByRole("main").getByText("You have not applied to any job yet.")).toBeVisible();
+}
+
+export async function expectOfferedToSearchPostings(page: Page) {
+  await page.getByRole("main").getByRole("link", { name: "Find open jobs" }).click();
+  await expect(page).toHaveURL(/\/jobs$/);
+}
+
+export async function openApplicationHistory(page: Page, posting: Posting) {
+  await openApplications(page);
+  await applicationRow(page, posting).getByRole("link").click();
+  await expect(page.getByRole("heading", { level: 1, name: posting.title })).toBeVisible();
+}
+
+export async function expectStagesEntered(page: Page, stages: string[]) {
+  const entries = stageHistory(page).getByRole("listitem");
+  await expect(entries).toHaveCount(stages.length);
+  for (const [index, stage] of stages.entries()) {
+    await expect(entries.nth(index)).toContainText(new RegExp(`^${stage}${A_DATE}`));
+  }
+}
+
+export async function expectNoteNotShown(page: Page, note: string) {
+  await expect(stageHistory(page).getByRole("listitem").first()).toBeVisible();
+  await expect(page.getByText(note)).toHaveCount(0);
+}
+
+const withdrawButton = (page: Page) => page.getByRole("button", { name: "Withdraw application" });
+
+export async function expectOfferedWithdrawOnly(page: Page) {
+  await expect(withdrawButton(page)).toBeVisible();
+  await expect(page.getByRole("main").getByRole("button", { name: /edit/i })).toHaveCount(0);
+  await expect(page.getByRole("main").getByRole("link", { name: /edit/i })).toHaveCount(0);
+}
+
+export async function expectWithdrawnOnADate(page: Page) {
+  await expect(page.getByRole("main").getByRole("status")).toHaveText(
+    new RegExp(`^Withdrawn on ${A_DATE}\\. No further actions are available\\.$`),
+  );
+}
+
+export async function expectNoActionOffered(page: Page) {
+  await expect(page.getByRole("main").getByRole("status")).toBeVisible();
+  await expect(withdrawButton(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^(Accept|Decline)/ })).toHaveCount(0);
+}
+
+// UC-06 Withdraw Application
+
+const withdrawal = (page: Page) => page.getByRole("dialog", { name: /^Withdraw your / });
+
+export async function askToWithdraw(page: Page, posting: Posting) {
+  await openApplicationHistory(page, posting);
+  await withdrawButton(page).click();
+  await expect(withdrawal(page)).toBeVisible();
+}
+
+export async function expectWithdrawalPrompt(page: Page, posting: Posting, stage: string) {
+  const prompt = withdrawal(page);
+  await expect(prompt.getByRole("heading")).toHaveText(`Withdraw your ${posting.title} application?`);
+  await expect(prompt).toContainText(`${posting.organization} · Current stage: ${stage}`);
+  await expect(prompt.getByRole("status")).toHaveText(
+    "Withdrawing this application is final. You cannot reapply to this posting.",
+  );
+}
+
+export async function confirmWithdrawal(page: Page, reason: string) {
+  await withdrawal(page).getByLabel("Reason, optional").selectOption(reason);
+  await withdrawal(page).getByRole("button", { name: "Withdraw, final" }).click();
+}
+
+export async function goBackFromWithdrawal(page: Page) {
+  await withdrawal(page).getByRole("button", { name: "Go back" }).click();
+  await expect(withdrawal(page)).toHaveCount(0);
+}
+
+export async function expectWithdrawnWithCount(page: Page, active: number) {
+  await expect(page.getByRole("main").getByText(
+    `Application withdrawn. You now have ${active} of 5 active applications.`,
+  )).toBeVisible();
+}
+
+export async function expectNotWithdrawable(page: Page, stage: string) {
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(
+    `This application is already ${stage} and can no longer be withdrawn.`,
+  );
+}
+
+export async function expectCannotBeEdited(page: Page) {
+  await expect(page.getByRole("main").getByText(/^Submitted applications cannot be edited\. You can withdraw/)).toBeVisible();
+}
+
+// The recruiter's own view of the application keeps it, read-only, with the date it was withdrawn
+export async function expectRecruitersSeeWithdrawn(request: APIRequestContext, cast: Cast, applicant: Person, posting: Posting) {
+  const id = await applicationIdOf(request, cast, applicant, posting);
+  const answer = await request.get(`${API}/api/recruiter/applications/${id}`, {
+    headers: await cast.token(request, ACCOUNTS.recruiter),
+  });
+  expect(answer.ok(), await answer.text()).toBeTruthy();
+  const view: { stage: string; history: { stage: string; date: string }[] } = await answer.json();
+  expect(view.stage).toBe("WITHDRAWN");
+  expect(view.history.at(-1)?.stage).toBe("WITHDRAWN");
+  expect(view.history.at(-1)?.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+}
+
+export async function withdrawalsOf(request: APIRequestContext, cast: Cast, applicant: Person, posting: Posting) {
+  const id = await applicationIdOf(request, cast, applicant, posting);
+  const answer = await request.get(`${API}/api/applicant/applications/${id}`, { headers: await cast.token(request, applicant) });
+  expect(answer.ok(), await answer.text()).toBeTruthy();
+  const { statusHistory }: { statusHistory: { status: string }[] } = await answer.json();
+  return statusHistory.filter((entry) => entry.status === "WITHDRAWN").length;
+}
+
+// UC-08 Register Recruiter and Organization
+
+const recruiterRegistration = (page: Page) => page.getByRole("form", { name: "Recruiter registration" });
+
+export async function registerRecruiterOnScreen(page: Page, recruiter: Person, organization: Organization, jobTitle = "HR manager", password = recruiter.password) {
+  await page.goto("/recruiter/register");
+  const form = recruiterRegistration(page);
+  await form.getByLabel("Full name").fill(recruiter.fullName);
+  await form.getByLabel("Job title").fill(jobTitle);
+  await form.getByLabel("Work email").fill(recruiter.email);
+  await form.getByLabel("Password").fill(password);
+  await form.getByLabel("Legal name").fill(organization.name);
+  await form.getByLabel("Website").fill(organization.website);
+  await form.getByRole("button", { name: "Send for review" }).click();
+}
+
+export async function registerRecruiterWithTheEmailOf(page: Page, someone: Person, organization: Organization) {
+  await registerRecruiterOnScreen(page, { ...someone, fullName: "Other Person" }, organization, "HR manager", OTHER_PASSWORD);
+}
+
+export async function registerRecruiterWithoutJobTitleAndWeakPassword(page: Page, recruiter: Person, organization: Organization) {
+  await registerRecruiterOnScreen(page, recruiter, organization, "", "short1");
+}
+
+export async function expectAskedToConfirmEmail(page: Page) {
+  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
+}
+
+// The test backend hands back the link the email would carry
+export async function openVerificationLink(page: Page) {
+  await page.getByRole("link", { name: "Open the verification link" }).click();
+  await expect(page).toHaveURL(/\/recruiter\/verify/);
+  await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
+}
+
+export async function expectRequestUnderReview(page: Page) {
+  await expect(page.getByRole("heading", { name: "Your request is under review" })).toBeVisible();
+}
+
+export async function expectJobTitleRefused(page: Page) {
+  await expect(recruiterRegistration(page).getByLabel("Job title")).toHaveAccessibleDescription("Job title is required.");
+  await expect(page.getByRole("heading", { name: "Check your email" })).toHaveCount(0);
+}
+
+export async function expectOrganizationRegistered(page: Page, organization: Organization) {
+  await expect(page.getByRole("main").getByRole("status")).toContainText(
+    `This organization is already registered. Ask to join ${organization.name} instead?`,
+  );
+}
+
+export async function askToJoinInstead(page: Page) {
+  await page.getByRole("main").getByRole("button", { name: "Request membership" }).click();
+}
+
+export async function expectPendingLogInRefused(page: Page) {
+  await expect(page.getByRole("main")).toContainText(
+    "Your request is under review. The decision will arrive by email. Until it is approved you cannot use recruiter functions.",
+  );
+}
+
+type RecruiterRequest = { requestId: number; requestType: string; requesterName: string; organizationName: string; reviewFlag: string | null };
+
+// Names repeat across scenarios, the organizations of a run do not
+export async function recruiterRequestsOf(request: APIRequestContext, cast: Cast, recruiter: Person, organization: Organization) {
+  const answer = await request.get(`${API}/api/admin/requests`, { headers: await cast.token(request, ACCOUNTS.administrator) });
+  expect(answer.ok(), await answer.text()).toBeTruthy();
+  const queue: RecruiterRequest[] = await answer.json();
+  return queue.filter((each) => each.requesterName === recruiter.fullName && each.organizationName === organization.name);
+}
+
+// The whole of UC-08 and UC-10 for a recruiter the scenario needs: registered, confirmed and, if asked, approved
+export async function registerRecruiterByApi(
+  request: APIRequestContext,
+  cast: Cast,
+  recruiter: Person,
+  organization: Organization,
+  approved: boolean,
+) {
+  const registered = await request.post(`${API}/api/recruiters`, {
+    data: {
+      fullName: recruiter.fullName,
+      jobTitle: "HR manager",
+      email: recruiter.email,
+      phone: "",
+      password: recruiter.password,
+      organization: { name: organization.name, website: organization.website, industry: "", headquarters: "", size: "", description: "" },
+      joinOrganizationId: null,
+    },
+  });
+  expect(registered.ok(), await registered.text()).toBeTruthy();
+  const token = new URL((await registered.json()).verificationLink, "http://localhost").searchParams.get("token");
+  const verified = await request.post(`${API}/api/recruiters/verification`, { data: { token } });
+  expect(verified.ok(), await verified.text()).toBeTruthy();
+  if (approved) {
+    const [pending] = await recruiterRequestsOf(request, cast, recruiter, organization);
+    const decided = await request.post(`${API}/api/admin/requests/${pending.requestId}/approve`, {
+      headers: await cast.token(request, ACCOUNTS.administrator),
+      data: { note: "" },
+    });
+    expect(decided.ok(), await decided.text()).toBeTruthy();
+  }
 }

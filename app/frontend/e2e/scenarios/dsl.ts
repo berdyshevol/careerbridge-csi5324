@@ -97,6 +97,14 @@ When(
   },
 );
 
+// The refused attempt saved nothing, or this second registration of the same email would be refused too
+When(
+  "{string} corrects the full name and the password and registers again with the same email address",
+  async ({ page, cast }, alias: string) => {
+    await system.correctRegistration(page, cast.person(alias));
+  },
+);
+
 When("a visitor registers as an applicant with the email address of {string}", async ({ page, cast }, alias: string) => {
   await system.registerWithTheEmailOf(page, cast.person(alias));
 });
@@ -315,7 +323,7 @@ When("a visitor searches the open postings for {string}", async ({ page, cast },
   await system.search(page, keyword);
 });
 
-When("a visitor views the details of {string}", async ({ page, cast }, posting: string) => {
+When(/^(?:a visitor|"(?:.*)") views the details of "(.*)"$/, async ({ page, cast }, posting: string) => {
   await system.openPosting(page, cast.posting(posting));
 });
 
@@ -565,13 +573,13 @@ Then("{string} is told that {string} has no applications", async ({ page }, _rec
 
 When(
   "{string} asks for the application of {string} to {string}",
-  async ({ page, request, cast }, _recruiter: string, applicant: string, posting: string) => {
-    await system.openApplicationByAddress(page, request, cast, cast.person(applicant), cast.posting(posting));
+  async ({ page, request, cast }, asker: string, applicant: string, posting: string) => {
+    await system.openApplicationByAddress(page, request, cast, cast.person(asker), cast.person(applicant), cast.posting(posting));
   },
 );
 
-Then("{string} is told that the application was not found", async ({ page }, _recruiter: string) => {
-  await system.expectApplicationNotFound(page);
+Then("{string} is told that the application was not found", async ({ page, cast }, asker: string) => {
+  await system.expectApplicationNotFound(page, cast.person(asker));
 });
 
 Then("{string} is shown nothing about {string}", async ({ page, cast }, _recruiter: string, applicant: string) => {
@@ -636,7 +644,7 @@ Then(
 Given(
   "{string} moves the application of {string} to Screening",
   async ({ request, cast }, colleague: string, applicant: string) => {
-    await system.moveToScreeningByApi(request, cast, cast.person(colleague), cast.person(applicant), cast.onlyPosting());
+    await system.colleagueMovesToScreeningByApi(request, cast, cast.person(colleague), cast.person(applicant), cast.onlyPosting());
   },
 );
 
@@ -646,3 +654,352 @@ Then(
     await system.expectStillAtAndNotRejected(page, stage);
   },
 );
+
+// UC-04 Apply for Job
+
+Given("an applicant {string} with a resume on file is logged in", async ({ page, request, cast }, alias: string) => {
+  await system.registerWithResumeByApi(request, cast, cast.person(alias));
+  await system.logInOnScreen(page, cast.person(alias));
+});
+
+Given("an applicant {string} with a resume on file", async ({ request, cast }, alias: string) => {
+  await system.registerWithResumeByApi(request, cast, cast.person(alias));
+});
+
+Given("{string} has {int} active applications", async ({ request, cast }, alias: string, count: number) => {
+  await system.activeApplicationsByApi(request, cast, cast.person(alias), count);
+});
+
+When("{string} asks to apply to {string}", async ({ page, cast }, _alias: string, posting: string) => {
+  await system.askToApply(page, cast.posting(posting));
+});
+
+When("{string} confirms the application, knowing it cannot be edited", async ({ page }, _alias: string) => {
+  await system.confirmApplication(page);
+});
+
+When("{string} cancels the application to {string}", async ({ page, cast }, _alias: string, posting: string) => {
+  await system.cancelApplication(page, cast.posting(posting));
+});
+
+When("{string} logs in to apply", async ({ page, cast }, alias: string) => {
+  await system.logInToApply(page, cast.person(alias));
+});
+
+When("{string} adds a resume and comes back to applying to {string}", async ({ page, cast }, _alias: string, posting: string) => {
+  await system.addResumeFromApplication(page, cast.posting(posting));
+});
+
+// Another person acts while the first one is on the posting or its form: through the backend, as from
+// another browser
+When("{string} closes {string} meanwhile", async ({ request, cast }, _recruiter: string, posting: string) => {
+  await system.closeByApi(request, cast, cast.posting(posting));
+});
+
+When("{string} applies to {string} meanwhile", async ({ request, cast }, alias: string, posting: string) => {
+  await system.applyAgainByApi(request, cast, cast.person(alias), cast.posting(posting));
+});
+
+Then(
+  /^"(.*)" is shown "(.*)", the contact details, the resume on file and (\d) of 5 active applications$/,
+  async ({ page, cast }, alias: string, posting: string, active: string) => {
+    await system.expectApplicationSummary(page, cast.posting(posting), cast.person(alias), Number(active));
+  },
+);
+
+Then(
+  /^"(.*)" is told the application is submitted, with (\d) of 5 active applications$/,
+  async ({ page }, _alias: string, active: string) => {
+    await system.expectSubmitted(page, Number(active));
+  },
+);
+
+Then(
+  /^"(.*)" has an application to "(.*)" at (Applied|Screening|Interview|Offer)$/,
+  async ({ request, cast }, alias: string, posting: string, stage: string) => {
+    const applications = await system.applicationsTo(request, cast, cast.person(alias), cast.posting(posting));
+    expect(applications.map((application) => application.applicationStatus)).toEqual([stage.toUpperCase()]);
+  },
+);
+
+Then("{string} has no application to {string}", async ({ request, cast }, alias: string, posting: string) => {
+  expect(await system.applicationsTo(request, cast, cast.person(alias), cast.posting(posting))).toEqual([]);
+});
+
+Then("{string} can still apply to {string}", async ({ request, cast }, alias: string, posting: string) => {
+  expect(await system.applicationRefusalOf(request, cast, cast.person(alias), cast.posting(posting))).toBeNull();
+});
+
+// Not only the screens: the backend itself takes no such application
+Then("the system takes no application from {string} to {string}", async ({ request, cast }, alias: string, posting: string) => {
+  const answer = await system.applicationAnswer(request, cast, cast.person(alias), cast.posting(posting));
+  expect(answer.status()).toBeGreaterThanOrEqual(400);
+});
+
+Then("{string} is asked to log in or register before applying", async ({ page }, _alias: string) => {
+  await system.expectAskedToLogInToApply(page);
+});
+
+Then("{string} is back at {string} and offered to apply", async ({ page, cast }, _alias: string, posting: string) => {
+  await system.expectOfferedToApplyTo(page, cast.posting(posting));
+});
+
+Then("{string} is told that only applicant accounts can apply", async ({ page }, _alias: string) => {
+  await system.expectOnlyApplicantsApply(page);
+});
+
+Then("{string} is told that {string} no longer accepts applications", async ({ page }, _alias: string, _posting: string) => {
+  await system.expectNoLongerAccepting(page);
+});
+
+Then("{string} is told that a resume is required to apply", async ({ page }, _alias: string) => {
+  await system.expectResumeRequired(page);
+});
+
+Then(
+  "{string} is told that 5 applications is the most at once and that a slot frees up when one is withdrawn or ends",
+  async ({ page }, _alias: string) => {
+    await system.expectLimitReached(page);
+  },
+);
+
+Then("{string} is shown the {int} active applications", async ({ page, cast }, _alias: string, count: number) => {
+  await system.expectActiveApplicationsListed(page, cast, count);
+});
+
+Then(
+  /^"(.*)" is told of the application to "(.*)" at (Applied|Screening|Interview|Offer), as a posting takes one application$/,
+  async ({ page }, _alias: string, _posting: string, stage: string) => {
+    await system.expectAlreadyApplied(page, stage);
+  },
+);
+
+// UC-05 Track Application Status
+
+Given(/^"(.*)" has withdrawn the application to "(.*?)"(?: in another session)?$/, async ({ request, cast }, alias: string, posting: string) => {
+  await system.withdrawByApi(request, cast, cast.person(alias), cast.posting(posting));
+});
+
+Given(
+  "{string} has moved the application of {string} to {string} to Screening with the note {string}",
+  async ({ request, cast }, _recruiter: string, applicant: string, posting: string, note: string) => {
+    await system.moveToScreeningByApi(request, cast, cast.person(applicant), cast.posting(posting), note);
+  },
+);
+
+When("{string} asks to see the applications", async ({ page }, _alias: string) => {
+  await system.openApplications(page);
+});
+
+When(/^"(.*)" asks to see only the (active|terminal) applications$/, async ({ page }, _alias: string, only: "active" | "terminal") => {
+  await system.openApplications(page, only);
+});
+
+When("{string} asks for the history of the application to {string}", async ({ page, cast }, _alias: string, posting: string) => {
+  await system.openApplicationHistory(page, cast.posting(posting));
+});
+
+Then("{string} is shown {int} of 5 active applications in use", async ({ page }, _alias: string, active: number) => {
+  await system.expectActiveCount(page, active);
+});
+
+Then("{string} is listed before {string}", async ({ page, cast }, first: string, then: string) => {
+  await system.expectListedFirst(page, cast.posting(first), cast.posting(then));
+});
+
+Then(
+  /^"(.*)" is listed with its organization, the date applied, the date of the last change and the stage (Applied|Screening|Interview|Offer|Withdrawn)$/,
+  async ({ page, cast }, posting: string, stage: string) => {
+    await system.expectListedWith(page, cast.posting(posting), stage);
+  },
+);
+
+Then("{string} is not listed", async ({ page, cast }, posting: string) => {
+  await system.expectNotListed(page, cast.posting(posting));
+});
+
+Then("{string} is told that there are no applications yet", async ({ page }, _alias: string) => {
+  await system.expectNoApplicationsYet(page);
+});
+
+Then("{string} is offered to search the job postings", async ({ page }, _alias: string) => {
+  await system.expectOfferedToSearchPostings(page);
+});
+
+Then(
+  /^"(.*)" is shown the stages ((?:Applied|Screening|Interview|Offer)(?:, (?:Applied|Screening|Interview|Offer))*), each with the date it was entered$/,
+  async ({ page }, _alias: string, stages: string) => {
+    await system.expectStagesEntered(page, stages.split(", "));
+  },
+);
+
+Then("{string} is shown nothing of the note {string}", async ({ page }, _alias: string, note: string) => {
+  await system.expectNoteNotShown(page, note);
+});
+
+Then("{string} is offered to withdraw the application and never to edit it", async ({ page }, _alias: string) => {
+  await system.expectOfferedWithdrawOnly(page);
+});
+
+Then("{string} is shown the date the application was withdrawn", async ({ page }, _alias: string) => {
+  await system.expectWithdrawnOnADate(page);
+});
+
+Then("{string} is offered no further action on the application", async ({ page }, _alias: string) => {
+  await system.expectNoActionOffered(page);
+});
+
+// UC-06 Withdraw Application
+
+When("{string} asks to withdraw the application to {string}", async ({ page, cast }, _alias: string, posting: string) => {
+  await system.askToWithdraw(page, cast.posting(posting));
+});
+
+// No change of a submitted application is offered anywhere, so asking for one ends where a withdrawal starts
+When("{string} asks to change the application to {string}", async ({ page, cast }, _alias: string, posting: string) => {
+  await system.openApplicationHistory(page, cast.posting(posting));
+});
+
+When("{string} withdraws it, giving the reason {string}", async ({ page }, _alias: string, reason: string) => {
+  await system.confirmWithdrawal(page, reason);
+});
+
+When("{string} goes back without withdrawing", async ({ page }, _alias: string) => {
+  await system.goBackFromWithdrawal(page);
+});
+
+Then(
+  /^"(.*)" is shown "(.*)", its organization and the stage (Applied|Screening|Interview), and told that withdrawing is final and the posting cannot be applied to again$/,
+  async ({ page, cast }, _alias: string, posting: string, stage: string) => {
+    await system.expectWithdrawalPrompt(page, cast.posting(posting), stage);
+  },
+);
+
+Then(
+  /^"(.*)" is told the application is withdrawn, with (\d) of 5 active applications$/,
+  async ({ page }, _alias: string, active: string) => {
+    await system.expectWithdrawnWithCount(page, Number(active));
+  },
+);
+
+Then(
+  "{string} still has the application of {string} to {string}, as withdrawn on a recorded date",
+  async ({ request, cast }, _recruiter: string, applicant: string, posting: string) => {
+    await system.expectRecruitersSeeWithdrawn(request, cast, cast.person(applicant), cast.posting(posting));
+  },
+);
+
+Then(
+  /^"(.*)" is told that the application is already (Withdrawn|Rejected) and can no longer be withdrawn$/,
+  async ({ page }, _alias: string, stage: string) => {
+    await system.expectNotWithdrawable(page, stage);
+  },
+);
+
+Then(
+  "the application of {string} to {string} was withdrawn only once",
+  async ({ request, cast }, applicant: string, posting: string) => {
+    expect(await system.withdrawalsOf(request, cast, cast.person(applicant), cast.posting(posting))).toBe(1);
+  },
+);
+
+Then("{string} cannot apply to {string} again, because a posting takes one application", async ({ request, cast }, alias: string, posting: string) => {
+  const refusal = await system.applicationRefusalOf(request, cast, cast.person(alias), cast.posting(posting));
+  expect(refusal?.reason).toBe("ALREADY_APPLIED");
+});
+
+Then("{string} is told that a submitted application cannot be edited, only withdrawn", async ({ page }, _alias: string) => {
+  await system.expectCannotBeEdited(page);
+});
+
+// UC-08 Register Recruiter and Organization
+
+Given(
+  "a recruiter {string} of the approved organization {string}",
+  async ({ request, cast }, alias: string, organization: string) => {
+    const registered = cast.organization(organization);
+    await system.registerRecruiterByApi(request, cast, cast.withWorkEmail(alias, registered.domain), registered, true);
+  },
+);
+
+Given(
+  "a recruiter {string} of a new organization {string} has registered and confirmed the work email",
+  async ({ request, cast }, alias: string, organization: string) => {
+    const registered = cast.organization(organization);
+    await system.registerRecruiterByApi(request, cast, cast.withWorkEmail(alias, registered.domain), registered, false);
+  },
+);
+
+When(
+  /^"(.*)" registers as a recruiter of (?:a new|the) organization "(.*)", with a work email (at its website|at another domain)$/,
+  async ({ page, cast }, alias: string, organization: string, where: string) => {
+    const registering = cast.organization(organization);
+    const recruiter = cast.withWorkEmail(alias, where === "at its website" ? registering.domain : "mail.example");
+    await system.registerRecruiterOnScreen(page, recruiter, registering);
+  },
+);
+
+When(
+  "{string} registers as a recruiter with no job title and a password that does not meet the policy",
+  async ({ page, cast }, alias: string) => {
+    const registering = cast.organization(`${alias}'s company`);
+    await system.registerRecruiterWithoutJobTitleAndWeakPassword(page, cast.withWorkEmail(alias, registering.domain), registering);
+  },
+);
+
+When("a visitor registers as a recruiter with the email address of {string}", async ({ page, cast }, alias: string) => {
+  await system.registerRecruiterWithTheEmailOf(page, cast.person(alias), cast.organization(`${alias}'s company`));
+});
+
+When("{string} opens the verification link", async ({ page }, _alias: string) => {
+  await system.openVerificationLink(page);
+});
+
+When("{string} asks to join {string} instead", async ({ page }, _alias: string, _organization: string) => {
+  await system.askToJoinInstead(page);
+});
+
+// The password is right, so only the pending request stands between the recruiter and a session
+When("{string} tries to log in before the request is approved", async ({ page, cast }, alias: string) => {
+  const recruiter = cast.person(alias);
+  await system.tryToLogIn(page, recruiter.email, recruiter.password);
+});
+
+Then("{string} is asked to confirm the work email", async ({ page }, _alias: string) => {
+  await system.expectAskedToConfirmEmail(page);
+});
+
+Then("{string} is told that the request is under review", async ({ page }, _alias: string) => {
+  await system.expectRequestUnderReview(page);
+});
+
+Then(
+  "{string} is told that the request is under review and recruiter functions wait for its approval",
+  async ({ page }, _alias: string) => {
+    await system.expectPendingLogInRefused(page);
+  },
+);
+
+Then("the registration is refused because the job title is missing", async ({ page }) => {
+  await system.expectJobTitleRefused(page);
+});
+
+Then(
+  "{string} is told that {string} is already registered and offered to ask to join it",
+  async ({ page, cast }, _alias: string, organization: string) => {
+    await system.expectOrganizationRegistered(page, cast.organization(organization));
+  },
+);
+
+const REQUEST_TYPES = { "for a new organization": "NEW_RECRUITER_NEW_ORGANIZATION", "to join": "NEW_RECRUITER_EXISTING_ORGANIZATION" };
+
+Then(
+  /^the administrator has the request of "(.*)" (for a new organization|to join) "(.*)" waiting for approval(, flagged for closer review)?$/,
+  async ({ request, cast }, alias: string, kind: keyof typeof REQUEST_TYPES, organization: string, flagged?: string) => {
+    const requests = await system.recruiterRequestsOf(request, cast, cast.person(alias), cast.organization(organization));
+    expect(requests).toHaveLength(1);
+    expect(requests[0]).toMatchObject({ requestType: REQUEST_TYPES[kind], organizationName: cast.organization(organization).name });
+    expect(Boolean(requests[0].reviewFlag)).toBe(Boolean(flagged));
+  },
+);
+

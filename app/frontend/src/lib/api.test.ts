@@ -21,6 +21,7 @@ import { SessionEnded,
   ApplicationActionRefused,
   ApplicationRefused,
   acceptOffer,
+  askApplicantAssistant,
   declineOffer,
   OfferRevised,
   ProfileRefused,
@@ -705,6 +706,33 @@ describe("viewOffer, acceptOffer and declineOffer", () => {
     );
 
     await expect(declineOffer("t", 15, "No thanks", 1)).rejects.toBeInstanceOf(OfferRevised);
+  });
+});
+
+describe("askApplicantAssistant", () => {
+  it("posts the question and history with bearer token and returns reply, mode, and links", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () =>
+        Promise.resolve({
+          reply: "You have 3 of 5 active slots used.",
+          mode: "guided",
+          links: [{ label: "View applications", href: "/applications" }],
+        }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const answer = await askApplicantAssistant("t", "Summarize my applications", [
+      { role: "user", content: "Hi" },
+    ]);
+    expect(answer.mode).toBe("guided");
+    expect(answer.reply).toContain("3 of 5");
+    expect(answer.links).toHaveLength(1);
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining("/api/applicant/assistant/chat"),
+      expect.objectContaining({ method: "POST" }),
+    );
   });
 });
 

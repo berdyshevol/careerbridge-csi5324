@@ -54,7 +54,8 @@ as an applicant, register as a recruiter with an organization.
    **Hybrid** or **Remote**) and select **Search jobs**.
 2. The page **Open job postings** lists the matching postings, newest first. Narrow the list by
    **Keywords**, **Location**, **Organization** and **Employment type**, then select **Search**.
-   Every field may be left empty. "No matching postings." means nothing fits.
+   Every field may be left empty. "No matching postings." means nothing fits. **Clear**, shown while
+   any field is set, empties them all and lists every open posting again.
 3. Select a posting's title to read it: organization, location, employment type, number of
    openings, **Apply by** date, description and requirements. The back link returns to the same
    list.
@@ -141,6 +142,11 @@ history, withdraw an application, accept or decline an offer.
    Hired. Or select **Decline**, optionally give a reason, then **Decline, final**: it moves to
    Offer Declined and frees a slot. Both answers are final. After the response deadline the
    offer can no longer be accepted.
+
+**Help assistant.** On any applicant page, select **Help assistant** in the bottom-right corner to
+open the read-only assistant drawer. You can tap a quick prompt or type a question about your
+active application slots, scheduled interviews, withdrawal rules, or open offers, and follow the
+returned links straight to the relevant page. Press `Escape` or select **Close** to dismiss it.
 
 ### 12.4 Recruiter
 

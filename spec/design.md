@@ -31,7 +31,8 @@ of its name, and location and employment type match exactly. It returns them new
 (FR-UC01.1, FR-UC01.2). The controller turns each posting into a `PublicPosting`, which leaves out
 who approved it and when, the review comment and the organization's account status, and adds the
 moment applications close, so the answer holds no internal data (BR-3). An empty answer is
-extension 2a with no criteria, 2b with criteria.
+extension 2a with no criteria, 2b with criteria. If the database fails (extension \*a), no handler
+catches the exception, and the answer is Spring's 500.
 
 ```mermaid
 sequenceDiagram
@@ -39,15 +40,30 @@ sequenceDiagram
     participant JC as JobPosting<br/>Controller
     participant JS as JobPosting<br/>Service
     participant JR as JobPosting<br/>Repository
+    participant P as :JobPosting
+    participant PP as PublicPosting
 
     V->>JC: GET /api/postings?keyword&location&organization&employmentType<br/>(criteria left blank are left out)
     JC->>JS: searchPostings(criteria)
-    JS->>JR: findByPostStatusAndApplicationDeadline...<br/>(PUBLISHED, today in the latest zone)
-    JR-->>JS: List<JobPosting>, newest first
-    JS->>JS: keep posting.isOpen(now) and<br/>each criterion given, ignoring case
-    JS-->>JC: List<JobPosting>
-    JC->>JC: PublicPosting.of(posting) for each
-    JC-->>V: 200 List<PublicPosting> with their details<br/>(empty: ext. 2a, 2b)
+    JS->>JR: findWithDeadlineFrom(PUBLISHED, today in the latest zone)
+    alt the database fails (ext. *a)
+        JR-->>JS: exception
+        JS-->>JC: exception
+        JC-->>V: 500
+    else rows read
+        JR-->>JS: List<JobPosting>, newest first
+        loop each posting
+            JS->>P: isOpen(now)
+            P-->>JS: boolean
+            JS->>JS: if open, keep it when it matches<br/>each criterion given, ignoring case
+        end
+        JS-->>JC: List<JobPosting>
+        loop each posting
+            JC->>PP: of(posting)
+            PP-->>JC: PublicPosting
+        end
+        JC-->>V: 200 List<PublicPosting> with their details<br/>(empty: ext. 2a, 2b)
+    end
 ```
 
 **Figure 26: SD-1 Search Job Postings (UC-01)**
@@ -63,35 +79,55 @@ does the service look the address up and refuse it if an account already exists 
 creates the Applicant as Active, keeps only a hash of the password and saves it; the unique
 constraint on the email turns two registrations at the same moment into the same refusal. No
 verification email is sent (A15): LogInService signs a token for the new Applicant (ADR-0010), and
-the answer carries it, so the Applicant is logged in.
+the answer carries it, so the Applicant is logged in. The whole registration is one transaction:
+if the system fails at any point (extension \*a), the database or the token signing, no handler
+catches the exception, nothing is saved, and the answer is Spring's 500.
 
 ```mermaid
 sequenceDiagram
     actor V as Visitor
     participant RC as Registration<br/>Controller
     participant RS as Registration<br/>Service
+    participant AR as AccountRules
     participant UR as UserRepository
     participant PE as PasswordEncoder
     participant LS as LogInService
+    participant LR as LoggedInResponse
 
+    Note over V: ext. 1a: a visitor who wants a recruiter account registers<br/>through UC-08 (POST /api/recruiters), not this request
     V->>RC: POST /api/applicants<br/>{fullName, email, password}
     RC->>RS: register(fullName, email, password)
-    RS->>RS: normalise (spaces in the name, email stripped,<br/>lower-cased → address), validate fields:<br/>full name with a last name, email well formed,<br/>lengths, password policy (A15)
+    Note over RC,LS: ext. *a: any exception no handler catches (UserRepository, PasswordEncoder,<br/>LogInService) rolls the transaction back, nothing is saved, and Spring answers 500
+    RS->>AR: name(fullName)
+    AR-->>RS: name
+    RS->>AR: email(email)
+    AR-->>RS: address
+    RS->>AR: checkFullName(name, errors)
+    RS->>AR: checkEmail(address, errors)
+    RS->>AR: checkPassword(password, errors)
 
     alt invalid fields (ext. 2a, 2c)
-        RS-->>RC: RegistrationRefusedException(fieldErrors)
+        RS-->>RC: RegistrationRefusedException(errors)
+        RC->>RC: handleRefused(ex)
         RC-->>V: 400 {field: reason}, nothing saved
     else fields valid
         RS->>UR: findByEmailIgnoreCase(address)
         alt email already registered (ext. 2b)
             UR-->>RS: Optional<User> (present)
             RS-->>RC: AlreadyRegisteredException
-            RC-->>V: 409 "An account already exists…", nothing saved
+            RC->>RC: handleAlreadyRegistered(ex)
+            RC-->>V: 409 "An account already exists for this email address. Log in instead."
         else all checks pass
             UR-->>RS: Optional<User> (empty)
             create participant A as :Applicant
             RS->>A: new Applicant()
-            RS->>A: setFirstName(..), setLastName(..), setEmail(address),<br/>setAccountStatus(ACTIVE)
+            RS->>AR: firstName(name)
+            AR-->>RS: first name
+            RS->>A: setFirstName(first name)
+            RS->>AR: lastName(name)
+            AR-->>RS: last name
+            RS->>A: setLastName(last name)
+            RS->>A: setEmail(address), setAccountStatus(ACTIVE)
             RS->>PE: encode(password)
             PE-->>RS: hash
             RS->>A: setPasswordHash(hash)
@@ -99,14 +135,23 @@ sequenceDiagram
             alt same email registered at the same moment (ext. 2b)
                 UR-->>RS: DataIntegrityViolationException
                 RS-->>RC: AlreadyRegisteredException
-                RC-->>V: 409 "An account already exists…", nothing saved
+                RC->>RC: handleAlreadyRegistered(ex)
+                RC-->>V: 409 "An account already exists for this email address. Log in instead."
             else saved
                 UR-->>RS: Applicant
                 RS->>LS: startSession(applicant)
-                Note over LS: JwtEncoder signs the token (HS256):<br/>subject email, claim role=APPLICANT,<br/>issued now, expires in 8 h
-                LS-->>RS: LoggedIn(token, applicant)
-                RS-->>RC: LoggedIn
-                RC-->>V: 201 LoggedInResponse {token, user}
+                alt the system fails (ext. *a)
+                    LS-->>RS: exception
+                    RS-->>RC: exception, the transaction rolls back: nothing saved
+                    RC-->>V: 500
+                else session started
+                    Note over LS: JwtEncoder signs the token (HS256):<br/>subject email, claim role=APPLICANT,<br/>issued now, expires in 8 h
+                    LS-->>RS: LoggedIn(token, applicant)
+                    RS-->>RC: LoggedIn
+                    RC->>LR: from(loggedIn)
+                    LR-->>RC: LoggedInResponse
+                    RC-->>V: 201 LoggedInResponse {token, user}
+                end
             end
         end
     end
@@ -844,9 +889,9 @@ the DCD must contain each of them.
 
 | Diagram | Controller method | Service method | Repository calls |
 | --- | --- | --- | --- |
-| SD-1 | `JobPostingController.searchPostings`; `PublicPosting.of` | `JobPostingService.searchPostings`; `JobPosting.isOpen` | `JobPostingRepository.findByPostStatusAndApplicationDeadlineGreaterThanEqualOrderByDatePostedDescJobPostIdDesc` |
+| SD-1 | `JobPostingController.searchPostings`; `PublicPosting.of` | `JobPostingService.searchPostings`; `JobPosting.isOpen` | `JobPostingRepository.findWithDeadlineFrom` |
 | SD-3 | `ApplicationController.startApplication`, `submitApplication` | `ApplicationService.startApplication`, `submitApplication`; `JobPosting.isOpen`; `ResumeSnapshot.of` | `JobPostingRepository.findById`; `ApplicantRepository.findByEmailIgnoreCase`; `ApplicationRepository.findByApplicantAndApplicationStatusIn`, `existsByApplicantAndJobPosting`, `countActiveByApplicant`, `saveAndFlush` |
-| SD-8 | `RegistrationController.register` | `RegistrationService.register`; `LogInService.startSession` | `UserRepository.findByEmailIgnoreCase`, `saveAndFlush` |
+| SD-8 | `RegistrationController.register`, `handleRefused`, `handleAlreadyRegistered`; `LoggedInResponse.from` | `RegistrationService.register`; `AccountRules.name`, `email`, `checkFullName`, `checkEmail`, `checkPassword`, `firstName`, `lastName`; `PasswordEncoder.encode`; `LogInService.startSession` | `UserRepository.findByEmailIgnoreCase`, `saveAndFlush` |
 | SD-9 | `ApplicantProfileController.viewProfile`, `updateProfile` | `ApplicantProfileService.viewProfile`, `updateProfile` | `ApplicantRepository.findByEmailIgnoreCase`, `save` |
 | SD-10 | `ApplicantProfileController.uploadResume` | `ApplicantProfileService.uploadResume` | `ApplicantRepository.findByEmailIgnoreCase`, `save`; `ResumeRepository.save`, `delete` |
 | SD-4 | `JobPostingController.createPosting` | `JobPostingService.createPosting` | `OrganizationRepository.findById`; `RecruiterRepository.findByEmailIgnoreCase`; `OrganizationMembershipRepository.findByRecruiterAndStatus`\*; `JobPostingRepository.save` |
