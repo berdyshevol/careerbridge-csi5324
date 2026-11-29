@@ -183,7 +183,7 @@ up on its own, except:
 | UC-04 | 1b: an administrator asks to apply | The same notice and the same backend refusal as for a recruiter. |
 | UC-04 | \*a: the system fails; 6a: the Notification Service is unavailable | Needs the backend to fail in the middle of a request; no mail service exists yet. |
 | UC-04 | The limit holds for submissions at the same moment (special requirement) | A scenario cannot send two at once. No test checks it, and `submitApplication` counts the active applications without a lock. 4b shows the limit checked again on submit. |
-| UC-05 | Step 4: the date, time, format and location of a recorded interview, and that its outcome is not shown | A scenario cannot record an interview: UC-14 5c is not built. `e2e/track-application-status.spec.ts` checks it against the sample data. |
+| UC-05 | Step 4: the date, time, format and location of a recorded interview, and that its outcome is not shown | The UC-14 scenario "A recruiter records an interview…" checks the format, the location and the absent outcome and notes, in the applicant's response. The date and time, and the screen the applicant reads, are checked by `e2e/track-application-status.spec.ts` against the sample data. |
 | UC-05 | 4a: rejected by a recruiter; 4b: rejected because the posting was filled | Rejecting (UC-14 5a) is not built, and filling a posting needs an offer, which only UC-15 makes. |
 | UC-05 | 5b: an application at Offer | Only UC-15 makes an offer; `e2e/respond-to-offer.spec.ts` uses the sample data. |
 | UC-05 | \*a: that the attempt is recorded | The backend writes it to its log, which a scenario cannot read. The scenario checks the answer "not found" only. |

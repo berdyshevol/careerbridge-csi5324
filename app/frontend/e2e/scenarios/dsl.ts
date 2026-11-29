@@ -655,6 +655,54 @@ Then(
   },
 );
 
+// UC-14 extension 5c: recording an interview and its outcome
+
+Given(
+  "the application of {string} to {string} is at the Interview stage",
+  async ({ request, cast }, applicant: string, posting: string) => {
+    await system.moveToInterviewByApi(request, cast, cast.person(applicant), cast.posting(posting));
+  },
+);
+
+Given("{string} has recorded two interviews", async ({ page, request, cast }, recruiter: string) => {
+  await system.recordInterviewsByApi(page, request, cast, cast.person(recruiter), 2);
+  await page.reload();
+});
+
+When(
+  "{string} records an interview with the format {string} and the location {string}",
+  async ({ page }, _recruiter: string, format: string, location: string) => {
+    await system.recordInterviewOnScreen(page, format, location);
+  },
+);
+
+When(
+  "{string} records the outcome {string} with the notes {string}",
+  async ({ page, cast }, _recruiter: string, outcome: string, notes: string) => {
+    cast.lastNotes = notes;
+    await system.recordOutcomeOnScreen(page, outcome, notes);
+  },
+);
+
+Then("{string} is shown the interview with the outcome {string}", async ({ page }, _recruiter: string, outcome: string) => {
+  await system.expectRoundWithOutcome(page, outcome);
+});
+
+Then(
+  "{string} is shown the interview with the format {string} and the location {string}",
+  async ({ request, cast }, applicant: string, format: string, location: string) => {
+    await system.expectApplicantSeesInterview(request, cast, cast.person(applicant), cast.onlyPosting(), format, location);
+  },
+);
+
+Then("{string} is not shown the outcome or the notes", async ({ request, cast }, applicant: string) => {
+  await system.expectApplicantSeesNoOutcome(request, cast, cast.person(applicant), cast.onlyPosting());
+});
+
+Then("{string} is not offered another interview to record", async ({ page }, _recruiter: string) => {
+  await system.expectNoInterviewOffered(page);
+});
+
 // UC-04 Apply for Job
 
 Given("an applicant {string} with a resume on file is logged in", async ({ page, request, cast }, alias: string) => {
