@@ -18,7 +18,7 @@ The requirements below come from the use cases in section 4.2. Each functional r
 
 - **FR-UC02.1:** The system shall let a visitor create an Applicant account with full name, email address and password, without Administrator approval. (BR-14; UC-02 steps 1–3)
 
-- **FR-UC02.2:** The system shall reject a registration with a missing field, a full name without a last name, a malformed or already registered email address, or a password shorter than 10 characters or lacking a letter or a number. (A15; UC-02 step 2, extensions 2a–2c)
+- **FR-UC02.2:** The system shall reject a registration with a missing field, a full name without a last name, a malformed or already registered email address, or a password shorter than 10 characters, lacking a letter or a number, or longer than 72 bytes. (A15; UC-02 step 2, extensions 2a–2c)
 
 - **FR-UC02.3:** The system shall create the account as Active and log the new Applicant in at once, without a verification email, and invite them to add a resume. (A15; UC-02 step 3)
 

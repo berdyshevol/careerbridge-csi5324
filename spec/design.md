@@ -97,6 +97,7 @@ sequenceDiagram
     Note over V: ext. 1a: a visitor who wants a recruiter account registers<br/>through UC-08 (POST /api/recruiters), not this request
     V->>RC: POST /api/applicants<br/>{fullName, email, password}
     RC->>RS: register(fullName, email, password)
+    Note over RC,LS: ext. *a: any exception no handler catches (UserRepository, PasswordEncoder,<br/>LogInService) rolls the transaction back, nothing is saved, and Spring answers 500
     RS->>AR: name(fullName)
     AR-->>RS: name
     RS->>AR: email(email)
@@ -122,9 +123,11 @@ sequenceDiagram
             RS->>A: new Applicant()
             RS->>AR: firstName(name)
             AR-->>RS: first name
+            RS->>A: setFirstName(first name)
             RS->>AR: lastName(name)
             AR-->>RS: last name
-            RS->>A: setFirstName(first name), setLastName(last name),<br/>setEmail(address), setAccountStatus(ACTIVE)
+            RS->>A: setLastName(last name)
+            RS->>A: setEmail(address), setAccountStatus(ACTIVE)
             RS->>PE: encode(password)
             PE-->>RS: hash
             RS->>A: setPasswordHash(hash)
@@ -888,7 +891,7 @@ the DCD must contain each of them.
 | --- | --- | --- | --- |
 | SD-1 | `JobPostingController.searchPostings`; `PublicPosting.of` | `JobPostingService.searchPostings`; `JobPosting.isOpen` | `JobPostingRepository.findWithDeadlineFrom` |
 | SD-3 | `ApplicationController.startApplication`, `submitApplication` | `ApplicationService.startApplication`, `submitApplication`; `JobPosting.isOpen`; `ResumeSnapshot.of` | `JobPostingRepository.findById`; `ApplicantRepository.findByEmailIgnoreCase`; `ApplicationRepository.findByApplicantAndApplicationStatusIn`, `existsByApplicantAndJobPosting`, `countActiveByApplicant`, `saveAndFlush` |
-| SD-8 | `RegistrationController.register`, `handleRefused`, `handleAlreadyRegistered`; `LoggedInResponse.from` | `RegistrationService.register`; `AccountRules.name`, `email`, `checkFullName`, `checkEmail`, `checkPassword`, `firstName`, `lastName`; `LogInService.startSession` | `UserRepository.findByEmailIgnoreCase`, `saveAndFlush` |
+| SD-8 | `RegistrationController.register`, `handleRefused`, `handleAlreadyRegistered`; `LoggedInResponse.from` | `RegistrationService.register`; `AccountRules.name`, `email`, `checkFullName`, `checkEmail`, `checkPassword`, `firstName`, `lastName`; `PasswordEncoder.encode`; `LogInService.startSession` | `UserRepository.findByEmailIgnoreCase`, `saveAndFlush` |
 | SD-9 | `ApplicantProfileController.viewProfile`, `updateProfile` | `ApplicantProfileService.viewProfile`, `updateProfile` | `ApplicantRepository.findByEmailIgnoreCase`, `save` |
 | SD-10 | `ApplicantProfileController.uploadResume` | `ApplicantProfileService.uploadResume` | `ApplicantRepository.findByEmailIgnoreCase`, `save`; `ResumeRepository.save`, `delete` |
 | SD-4 | `JobPostingController.createPosting` | `JobPostingService.createPosting` | `OrganizationRepository.findById`; `RecruiterRepository.findByEmailIgnoreCase`; `OrganizationMembershipRepository.findByRecruiterAndStatus`\*; `JobPostingRepository.save` |
