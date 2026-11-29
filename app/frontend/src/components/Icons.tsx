@@ -123,6 +123,15 @@ export function LockIcon(props: IconProps) {
   );
 }
 
+export function ChatIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M21 12a8.5 8.5 0 0 1-8.5 8.5 8.6 8.6 0 0 1-3.8-.9L3 21l1.4-5.2A8.5 8.5 0 1 1 21 12z" />
+      <path d="M8 10h8M8 14h5" />
+    </Icon>
+  );
+}
+
 // The CareerBridge mark in the header: a bridge in a soft square of the header's text color
 export function BrandMark() {
   return (

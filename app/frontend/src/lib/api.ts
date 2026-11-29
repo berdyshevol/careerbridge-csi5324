@@ -691,6 +691,50 @@ export async function declineOffer(
   };
 }
 
+export type AssistantTurn = {
+  role: "user" | "assistant";
+  content: string;
+};
+
+export type AssistantLink = {
+  label: string;
+  href: string;
+};
+
+export type AssistantReply = {
+  reply: string;
+  mode: "gemini" | "guided";
+  links: AssistantLink[];
+};
+
+const ASSISTANT_TIMEOUT_MS = 20000;
+
+// ADR-0016: read-only applicant help assistant (Gemini API with built-in CareerBridge fallback)
+export async function askApplicantAssistant(
+  token: string,
+  message: string,
+  history: AssistantTurn[] = [],
+): Promise<AssistantReply> {
+  const response = await backendFetch(
+    "/api/applicant/assistant/chat",
+    {
+      method: "POST",
+      headers: { ...bearer(token), "Content-Type": "application/json" },
+      body: JSON.stringify({ message, history }),
+    },
+    ASSISTANT_TIMEOUT_MS,
+  );
+  endedSession(response);
+  const reason = await refusal(response);
+  if (reason !== null) {
+    throw new Error(reason);
+  }
+  if (!response.ok) {
+    throw new Error(`Backend answered ${response.status}`);
+  }
+  return response.json();
+}
+
 // CO-03.2 details, in the order the form shows them; all but the names may be left empty
 export const PROFILE_FIELDS = [
   "firstName",
