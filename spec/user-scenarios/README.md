@@ -144,6 +144,8 @@ Feature: UC-02 Register as Applicant
 | [An application at Interview is not offered a move to another stage, because its next step is an offer or a rejection](recruiter-advance-application-at-interview.feature) | UC-14 extension 5b; minimum-scope item to confirm with Oleg, permissions by role |
 | [A recruiter rejects an application with a reason and a comment, and the applicant sees the rejection and the reason](recruiter-reject-application.feature) | UC-14 extension 5a; minimum-scope item to confirm with Oleg, permissions by role |
 | [An application is not rejected if a colleague moved it since the recruiter opened it](recruiter-reject-application-moved.feature) | UC-14 extension 6a; minimum-scope item to confirm with Oleg |
+| [A recruiter records an interview, and the applicant sees when and where but never the outcome](recruiter-record-interview.feature) | UC-14 extension 5c; minimum-scope item to confirm with Oleg |
+| [A recruiter cannot record a third interview round](recruiter-record-interview-third-round.feature) | UC-14 extension 5c, A13 |
 | [An application of another organization is reported as not found and nothing of it is shown](recruiter-review-application-not-found.feature) | UC-14 extension \*a, the answer "not found"; minimum-scope item to confirm with Oleg, permissions by role |
 | [The administrator logs in and reaches the posting approval queue](administrator-1-log-in.feature) | Log In: a session with the Administrator role, which UC-12 requires (FR-UC12.1); minimum scope Administrator 1 |
 | [A recruiter creates a posting and sends it for approval](recruiter-2-create-posting.feature) | UC-11 main success scenario, steps 1-7; minimum scope Recruiter 2 |
@@ -186,7 +188,7 @@ up on its own, except:
 | UC-04 | 1b: an administrator asks to apply | The same notice and the same backend refusal as for a recruiter. |
 | UC-04 | \*a: the system fails; 6a: the Notification Service is unavailable | Needs the backend to fail in the middle of a request; no mail service exists yet. |
 | UC-04 | The limit holds for submissions at the same moment (special requirement) | A scenario cannot send two at once. No test checks it, and `submitApplication` counts the active applications without a lock. 4b shows the limit checked again on submit. |
-| UC-05 | Step 4: the date, time, format and location of a recorded interview, and that its outcome is not shown | A scenario cannot record an interview: UC-14 5c is not built. `e2e/track-application-status.spec.ts` checks it against the sample data. |
+| UC-05 | Step 4: the date, time, format and location of a recorded interview, and that its outcome is not shown | The UC-14 scenario "A recruiter records an interview…" checks the format, the location and the absent outcome and notes, in the applicant's response. The date and time, and the screen the applicant reads, are checked by `e2e/track-application-status.spec.ts` against the sample data. |
 | UC-05 | 4a: rejected by a recruiter; 4b: rejected because the posting was filled | Rejecting (UC-14 5a) is not built, and filling a posting needs an offer, which only UC-15 makes. |
 | UC-05 | 5b: an application at Offer | Only UC-15 makes an offer; `e2e/respond-to-offer.spec.ts` uses the sample data. |
 | UC-05 | \*a: that the attempt is recorded | The backend writes it to its log, which a scenario cannot read. The scenario checks the answer "not found" only. |
@@ -213,7 +215,8 @@ up on its own, except:
 | UC-12 | 6b: the organization or recruiter is no longer active | Not written yet. It can be set up now: a recruiter of one's own (UC-08) whom the administrator deactivates. |
 | UC-12 | 6c: another administrator decided first | There is only one administrator account. |
 | UC-13 | Expire Job Posting | A scenario cannot move a deadline into the past; `e2e/expire-job-posting.spec.ts` checks expiry against the sample data. |
-| UC-14 | Steps 8-9 and extensions 2a, 5a, 5c, 5d, 6a | Not built yet: steps 1-7 are (SCRUM-195, 196, 200). |
+| UC-14 | Steps 8-9 and extensions 2a, 5d | Not built yet: steps 1-7, 5a and 5c are (SCRUM-195, 196, 200, 202, 203). |
+| UC-14 | 5c: an outcome that is not Passed, Not passed or No-show; a second outcome; an application no longer at Interview (6a) | The screen offers only the three outcomes and no second outcome, so the refusals are reached only through the backend and are checked by its tests; 6a is checked by the page's unit tests. |
 | UC-14 | 5b: the explanation of a refused move | The screen offers no move that skips or reverses a stage, so the refusal and its explanation are reached only through the backend and are checked by its tests. The scenario checks that no move is offered at Interview. 6a (an application moved since it was opened) is checked by the page's unit tests. |
 | UC-14 | \*a: that the attempt is recorded | The audit log is not built yet (SCRUM-201). The scenario checks the answer "not found" only. The other organization is not one the recruiter belongs to by the stand-in of SCRUM-198; a recruiter with several memberships is UC-09. |
 | UC-14 | 7a: the Notification Service is unavailable | Needs the backend to fail in the middle of a request. Until a mail service exists every notice stays Pending, which the backend's tests check. |

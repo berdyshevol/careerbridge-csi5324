@@ -948,11 +948,37 @@ export type ApplicationReview = {
   resume: { fileName: string; fileType: string; fileSize: number; downloadable: boolean };
   profile: { email: string; phone: string | null; location: string | null; headline: string | null };
   history: StatusHistoryEntry[];
+  interviews: RecruiterInterview[];
 };
 
+export type InterviewOutcome = "Passed" | "Not passed" | "No-show";
+
+// One round as its recruiter sees it; the applicant's view of it, InterviewSummary, has no interviewers,
+// outcome or notes (A12)
+export type RecruiterInterview = {
+  interviewId: number;
+  roundNumber: number;
+  scheduledTime: string;
+  format: string;
+  location: string;
+  interviewers: string | null;
+  outcome: InterviewOutcome | null;
+  notes: string | null;
+};
+
+const OUTCOME_LABELS: Record<string, InterviewOutcome> = {
+  PASSED: "Passed",
+  NOT_PASSED: "Not passed",
+  NO_SHOW: "No-show",
+};
+
+// The wire names with their labels, in the order the dialog offers them
+export const INTERVIEW_OUTCOMES = Object.entries(OUTCOME_LABELS);
+
 // CO-14.1: this application only, never the applicant's other applications (BR-15)
-type RawApplicationReview = Omit<ApplicationReview, "stage" | "history"> & {
+type RawApplicationReview = Omit<ApplicationReview, "stage" | "history" | "interviews"> & {
   stage: string;
+  interviews: (Omit<RecruiterInterview, "outcome"> & { outcome: string | null })[];
   history: { stage: string; date: string; recruiter: string | null; note: string | null }[];
 };
 
@@ -965,6 +991,10 @@ function mapReview(raw: RawApplicationReview): ApplicationReview {
       date: entry.date,
       recruiter: entry.recruiter,
       note: entry.note,
+    })),
+    interviews: raw.interviews.map((round) => ({
+      ...round,
+      outcome: round.outcome ? OUTCOME_LABELS[round.outcome] : null,
     })),
   };
 }
@@ -1014,6 +1044,48 @@ export async function rejectApplication(
     headers: { ...bearer(token), "Content-Type": "application/json" },
     body: JSON.stringify({ fromStage: fromStage.toUpperCase(), reason, comment: comment.trim() || null }),
   });
+  await throwIfActionRefused(response);
+  return mapReview(await recruiterRead<RawApplicationReview>(response, (answer) => answer.json()));
+}
+
+export type NewInterview = { scheduledTime: string; format: string; location: string; interviewers: string };
+
+// CO-14.4, a newly arranged round
+export async function recordInterview(
+  token: string,
+  applicationId: number,
+  interview: NewInterview,
+): Promise<ApplicationReview> {
+  const response = await backendFetch(`/api/recruiter/applications/${applicationId}/interviews`, {
+    method: "POST",
+    headers: { ...bearer(token), "Content-Type": "application/json" },
+    body: JSON.stringify({
+      scheduledTime: interview.scheduledTime,
+      format: interview.format.trim(),
+      location: interview.location.trim(),
+      interviewers: interview.interviewers.trim() || null,
+    }),
+  });
+  await throwIfActionRefused(response);
+  return mapReview(await recruiterRead<RawApplicationReview>(response, (answer) => answer.json()));
+}
+
+// CO-14.4, the outcome of a round that has taken place
+export async function recordInterviewOutcome(
+  token: string,
+  applicationId: number,
+  interviewId: number,
+  outcome: string,
+  notes: string,
+): Promise<ApplicationReview> {
+  const response = await backendFetch(
+    `/api/recruiter/applications/${applicationId}/interviews/${interviewId}/outcome`,
+    {
+      method: "PUT",
+      headers: { ...bearer(token), "Content-Type": "application/json" },
+      body: JSON.stringify({ outcome, notes: notes.trim() || null }),
+    },
+  );
   await throwIfActionRefused(response);
   return mapReview(await recruiterRead<RawApplicationReview>(response, (answer) => answer.json()));
 }

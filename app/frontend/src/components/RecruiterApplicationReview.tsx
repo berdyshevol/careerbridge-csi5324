@@ -7,9 +7,13 @@ import {
   SessionEnded,
   advanceApplication,
   downloadApplicationResume,
+  formatDateTime,
   rejectApplication,
+  recordInterview,
+  recordInterviewOutcome,
   reviewApplication,
   type ApplicationReview,
+  type NewInterview,
 } from "@/lib/api";
 import AccessNotice from "./AccessNotice";
 import AdvanceApplicationDialog from "./AdvanceApplicationDialog";
@@ -17,6 +21,8 @@ import BackLink from "./BackLink";
 import EmptyState from "./EmptyState";
 import Loading from "./Loading";
 import PageTitle from "./PageTitle";
+import RecordInterviewDialog from "./RecordInterviewDialog";
+import RecordOutcomeDialog from "./RecordOutcomeDialog";
 import RejectApplicationDialog from "./RejectApplicationDialog";
 import StageTimeline from "./StageTimeline";
 import { StageBadge } from "./StageBadge";
@@ -27,6 +33,8 @@ function fileSize(bytes: number): string {
 }
 
 const card = "flex flex-col gap-3 rounded-2xl border border-base-300 bg-base-100 p-5";
+
+type DialogKind = "advance" | "reject" | "interview" | "outcome";
 
 // The pipeline is fixed (BR-8): from Interview the next step is an offer or a rejection, which other tickets build
 const NEXT_STAGE: Partial<Record<ApplicationReview["stage"], "Screening" | "Interview">> = {
@@ -42,7 +50,7 @@ export default function RecruiterApplicationReview({ token, applicationId }: { t
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState("");
   const [downloadError, setDownloadError] = useState("");
-  const [dialog, setDialog] = useState<"advance" | "reject" | null>(null);
+  const [dialog, setDialog] = useState<DialogKind | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState("");
 
@@ -114,6 +122,15 @@ export default function RecruiterApplicationReview({ token, applicationId }: { t
 
   const advance = (note: string) =>
     act((stage) => advanceApplication(token, applicationId, stage, note), "The application could not be moved. Try again in a moment.");
+  const arrange = (interview: NewInterview) =>
+    act(() => recordInterview(token, applicationId, interview), "The interview could not be recorded. Try again in a moment.");
+  const awaiting = review?.interviews.find((round) => !round.outcome);
+  const record = (outcome: string, notes: string) =>
+    awaiting &&
+    act(
+      () => recordInterviewOutcome(token, applicationId, awaiting.interviewId, outcome, notes),
+      "The outcome could not be recorded. Try again in a moment.",
+    );
   const reject = (reason: string, comment: string) =>
     act((stage) => rejectApplication(token, applicationId, stage, reason, comment), "The application could not be rejected. Try again in a moment.");
 
@@ -147,7 +164,7 @@ export default function RecruiterApplicationReview({ token, applicationId }: { t
 
   const { resume, profile } = review;
   const next = NEXT_STAGE[review.stage];
-  const open = (kind: "advance" | "reject") => {
+  const open = (kind: DialogKind) => {
     setActionError("");
     setDialog(kind);
   };
@@ -157,15 +174,28 @@ export default function RecruiterApplicationReview({ token, applicationId }: { t
       Move to {next}
     </button>
   );
+  const outcomeButton = review.stage === "Interview" && awaiting && !dialog && (
+    <button type="button" className="btn" onClick={() => open("outcome")}>
+      Record outcome
+    </button>
+  );
+  // At most two rounds (A13), recorded once an interview has been arranged (UC-14 extension 5c)
+  const interviewButton = review.stage === "Interview" && review.interviews.length < 2 && !dialog && (
+    <button type="button" className="btn" onClick={() => open("interview")}>
+      Record interview
+    </button>
+  );
   // Offered at every active stage (FR-UC14.6); a rejection is final, so nothing is offered after one (A8)
   const rejectButton = isActiveStage(review.stage) && !dialog && (
     <button type="button" className="btn btn-outline btn-error" onClick={() => open("reject")}>
       Reject
     </button>
   );
-  const actions = (moveButton || rejectButton) && (
+  const actions = (moveButton || outcomeButton || interviewButton || rejectButton) && (
     <>
       {moveButton}
+      {outcomeButton}
+      {interviewButton}
       {rejectButton}
     </>
   );
@@ -183,8 +213,8 @@ export default function RecruiterApplicationReview({ token, applicationId }: { t
       <div className="flex flex-wrap items-center gap-3">
         <PageTitle>{review.applicantName}</PageTitle>
         <StageBadge stage={review.stage} />
-        {actions && <div className="ml-auto flex flex-wrap gap-3 lg:hidden">{actions}</div>}
       </div>
+      {actions && <div className="flex flex-wrap gap-3 lg:hidden">{actions}</div>}
       {actionError && (
         <div role="alert" className="alert alert-error">
           <span>{actionError}</span>
@@ -197,6 +227,22 @@ export default function RecruiterApplicationReview({ token, applicationId }: { t
           busy={busy}
           onCancel={() => setDialog(null)}
           onConfirm={advance}
+        />
+      )}
+      {dialog === "interview" && (
+        <RecordInterviewDialog
+          roundNumber={review.interviews.length + 1}
+          busy={busy}
+          onCancel={() => setDialog(null)}
+          onConfirm={arrange}
+        />
+      )}
+      {dialog === "outcome" && awaiting && (
+        <RecordOutcomeDialog
+          roundNumber={awaiting.roundNumber}
+          busy={busy}
+          onCancel={() => setDialog(null)}
+          onConfirm={record}
         />
       )}
       {dialog === "reject" && (
@@ -250,6 +296,29 @@ export default function RecruiterApplicationReview({ token, applicationId }: { t
               {actions}
             </section>
           )}
+          {review.interviews.map((round) => (
+            <section key={round.interviewId} className={card}>
+              <h2 className="font-semibold">Interview, round {round.roundNumber}</h2>
+              <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
+                <dt className="text-muted">When</dt>
+                <dd>{formatDateTime(round.scheduledTime)}</dd>
+                <dt className="text-muted">Format</dt>
+                <dd>{round.format}</dd>
+                <dt className="text-muted">Location or meeting link</dt>
+                <dd className="break-words">{round.location}</dd>
+                <dt className="text-muted">Interviewers</dt>
+                <dd className={round.interviewers ? "" : "text-muted"}>{round.interviewers ?? "Not given"}</dd>
+                <dt className="text-muted">Outcome</dt>
+                <dd className={round.outcome ? "" : "text-muted"}>{round.outcome ?? "Not recorded yet"}</dd>
+                {round.notes && (
+                  <>
+                    <dt className="text-muted">Notes</dt>
+                    <dd className="break-words">{round.notes}</dd>
+                  </>
+                )}
+              </dl>
+            </section>
+          ))}
           <section className={card}>
             <h2 className="font-semibold">Stage history</h2>
             <StageTimeline entries={review.history} />

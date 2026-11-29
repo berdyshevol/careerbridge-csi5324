@@ -2,11 +2,14 @@ package baylor.csi5324.careerbridge.controller;
 
 import baylor.csi5324.careerbridge.controller.dto.ActionRefusalResponse;
 import baylor.csi5324.careerbridge.controller.dto.AdvanceApplicationRequest;
+import baylor.csi5324.careerbridge.controller.dto.RecordInterviewOutcomeRequest;
+import baylor.csi5324.careerbridge.controller.dto.RecordInterviewRequest;
 import baylor.csi5324.careerbridge.controller.dto.RejectApplicationRequest;
 import baylor.csi5324.careerbridge.controller.dto.ApplicationReviewResponse;
 import baylor.csi5324.careerbridge.controller.dto.PostingApplicantsResponse;
 import baylor.csi5324.careerbridge.model.ResumeSnapshot;
 import baylor.csi5324.careerbridge.service.ApplicationActionRefusedException;
+import baylor.csi5324.careerbridge.service.InterviewDetails;
 import baylor.csi5324.careerbridge.service.RecruiterApplicationsService;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -16,6 +19,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -68,6 +72,30 @@ public class RecruiterApplicantsController {
         try {
             return ResponseEntity.ok(ApplicationReviewResponse.from(service.rejectApplication(
                     recruiter.getName(), applicationId, body.fromStage(), body.reason(), body.comment())));
+        } catch (ApplicationActionRefusedException refused) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(ActionRefusalResponse.from(refused));
+        }
+    }
+
+    @PostMapping("/applications/{applicationId}/interviews")
+    public ResponseEntity<?> recordInterview(Principal recruiter, @PathVariable Long applicationId,
+                                             @RequestBody RecordInterviewRequest body) {
+        try {
+            return ResponseEntity.ok(ApplicationReviewResponse.from(service.recordInterview(recruiter.getName(),
+                    applicationId, new InterviewDetails(body.scheduledTime(), body.format(), body.location(),
+                            body.interviewers()))));
+        } catch (ApplicationActionRefusedException refused) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(ActionRefusalResponse.from(refused));
+        }
+    }
+
+    @PutMapping("/applications/{applicationId}/interviews/{interviewId}/outcome")
+    public ResponseEntity<?> recordInterviewOutcome(Principal recruiter, @PathVariable Long applicationId,
+                                                    @PathVariable Long interviewId,
+                                                    @RequestBody RecordInterviewOutcomeRequest body) {
+        try {
+            return ResponseEntity.ok(ApplicationReviewResponse.from(service.recordInterview(recruiter.getName(),
+                    applicationId, interviewId, body.outcome(), body.notes())));
         } catch (ApplicationActionRefusedException refused) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(ActionRefusalResponse.from(refused));
         }

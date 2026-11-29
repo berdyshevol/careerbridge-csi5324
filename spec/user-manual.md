@@ -211,6 +211,18 @@ has applications in progress.
    rejection. If a colleague moved the application since you opened it, the page says so and shows
    the stage it is at now.
 
+**Workflow: record an interview and its outcome.**
+
+1. On an application at **Interview**, select **Record interview**. A dialog asks for the date and
+   time, the format (for example Video call), the location or meeting link, and, if you wish, the interviewers.
+   Select **Record interview** to save, or **Cancel**.
+2. The applicant is sent the date, time, format and location. The interviewers are not sent. An
+   application has at most two rounds; the second time you record one, it is round 2.
+3. After the interview has taken place, select **Record outcome**, choose Passed, Not passed or
+   No-show, and add notes if you wish. The outcome and the notes are for your organization only; the
+   applicant never sees them, and an outcome cannot be changed once it is recorded.
+4. If the application is no longer at **Interview**, the page says so and shows the stage it is at now.
+
 **Workflow: reject an application.**
 
 1. On the application, select **Reject**. It is offered at every active stage.

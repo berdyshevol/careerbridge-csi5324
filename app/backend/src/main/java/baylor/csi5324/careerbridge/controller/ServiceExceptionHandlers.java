@@ -2,6 +2,8 @@ package baylor.csi5324.careerbridge.controller;
 
 import baylor.csi5324.careerbridge.service.AccountGoneException;
 import baylor.csi5324.careerbridge.service.ApplicationNotFoundException;
+import baylor.csi5324.careerbridge.service.InterviewDetailsInvalidException;
+import baylor.csi5324.careerbridge.service.InterviewNotFoundException;
 import baylor.csi5324.careerbridge.service.PostingNotFoundException;
 import baylor.csi5324.careerbridge.service.RejectionReasonInvalidException;
 import baylor.csi5324.careerbridge.service.StageNoteTooLongException;
@@ -21,7 +23,8 @@ public class ServiceExceptionHandlers {
         return ex.getMessage();
     }
 
-    @ExceptionHandler({PostingNotFoundException.class, ApplicationNotFoundException.class})
+    @ExceptionHandler({PostingNotFoundException.class, ApplicationNotFoundException.class,
+            InterviewNotFoundException.class})
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public String handleNotFound(RuntimeException ex) {
         return ex.getMessage();
@@ -30,6 +33,12 @@ public class ServiceExceptionHandlers {
     @ExceptionHandler(RejectionReasonInvalidException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public String handleReasonInvalid(RejectionReasonInvalidException ex) {
+        return ex.getMessage();
+    }
+
+    @ExceptionHandler(InterviewDetailsInvalidException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public String handleInterviewInvalid(InterviewDetailsInvalidException ex) {
         return ex.getMessage();
     }
 

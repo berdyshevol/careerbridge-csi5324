@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { TextAreaField } from "./FormField";
+import DialogShell from "./DialogShell";
 
 // UC-14 step 5: the optional internal note that goes with a move. The applicant never sees it (NFR-UC14.3).
 export default function AdvanceApplicationDialog({
@@ -18,25 +19,8 @@ export default function AdvanceApplicationDialog({
   onConfirm: (note: string) => void;
 }) {
   const [note, setNote] = useState("");
-  const dialogRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    dialogRef.current?.focus();
-  }, []);
-
   return (
-    <div
-      ref={dialogRef}
-      role="dialog"
-      aria-labelledby="advance-dialog-title"
-      tabIndex={-1}
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && !busy) {
-          onCancel();
-        }
-      }}
-      className="max-w-md rounded-2xl border border-base-300 bg-base-100 p-5 shadow-md outline-none"
-    >
+    <DialogShell titleId="advance-dialog-title" busy={busy} onCancel={onCancel}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -56,7 +40,7 @@ export default function AdvanceApplicationDialog({
           value={note}
           onChange={(event) => setNote(event.target.value)}
         />
-        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <div className="flex justify-end gap-3">
           <button type="button" className="btn" onClick={onCancel} disabled={busy}>
             Cancel
           </button>
@@ -65,6 +49,6 @@ export default function AdvanceApplicationDialog({
           </button>
         </div>
       </form>
-    </div>
+    </DialogShell>
   );
 }

@@ -5,6 +5,7 @@ import baylor.csi5324.careerbridge.model.Applicant;
 import baylor.csi5324.careerbridge.model.Application;
 import baylor.csi5324.careerbridge.model.ApplicationStatus;
 import baylor.csi5324.careerbridge.model.Interview;
+import baylor.csi5324.careerbridge.model.InterviewOutcome;
 import baylor.csi5324.careerbridge.model.JobPosting;
 import baylor.csi5324.careerbridge.model.Offer;
 import baylor.csi5324.careerbridge.model.Organization;
@@ -154,7 +155,7 @@ public class SampleDataLoader implements CommandLineRunner {
                     "On-site",
                     "1200 Austin Ave, Waco");
             // Recruiter-only fields seeded to verify applicant endpoints never expose them (A12)
-            interview.setOutcome("Passed");
+            interview.setOutcome(InterviewOutcome.PASSED);
             interview.setNotes("Internal panel note");
             application.getInterviews().add(interview);
         }

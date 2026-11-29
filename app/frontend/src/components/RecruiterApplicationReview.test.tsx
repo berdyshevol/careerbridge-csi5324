@@ -22,6 +22,18 @@ const answer = {
     { stage: "SCREENING", date: "2026-10-14" },
     { stage: "INTERVIEW", date: "2026-10-20" },
   ],
+  interviews: [] as unknown[],
+};
+
+const roundOne = {
+  interviewId: 5,
+  roundNumber: 1,
+  scheduledTime: "2026-12-03T10:00:00",
+  format: "Video call",
+  location: "meet.example.com/jl",
+  interviewers: "Sam Ortiz, Dr. Lena Hart",
+  outcome: null,
+  notes: null,
 };
 
 function reply(status: number, body: unknown) {
@@ -71,8 +83,181 @@ describe("RecruiterApplicationReview", () => {
     render(<RecruiterApplicationReview token="t" applicationId={31} />);
 
     await screen.findByRole("heading", { name: "Jordan Lee" });
-    expect(screen.queryByRole("button", { name: /Move|offer|interview/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Move|offer/i })).not.toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Reject" }).length).toBeGreaterThan(0);
+  });
+
+  describe("interviews", () => {
+    it("shows each recorded round with when, format, where, who and that no outcome is recorded yet", async () => {
+      fetchMock.mockResolvedValueOnce(reply(200, { ...answer, interviews: [roundOne] }));
+
+      render(<RecruiterApplicationReview token="t" applicationId={31} />);
+
+      const round = within((await screen.findByRole("heading", { name: "Interview, round 1" })).closest("section")!);
+      expect(round.getByText("Thu, Dec 3, 10:00")).toBeInTheDocument();
+      expect(round.getByText("Video call")).toBeInTheDocument();
+      expect(round.getByText("meet.example.com/jl")).toBeInTheDocument();
+      expect(round.getByText("Sam Ortiz, Dr. Lena Hart")).toBeInTheDocument();
+      expect(round.getByText("Not recorded yet")).toBeInTheDocument();
+    });
+  });
+
+  describe("recording an interview", () => {
+    it("asks for the date, format, place and interviewers, sends them and shows the new round", async () => {
+      fetchMock
+        .mockResolvedValueOnce(reply(200, answer))
+        .mockResolvedValueOnce(reply(200, { ...answer, interviews: [roundOne] }));
+      const user = userEvent.setup();
+      render(<RecruiterApplicationReview token="t" applicationId={31} />);
+
+      await user.click((await screen.findAllByRole("button", { name: "Record interview" }))[0]);
+      const dialog = within(screen.getByRole("dialog", { name: "Record interview, round 1" }));
+      fireEvent.change(dialog.getByLabelText("Date and time"), { target: { value: "2026-12-03T10:00" } });
+      await user.type(dialog.getByLabelText("Format"), "Video call");
+      await user.type(dialog.getByLabelText("Location or meeting link"), "meet.example.com/jl");
+      await user.type(dialog.getByLabelText(/Interviewers/), "Sam Ortiz, Dr. Lena Hart");
+      await user.click(dialog.getByRole("button", { name: "Record interview" }));
+
+      const [url, init] = fetchMock.mock.calls[1];
+      expect(url).toContain("/api/recruiter/applications/31/interviews");
+      expect(init.method).toBe("POST");
+      expect(JSON.parse(init.body)).toEqual({
+        scheduledTime: "2026-12-03T10:00",
+        format: "Video call",
+        location: "meet.example.com/jl",
+        interviewers: "Sam Ortiz, Dr. Lena Hart",
+      });
+      expect(init.headers.Authorization).toBe("Bearer t");
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      expect(screen.getByRole("heading", { name: "Interview, round 1" })).toBeInTheDocument();
+    });
+  });
+
+  describe("interview buttons and refusals", () => {
+    const roundTwo = { ...roundOne, interviewId: 6, roundNumber: 2 };
+    const passed = { ...roundOne, outcome: "PASSED", notes: "Strong SQL test." };
+
+    it("asks for the date, format and place first and sends nothing until they are given", async () => {
+      fetchMock.mockResolvedValueOnce(reply(200, answer));
+      const user = userEvent.setup();
+      render(<RecruiterApplicationReview token="t" applicationId={31} />);
+
+      await user.click((await screen.findAllByRole("button", { name: "Record interview" }))[0]);
+      await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Record interview" }));
+
+      const dialog = within(screen.getByRole("dialog"));
+      expect(dialog.getByText("Give the date and time.")).toBeInTheDocument();
+      expect(dialog.getByText("Give the format.")).toBeInTheDocument();
+      expect(dialog.getByText("Give the location or meeting link.")).toBeInTheDocument();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("closes the dialog on Cancel without recording anything", async () => {
+      fetchMock.mockResolvedValueOnce(reply(200, answer));
+      const user = userEvent.setup();
+      render(<RecruiterApplicationReview token="t" applicationId={31} />);
+
+      await user.click((await screen.findAllByRole("button", { name: "Record interview" }))[0]);
+      await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("offers no new interview once there are two rounds, and no outcome while none is waiting", async () => {
+      fetchMock.mockResolvedValueOnce(reply(200, { ...answer, interviews: [passed, { ...roundTwo, outcome: "NO_SHOW" }] }));
+
+      render(<RecruiterApplicationReview token="t" applicationId={31} />);
+
+      await screen.findByRole("heading", { name: "Jordan Lee" });
+      expect(screen.queryByRole("button", { name: "Record interview" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Record outcome" })).not.toBeInTheDocument();
+    });
+
+    it("offers neither before the Interview stage", async () => {
+      fetchMock.mockResolvedValueOnce(reply(200, { ...answer, stage: "SCREENING" }));
+
+      render(<RecruiterApplicationReview token="t" applicationId={31} />);
+
+      await screen.findByRole("heading", { name: "Jordan Lee" });
+      expect(screen.queryByRole("button", { name: /Record/ })).not.toBeInTheDocument();
+    });
+
+    it("offers an outcome only once a round has been recorded", async () => {
+      fetchMock.mockResolvedValueOnce(reply(200, answer));
+      const { unmount } = render(<RecruiterApplicationReview token="t" applicationId={31} />);
+      await screen.findByRole("heading", { name: "Jordan Lee" });
+      expect(screen.queryByRole("button", { name: "Record outcome" })).not.toBeInTheDocument();
+      unmount();
+
+      fetchMock.mockResolvedValueOnce(reply(200, { ...answer, interviews: [roundOne] }));
+      render(<RecruiterApplicationReview token="t" applicationId={31} />);
+      expect((await screen.findAllByRole("button", { name: "Record outcome" })).length).toBeGreaterThan(0);
+    });
+
+    it("records the outcome of the first round without one, and shows it with the notes", async () => {
+      fetchMock
+        .mockResolvedValueOnce(reply(200, { ...answer, interviews: [roundOne] }))
+        .mockResolvedValueOnce(reply(200, { ...answer, interviews: [passed] }));
+      const user = userEvent.setup();
+      render(<RecruiterApplicationReview token="t" applicationId={31} />);
+
+      await user.click((await screen.findAllByRole("button", { name: "Record outcome" }))[0]);
+      const dialog = within(screen.getByRole("dialog", { name: "Record the outcome of round 1" }));
+      expect(within(dialog.getByLabelText("Outcome")).getAllByRole("option").map((o) => o.textContent)).toEqual([
+        "Choose an outcome",
+        "Passed",
+        "Not passed",
+        "No-show",
+      ]);
+      await user.selectOptions(dialog.getByLabelText("Outcome"), "Passed");
+      await user.type(dialog.getByLabelText(/Notes/), "Strong SQL test.");
+      await user.click(dialog.getByRole("button", { name: "Record outcome" }));
+
+      const [url, init] = fetchMock.mock.calls[1];
+      expect(url).toContain("/api/recruiter/applications/31/interviews/5/outcome");
+      expect(init.method).toBe("PUT");
+      expect(JSON.parse(init.body)).toEqual({ outcome: "PASSED", notes: "Strong SQL test." });
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      const round = within(screen.getByRole("heading", { name: "Interview, round 1" }).closest("section")!);
+      expect(round.getByText("Passed")).toBeInTheDocument();
+      expect(round.getByText("Strong SQL test.")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Record outcome" })).not.toBeInTheDocument();
+    });
+
+    it("asks for an outcome before sending", async () => {
+      fetchMock.mockResolvedValueOnce(reply(200, { ...answer, interviews: [roundOne] }));
+      const user = userEvent.setup();
+      render(<RecruiterApplicationReview token="t" applicationId={31} />);
+
+      await user.click((await screen.findAllByRole("button", { name: "Record outcome" }))[0]);
+      await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Record outcome" }));
+
+      expect(within(screen.getByRole("dialog")).getByText("Choose an outcome.")).toBeInTheDocument();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("explains a refusal because the application has moved on, and shows where it is now", async () => {
+      fetchMock
+        .mockResolvedValueOnce(reply(200, answer))
+        .mockResolvedValueOnce(
+          reply(409, { currentStage: "OFFER", message: "This application is at the Offer stage. Interviews are recorded at the Interview stage." }),
+        )
+        .mockResolvedValueOnce(reply(200, { ...answer, stage: "OFFER" }));
+      const user = userEvent.setup();
+      render(<RecruiterApplicationReview token="t" applicationId={31} />);
+
+      await user.click((await screen.findAllByRole("button", { name: "Record interview" }))[0]);
+      const dialog = within(screen.getByRole("dialog"));
+      fireEvent.change(dialog.getByLabelText("Date and time"), { target: { value: "2026-12-03T10:00" } });
+      await user.type(dialog.getByLabelText("Format"), "Video call");
+      await user.type(dialog.getByLabelText("Location or meeting link"), "meet.example.com/jl");
+      await user.click(dialog.getByRole("button", { name: "Record interview" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("Interviews are recorded at the Interview stage.");
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(screen.getByText("Offer", { selector: "span" })).toBeInTheDocument();
+    });
   });
 
   describe("rejecting", () => {

@@ -47,6 +47,7 @@ export class Cast {
   private readonly tokens = new Map<string, Promise<{ Authorization: string }>>();
   readonly stranger = person("Nobody", "Known", `nobody.${this.run}@example.com`, WRONG_PASSWORD);
   lastKeyword = "";
+  lastNotes = "";
 
   person(alias: string): Person {
     if (!this.people.has(alias)) {
@@ -816,6 +817,74 @@ export async function expectApplicantSeesRejection(
   expect(body.rejectedAtStage).toBe(stage.toUpperCase());
   expect(body.rejectionReason).toBe(reason);
   expect(body.rejectionDate).toBeTruthy();
+}
+
+// UC-14 extension 5c: recording an interview and its outcome
+
+export async function recordInterviewOnScreen(page: Page, format: string, location: string) {
+  await page.getByRole("button", { name: "Record interview", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: /^Record interview, round/ });
+  await dialog.getByLabel("Date and time").fill("2030-03-04T10:30");
+  await dialog.getByLabel("Format").fill(format);
+  await dialog.getByLabel("Location or meeting link").fill(location);
+  await dialog.getByRole("button", { name: "Record interview" }).click();
+  await expect(dialog).toHaveCount(0);
+}
+
+export async function recordOutcomeOnScreen(page: Page, outcome: string, notes: string) {
+  await page.getByRole("button", { name: "Record outcome", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: /^Record the outcome of round/ });
+  await dialog.getByLabel("Outcome").selectOption({ label: outcome });
+  await dialog.getByLabel(/^Notes/).fill(notes);
+  await dialog.getByRole("button", { name: "Record outcome" }).click();
+  await expect(dialog).toHaveCount(0);
+}
+
+export async function expectRoundWithOutcome(page: Page, outcome: string) {
+  const round = page.getByRole("heading", { name: "Interview, round 1" }).locator("xpath=ancestor::section[1]");
+  await expect(round.getByText("Outcome")).toBeVisible();
+  await expect(round).toContainText(outcome);
+}
+
+// Rounds are recorded over the API when the scenario is about what follows them
+export async function recordInterviewsByApi(page: Page, request: APIRequestContext, cast: Cast, recruiter: Person, rounds: number) {
+  const id = page.url().match(/\/recruiter\/applications\/(\d+)/)?.[1];
+  expect(id, "the recruiter has not taken up an application").toBeDefined();
+  const headers = await cast.token(request, recruiter);
+  for (let round = 1; round <= rounds; round++) {
+    const recorded = await request.post(`${API}/api/recruiter/applications/${id}/interviews`, {
+      headers,
+      data: { scheduledTime: `2030-03-0${round}T10:30:00`, format: "Video call", location: `meet.example.com/round-${round}`, interviewers: null },
+    });
+    expect(recorded.ok(), await recorded.text()).toBeTruthy();
+  }
+}
+
+export async function expectNoInterviewOffered(page: Page) {
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Interview, round 2" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Record interview", exact: true })).toHaveCount(0);
+}
+
+async function applicantInterviews(request: APIRequestContext, cast: Cast, applicant: Person, posting: Posting) {
+  const id = await applicationIdOf(request, cast, applicant, posting);
+  const answer = await request.get(`${API}/api/applicant/applications/${id}`, { headers: await cast.token(request, applicant) });
+  return answer.json();
+}
+
+export async function expectApplicantSeesInterview(request: APIRequestContext, cast: Cast, applicant: Person, posting: Posting, format: string, location: string) {
+  const body = await applicantInterviews(request, cast, applicant, posting);
+  expect(body.interviews).toHaveLength(1);
+  expect(body.interviews[0]).toMatchObject({ format, location });
+}
+
+// NFR-UC14.3: the outcome and the notes never reach the applicant
+export async function expectApplicantSeesNoOutcome(request: APIRequestContext, cast: Cast, applicant: Person, posting: Posting) {
+  const body = await applicantInterviews(request, cast, applicant, posting);
+  expect(body.interviews[0]).not.toHaveProperty("outcome");
+  expect(body.interviews[0]).not.toHaveProperty("notes");
+  expect(cast.lastNotes).not.toBe("");
+  expect(JSON.stringify(body)).not.toContain(cast.lastNotes);
 }
 
 // UC-04 Apply for Job
