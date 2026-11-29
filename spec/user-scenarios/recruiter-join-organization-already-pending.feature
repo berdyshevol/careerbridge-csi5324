@@ -10,4 +10,4 @@ Feature: UC-09 Join Additional Organization
     When "Kim" looks up the organization "Harbor Co"
     And "Kim" asks to join "Harbor Co" as "Contract recruiter", because "We share a hiring team."
     Then "Kim" is told that a request to join "Harbor Co" is already pending
-    And the administrator has one request of "Kim" to join "Harbor Co"
+    And the administrator has the request of "Kim" to join, as an additional organization, "Harbor Co" waiting for approval

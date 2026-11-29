@@ -1024,9 +1024,8 @@ Then(
 );
 
 Then(
-  /^the administrator has (no|one) request of "(.*)" to join "(.*)"$/,
-  async ({ request, cast }, count: "no" | "one", alias: string, organization: string) => {
-    const requests = await system.recruiterRequestsOf(request, cast, cast.person(alias), cast.organization(organization));
-    expect(requests).toHaveLength(count === "no" ? 0 : 1);
+  "the administrator has no request of {string} to join {string}",
+  async ({ request, cast }, alias: string, organization: string) => {
+    expect(await system.recruiterRequestsOf(request, cast, cast.person(alias), cast.organization(organization))).toEqual([]);
   },
 );

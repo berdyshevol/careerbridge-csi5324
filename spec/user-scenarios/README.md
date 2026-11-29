@@ -133,7 +133,7 @@ Feature: UC-02 Register as Applicant
 | [A work email outside the organization's website is accepted but flagged for the administrator's closer review](recruiter-register-domain-mismatch.feature) | UC-08 extension 4d |
 | [An approved recruiter asks to join another registered organization and the request waits for the administrator](recruiter-join-organization.feature) | UC-09 main success scenario, steps 1-8 |
 | [A recruiter cancels a pending request to join and it leaves the administrator's queue](recruiter-join-organization-cancelled.feature) | UC-09 extension \*a |
-| [A recruiter registers an organization that is not listed and asks to join it](recruiter-join-organization-new.feature) | UC-09 extension 3a |
+| [A recruiter registers a new organization and asks to join it](recruiter-join-organization-new.feature) | UC-09 extension 3a |
 | [A recruiter who asks to join an organization they already belong to is told so](recruiter-join-organization-already-member.feature) | UC-09 extension 6a; meaningful errors |
 | [A second request to join an organization shows the pending one and creates nothing new](recruiter-join-organization-already-pending.feature) | UC-09 extension 6b; meaningful errors |
 | [A recruiter logs in and reaches only the recruiter's work](recruiter-1-log-in.feature) | Log In; minimum scope Recruiter 1 |
@@ -200,6 +200,7 @@ up on its own, except:
 | UC-08 | 7a: the Notification Service is unavailable; the alert and emails of steps 5 and 7 | No mail service exists yet. |
 | UC-08 | The request is in the queue within 1 minute (special requirement); 3a: a logo | The scenario finds it at once; no logo upload is built. |
 | UC-09 | Postcondition: no access to the organization's postings and applications until approved; the special requirements on one organization at a time | The switch between a recruiter's organizations is not built (`RecruiterOrganization` says so), so a scenario has no second view to compare. |
+| UC-09 | 3a.2: the new organization is in Pending Approval; the search by website domain | The request's type, a new organization, shows it was created; its own status is UC-10's to show. Every lookup searches by name; `MembershipServiceTest` covers the search. |
 | UC-09 | 7a: the Notification Service is unavailable; the alert and confirmation of step 7 | No mail service exists yet. |
 | UC-11 | \*a: the membership is revoked before step 6; 2a: a recruiter of several organizations chooses one | No endpoint revokes a membership, and the step that asks which organization is not built. |
 | UC-11 | 3a: start from an earlier posting | Not built. |

@@ -1257,6 +1257,7 @@ export async function expectMembershipNotice(page: Page, notice: string) {
 
 export async function askToJoinByApi(request: APIRequestContext, cast: Cast, recruiter: Person, organization: Organization) {
   const found = await request.get(`${API}/api/organizations?query=${encodeURIComponent(organization.name)}`);
+  expect(found.ok(), await found.text()).toBeTruthy();
   const [registered]: { organizationId: number }[] = await found.json();
   const asked = await request.post(`${API}/api/recruiter/memberships`, {
     headers: await cast.token(request, recruiter),

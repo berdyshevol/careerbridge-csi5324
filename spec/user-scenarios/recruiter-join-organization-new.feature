@@ -2,7 +2,7 @@
 @UC-09 @extension-3a
 Feature: UC-09 Join Additional Organization
 
-  Scenario: A recruiter registers an organization that is not listed and asks to join it
+  Scenario: A recruiter registers a new organization and asks to join it
     Given a recruiter "Kim" of the approved organization "Freight Co"
     And "Kim" is logged in
     When "Kim" registers the new organization "Delta Co" to join it as "Founder", because "I started it."
