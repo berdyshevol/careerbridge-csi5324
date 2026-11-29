@@ -688,10 +688,10 @@ export async function openApplicationByAddress(
   await page.goto(asker.email === ACCOUNTS.recruiter.email ? `/recruiter/applications/${id}` : `/applications/${id}`);
 }
 
-export async function expectApplicationNotFound(page: Page) {
-  await expect(
-    page.getByText(/^(There is no application at this address\.|This application could not be found\.)$/),
-  ).toBeVisible();
+export async function expectApplicationNotFound(page: Page, asker: Person) {
+  const answer =
+    asker.email === ACCOUNTS.recruiter.email ? "There is no application at this address." : "This application could not be found.";
+  await expect(page.getByText(answer)).toBeVisible();
 }
 
 export async function expectNothingAboutPerson(page: Page, person: Person) {
@@ -799,7 +799,7 @@ export async function expectListedWith(page: Page, posting: Posting, stage: stri
   await expect(row).toContainText(posting.organization!);
   await expect(row).toContainText(new RegExp(`Applied ${A_DATE}`));
   await expect(row).toContainText(new RegExp(`last change ${A_DATE}`));
-  await expect(row).toContainText(stage);
+  await expect(row.getByText(stage, { exact: true })).toBeVisible();
 }
 
 export async function expectNotListed(page: Page, posting: Posting) {

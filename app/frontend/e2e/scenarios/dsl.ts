@@ -573,8 +573,8 @@ When(
   },
 );
 
-Then("{string} is told that the application was not found", async ({ page }, _asker: string) => {
-  await system.expectApplicationNotFound(page);
+Then("{string} is told that the application was not found", async ({ page, cast }, asker: string) => {
+  await system.expectApplicationNotFound(page, cast.person(asker));
 });
 
 Then("{string} is shown nothing about {string}", async ({ page, cast }, _recruiter: string, applicant: string) => {
