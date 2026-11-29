@@ -272,11 +272,11 @@ These are not part of a use case; they come from the minimum scope of the final 
 
 #### UC-02 Register as Applicant
 
-- **NFR-UC02.1 (Security):** Passwords are stored only as salted hashes, and all traffic uses HTTPS.
+- **NFR-UC02.1 (Security):** Passwords are stored only as salted hashes. The hosting serves all traffic over HTTPS (not yet audited).
 
-- **NFR-UC02.2 (Performance):** A registration is answered, with the Applicant logged in, within 2 seconds.
+- **NFR-UC02.2 (Performance):** A registration should be answered, with the Applicant logged in, within 2 seconds (team target, not yet measured).
 
-- **NFR-UC02.3 (Usability):** Pages work on current desktop and mobile browsers and meet WCAG 2.1 AA.
+- **NFR-UC02.3 (Usability):** Pages work on current desktop and mobile browsers and aim at WCAG 2.1 AA (not yet audited).
 
 #### UC-03 Update Applicant Profile
 
