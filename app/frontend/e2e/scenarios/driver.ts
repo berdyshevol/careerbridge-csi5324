@@ -20,6 +20,7 @@ const RECRUITERS_ORGANIZATION = { id: 2, name: "Waco Health Partners" };
 const POSTING_DETAILS = { location: "Hybrid", employmentType: "Contract", numberOfOpenings: 2 };
 
 export type Person = { firstName: string; lastName: string; fullName: string; email: string; password: string };
+export type Organization = { name: string; website: string; domain: string };
 export type Posting = { title: string; id: number; description: string; requirements: string; organization?: string };
 
 const person = (firstName: string, lastName: string, email: string, password: string): Person => ({
@@ -54,7 +55,7 @@ export class Cast {
     return this.people.get(alias)!;
   }
 
-  // The system cannot create recruiters yet (UC-08), so a recruiter is the demo recruiter
+  // The demo recruiter, so a scenario need not take a recruiter of its own through UC-08 and UC-10
   castAsDemoRecruiter(alias: string) {
     this.people.set(alias, fromAccount(ACCOUNTS.recruiter));
   }
@@ -80,6 +81,19 @@ export class Cast {
 
   postingTitle(alias: string) {
     return `${alias} ${this.run}`;
+  }
+
+  // An organization of this run: its name and a website of its own
+  organization(alias: string): Organization {
+    const slug = alias.toLowerCase().replace(/[^a-z0-9]+/g, "");
+    return { name: `${alias} ${this.run}`, website: `${slug}${this.run}.example`, domain: `${slug}${this.run}.example` };
+  }
+
+  // A recruiter's work email, at the organization's domain or another one
+  withWorkEmail(alias: string, domain: string): Person {
+    const recruiter = { ...this.person(alias), email: `${alias.toLowerCase()}.${this.run}@${domain}` };
+    this.people.set(alias, recruiter);
+    return recruiter;
   }
 
   token(request: APIRequestContext, account: { email: string; password: string }) {
@@ -249,9 +263,12 @@ export async function expectRegistrationRefused(page: Page, reason: "last name" 
   if (reason === "last name") {
     await expect(page.getByText("Enter your first and last name.")).toBeVisible();
   } else if (reason === "password policy") {
+    const policy = "The password needs at least 10 characters, including a letter and a number.";
     await expect(page.getByLabel("Password")).toHaveAccessibleDescription(
-      "The password needs at least 10 characters, including a letter and a number.",
+      page.url().includes("/recruiter/register") ? new RegExp(`${policy.replace(/\./g, "\\.")}$`) : policy,
     );
+  } else if (page.url().includes("/recruiter/register")) {
+    await expect(page.getByRole("main").getByRole("alert")).toContainText("An account already exists for this email.");
   } else {
     await expect(page.getByLabel("Email")).toHaveAccessibleDescription(
       "An account already exists for this email. Log in instead",
@@ -262,7 +279,7 @@ export async function expectRegistrationRefused(page: Page, reason: "last name" 
 }
 
 export async function expectOfferedToLogInInstead(page: Page) {
-  await expect(page.getByRole("main").getByRole("link", { name: "Log in instead" })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("link", { name: /^Log in( instead)?$/ })).toBeVisible();
 }
 
 export async function logInOnScreen(page: Page, account: Person) {
@@ -1072,4 +1089,107 @@ export async function withdrawalsOf(request: APIRequestContext, cast: Cast, appl
   expect(answer.ok(), await answer.text()).toBeTruthy();
   const { statusHistory }: { statusHistory: { status: string }[] } = await answer.json();
   return statusHistory.filter((entry) => entry.status === "WITHDRAWN").length;
+}
+
+// UC-08 Register Recruiter and Organization
+
+const recruiterRegistration = (page: Page) => page.getByRole("form", { name: "Recruiter registration" });
+
+export async function registerRecruiterOnScreen(page: Page, recruiter: Person, organization: Organization, jobTitle = "HR manager", password = recruiter.password) {
+  await page.goto("/recruiter/register");
+  const form = recruiterRegistration(page);
+  await form.getByLabel("Full name").fill(recruiter.fullName);
+  await form.getByLabel("Job title").fill(jobTitle);
+  await form.getByLabel("Work email").fill(recruiter.email);
+  await form.getByLabel("Password").fill(password);
+  await form.getByLabel("Legal name").fill(organization.name);
+  await form.getByLabel("Website").fill(organization.website);
+  await form.getByRole("button", { name: "Send for review" }).click();
+}
+
+export async function registerRecruiterWithTheEmailOf(page: Page, someone: Person, organization: Organization) {
+  await registerRecruiterOnScreen(page, { ...someone, fullName: "Other Person" }, organization, "HR manager", OTHER_PASSWORD);
+}
+
+export async function registerRecruiterWithoutJobTitleAndWeakPassword(page: Page, recruiter: Person, organization: Organization) {
+  await registerRecruiterOnScreen(page, recruiter, organization, "", "short1");
+}
+
+export async function expectAskedToConfirmEmail(page: Page) {
+  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
+}
+
+// The test backend hands back the link the email would carry
+export async function openVerificationLink(page: Page) {
+  await page.getByRole("link", { name: "Open the verification link" }).click();
+  await expect(page).toHaveURL(/\/recruiter\/verify/);
+  await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
+}
+
+export async function expectRequestUnderReview(page: Page) {
+  await expect(page.getByRole("heading", { name: "Your request is under review" })).toBeVisible();
+}
+
+export async function expectJobTitleRefused(page: Page) {
+  await expect(recruiterRegistration(page).getByLabel("Job title")).toHaveAccessibleDescription("Job title is required.");
+  await expect(page.getByRole("heading", { name: "Check your email" })).toHaveCount(0);
+}
+
+export async function expectOrganizationRegistered(page: Page, organization: Organization) {
+  await expect(page.getByRole("main").getByRole("status")).toContainText(
+    `This organization is already registered. Ask to join ${organization.name} instead?`,
+  );
+}
+
+export async function askToJoinInstead(page: Page) {
+  await page.getByRole("main").getByRole("button", { name: "Request membership" }).click();
+}
+
+export async function expectPendingLogInRefused(page: Page) {
+  await expect(page.getByRole("main")).toContainText(
+    "Your request is under review. The decision will arrive by email. Until it is approved you cannot use recruiter functions.",
+  );
+}
+
+type RecruiterRequest = { requestId: number; requestType: string; requesterName: string; organizationName: string; reviewFlag: string | null };
+
+// Names repeat across scenarios, the organizations of a run do not
+export async function recruiterRequestsOf(request: APIRequestContext, cast: Cast, recruiter: Person, organization: Organization) {
+  const answer = await request.get(`${API}/api/admin/requests`, { headers: await cast.token(request, ACCOUNTS.administrator) });
+  expect(answer.ok(), await answer.text()).toBeTruthy();
+  const queue: RecruiterRequest[] = await answer.json();
+  return queue.filter((each) => each.requesterName === recruiter.fullName && each.organizationName === organization.name);
+}
+
+// The whole of UC-08 and UC-10 for a recruiter the scenario needs: registered, confirmed and, if asked, approved
+export async function registerRecruiterByApi(
+  request: APIRequestContext,
+  cast: Cast,
+  recruiter: Person,
+  organization: Organization,
+  approved: boolean,
+) {
+  const registered = await request.post(`${API}/api/recruiters`, {
+    data: {
+      fullName: recruiter.fullName,
+      jobTitle: "HR manager",
+      email: recruiter.email,
+      phone: "",
+      password: recruiter.password,
+      organization: { name: organization.name, website: organization.website, industry: "", headquarters: "", size: "", description: "" },
+      joinOrganizationId: null,
+    },
+  });
+  expect(registered.ok(), await registered.text()).toBeTruthy();
+  const token = new URL((await registered.json()).verificationLink, "http://localhost").searchParams.get("token");
+  const verified = await request.post(`${API}/api/recruiters/verification`, { data: { token } });
+  expect(verified.ok(), await verified.text()).toBeTruthy();
+  if (approved) {
+    const [pending] = await recruiterRequestsOf(request, cast, recruiter, organization);
+    const decided = await request.post(`${API}/api/admin/requests/${pending.requestId}/approve`, {
+      headers: await cast.token(request, ACCOUNTS.administrator),
+      data: { note: "" },
+    });
+    expect(decided.ok(), await decided.text()).toBeTruthy();
+  }
 }

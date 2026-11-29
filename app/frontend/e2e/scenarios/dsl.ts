@@ -868,3 +868,95 @@ Then("{string} cannot apply to {string} again, because a posting takes one appli
 Then("{string} is told that a submitted application cannot be edited, only withdrawn", async ({ page }, _alias: string) => {
   await system.expectCannotBeEdited(page);
 });
+
+// UC-08 Register Recruiter and Organization
+
+Given(
+  "a recruiter {string} of the approved organization {string}",
+  async ({ request, cast }, alias: string, organization: string) => {
+    const registered = cast.organization(organization);
+    await system.registerRecruiterByApi(request, cast, cast.withWorkEmail(alias, registered.domain), registered, true);
+  },
+);
+
+Given(
+  "a recruiter {string} of a new organization {string} has registered and confirmed the work email",
+  async ({ request, cast }, alias: string, organization: string) => {
+    const registered = cast.organization(organization);
+    await system.registerRecruiterByApi(request, cast, cast.withWorkEmail(alias, registered.domain), registered, false);
+  },
+);
+
+When(
+  /^"(.*)" registers as a recruiter of (?:a new|the) organization "(.*)", with a work email (at its website|at another domain)$/,
+  async ({ page, cast }, alias: string, organization: string, where: string) => {
+    const registering = cast.organization(organization);
+    const recruiter = cast.withWorkEmail(alias, where === "at its website" ? registering.domain : "mail.example");
+    await system.registerRecruiterOnScreen(page, recruiter, registering);
+  },
+);
+
+When(
+  "{string} registers as a recruiter with no job title and a password that does not meet the policy",
+  async ({ page, cast }, alias: string) => {
+    const registering = cast.organization(`${alias}'s company`);
+    await system.registerRecruiterWithoutJobTitleAndWeakPassword(page, cast.withWorkEmail(alias, registering.domain), registering);
+  },
+);
+
+When("a visitor registers as a recruiter with the email address of {string}", async ({ page, cast }, alias: string) => {
+  await system.registerRecruiterWithTheEmailOf(page, cast.person(alias), cast.organization(`${alias}'s company`));
+});
+
+When("{string} opens the verification link", async ({ page }, _alias: string) => {
+  await system.openVerificationLink(page);
+});
+
+When("{string} asks to join {string} instead", async ({ page }, _alias: string, _organization: string) => {
+  await system.askToJoinInstead(page);
+});
+
+// The password is right, so only the pending request stands between the recruiter and a session
+When("{string} tries to log in before the request is approved", async ({ page, cast }, alias: string) => {
+  const recruiter = cast.person(alias);
+  await system.tryToLogIn(page, recruiter.email, recruiter.password);
+});
+
+Then("{string} is asked to confirm the work email", async ({ page }, _alias: string) => {
+  await system.expectAskedToConfirmEmail(page);
+});
+
+Then("{string} is told that the request is under review", async ({ page }, _alias: string) => {
+  await system.expectRequestUnderReview(page);
+});
+
+Then(
+  "{string} is told that the request is under review and recruiter functions wait for its approval",
+  async ({ page }, _alias: string) => {
+    await system.expectPendingLogInRefused(page);
+  },
+);
+
+Then("the registration is refused because the job title is missing", async ({ page }) => {
+  await system.expectJobTitleRefused(page);
+});
+
+Then(
+  "{string} is told that {string} is already registered and offered to ask to join it",
+  async ({ page, cast }, _alias: string, organization: string) => {
+    await system.expectOrganizationRegistered(page, cast.organization(organization));
+  },
+);
+
+const REQUEST_TYPES = { "for a new organization": "NEW_RECRUITER_NEW_ORGANIZATION", "to join": "NEW_RECRUITER_EXISTING_ORGANIZATION" };
+
+Then(
+  /^the administrator has the request of "(.*)" (for a new organization|to join) "(.*)" waiting for approval(, flagged for closer review)?$/,
+  async ({ request, cast }, alias: string, kind: keyof typeof REQUEST_TYPES, organization: string, flagged?: string) => {
+    const requests = await system.recruiterRequestsOf(request, cast, cast.person(alias), cast.organization(organization));
+    expect(requests).toHaveLength(1);
+    expect(requests[0]).toMatchObject({ requestType: REQUEST_TYPES[kind], organizationName: cast.organization(organization).name });
+    expect(Boolean(requests[0].reviewFlag)).toBe(Boolean(flagged));
+  },
+);
+

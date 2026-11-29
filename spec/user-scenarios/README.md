@@ -1,7 +1,7 @@
 # User scenarios
 
 Acceptance scenarios for UC-01 Search Job Postings, UC-02 Register as Applicant, UC-03 Update
-Applicant Profile, UC-04 Apply for Job, UC-05 Track Application Status, UC-06 Withdraw Application, UC-11 Create Job Posting, UC-12 Approve Job Posting, UC-14 Screen Applications (steps
+Applicant Profile, UC-04 Apply for Job, UC-05 Track Application Status, UC-06 Withdraw Application, UC-08 Register Recruiter and Organization, UC-11 Create Job Posting, UC-12 Approve Job Posting, UC-14 Screen Applications (steps
 1-7 and extensions 3a, 5b and \*a so far) and Log In, written in Gherkin (`.feature` files) and run as end-to-end tests with
 [playwright-bdd](https://github.com/vitalets/playwright-bdd). Every scenario comes from a use case in
 [use-cases.md](../use-cases.md), its main success scenario or one of its extensions, and names the item
@@ -42,9 +42,10 @@ if new words are needed.
 
 **Isolation.** Every scenario creates its own people and postings in its `Given` steps. The driver gives
 each alias ("Sam", "Cloud Developer") this run's suffix, so scenarios never meet each other's data and
-can run in parallel and again on the same database. Two exceptions, because the system cannot create
-these roles yet: `a recruiter "Riley" with an active account` is the demo recruiter Riley Chen, and
-`the administrator` is the demo administrator Avery Morgan (`config/DemoUsers.java`).
+can run in parallel and again on the same database. Two exceptions: `a recruiter "Riley" with an active
+account` is the demo recruiter Riley Chen, because a recruiter of one's own takes UC-08 and UC-10 to set
+up (the UC-08 scenarios do it, through `registerRecruiterByApi`), and `the administrator` is the demo
+administrator Avery Morgan, because no use case creates one (`config/DemoUsers.java`).
 
 ## How a scenario is written
 
@@ -124,6 +125,12 @@ Feature: UC-02 Register as Applicant
 | [An applicant who wants to change a submitted application is told it can only be withdrawn](applicant-9-withdraw-instead-of-change.feature) | UC-06 extension 1a; minimum scope Applicant 9 |
 | [An applicant who goes back from withdrawing keeps the application as it was](applicant-9-withdraw-cancelled.feature) | UC-06 extension 3a; minimum scope Applicant 9 |
 | [An application withdrawn in another session while the applicant was confirming is reported as withdrawn and not changed again](applicant-9-withdraw-already-ended.feature) | UC-06 extension 4b, withdrawn in another session; minimum scope Applicant 9, meaningful errors |
+| [A visitor registers as a recruiter of a new organization, confirms the work email and the request waits for the administrator](recruiter-register.feature) | UC-08 main success scenario, steps 1-8 |
+| [A recruiter whose request is not approved yet is told where it stands and gets no recruiter session](recruiter-register-pending-log-in.feature) | UC-08 extension \*a; permissions by role, authentication |
+| [A recruiter registration with no job title and a weak password is refused on both and nothing is sent for review](recruiter-register-fields-wrong.feature) | UC-08 extension 4a; input validation |
+| [A recruiter registration is refused when an account already exists for the email](recruiter-register-email-taken.feature) | UC-08 extension 4b; meaningful errors |
+| [A visitor who enters an organization that is already registered asks to join it instead](recruiter-register-organization-taken.feature) | UC-08 extension 4c |
+| [A work email outside the organization's website is accepted but flagged for the administrator's closer review](recruiter-register-domain-mismatch.feature) | UC-08 extension 4d |
 | [A recruiter logs in and reaches only the recruiter's work](recruiter-1-log-in.feature) | Log In; minimum scope Recruiter 1 |
 | [A recruiter sees every posting of the organization, whatever its status, with its applications at each stage](recruiter-3-view-postings.feature) | UC-14 main success scenario, steps 1-2; minimum scope Recruiter 3 (view own postings), permissions by role |
 | [A recruiter reviews one application and sees its resume copy, the applicant's details and its history, and nothing of the applicant's other applications](recruiter-review-application.feature) | UC-14 main success scenario, steps 3-4; minimum-scope item to confirm with Oleg, permissions by role |
@@ -151,7 +158,8 @@ Feature: UC-02 Register as Applicant
 details), 6 (submit an application, UC-04), 7 (the resume that goes with an application, uploaded in UC-03), 8 (view own applications and their status, UC-05) and 9 (withdraw an application, UC-06), Recruiter 1 and
 Administrator 1 (log in), Administrator 2 (view users and their roles), and Recruiter 2 (create a job
 posting), 3 (view own postings, UC-14 step 2, and modify them) and 4 (close own postings). Approving a
-posting (UC-12) is not an item of the minimum scope, so its scenarios carry no scope tag. The system-wide
+posting (UC-12) and registering a recruiter (UC-08) are not items of the minimum scope, so their scenarios carry
+no scope tag. The system-wide
 requirements shown are input validation, meaningful errors,
 authentication and permissions by role. The other recruiter and administrator items belong to UC-07
 to UC-15.
@@ -181,14 +189,18 @@ up on its own, except:
 | UC-06 | 4b: rejected after step 1, including because the posting closed | Rejecting (UC-14 5a) is not built, and filling a posting needs an offer. Shown by "withdrawn in another session", the same refusal. |
 | UC-06 | \*a: the system fails; 6a: the Notification Service is unavailable; step 6: the notices | Needs the backend to fail in the middle of a request; no mail service exists yet. |
 | UC-06 | Recruiters see Withdrawn within 1 minute (special requirement) | The scenario shows it at once; a time limit is not something a scenario checks. |
-| Log In | A recruiter in Pending Approval sees only the request's status | Needs UC-08, not on main yet. |
-| UC-11 | \*a, 2a: the recruiter's memberships | Needs Organization Membership (UC-08 to UC-10), not on main yet. |
+| UC-08 | 4a: other missing or invalid fields | Shown by "no job title" and a weak password, the same refusal of the same request. |
+| UC-08 | 4b: the account is an approved recruiter's, pointed to UC-09 | The screen shows one notice for both, with the link to join an additional organization. |
+| UC-08 | 6a: the verification link has expired | A scenario cannot move the clock; `VerifyEmail.test.tsx` and the backend's tests check it. |
+| UC-08 | 7a: the Notification Service is unavailable; the alert and emails of steps 5 and 7 | No mail service exists yet. |
+| UC-08 | The request is in the queue within 1 minute (special requirement); 3a: a logo | The scenario finds it at once; no logo upload is built. |
+| UC-11 | \*a: the membership is revoked before step 6; 2a: a recruiter of several organizations chooses one | No endpoint revokes a membership, and the step that asks which organization is not built. |
 | UC-11 | 3a: start from an earlier posting | Not built. |
 | UC-11 | 5a: other missing or invalid fields | Shown by "no title", the same refusal of the same request. |
 | UC-11 | 5b: a deadline in the past | The form does not offer a past date; shown by a deadline more than 90 days away. |
 | UC-12 | 2a: the queue is empty | Other postings are always waiting on a shared database. |
 | UC-12 | 6a: the deadline passed while the posting waited | A posting cannot be sent for approval with a deadline that is about to pass. |
-| UC-12 | 6b: the organization or recruiter is no longer active | Needs Organization Membership, not on main yet. |
+| UC-12 | 6b: the organization or recruiter is no longer active | Not written yet. It can be set up now: a recruiter of one's own (UC-08) whom the administrator deactivates. |
 | UC-12 | 6c: another administrator decided first | There is only one administrator account. |
 | UC-13 | Expire Job Posting | A scenario cannot move a deadline into the past; `e2e/expire-job-posting.spec.ts` checks expiry against the sample data. |
 | UC-14 | Steps 8-9 and extensions 2a, 5a, 5c, 5d, 6a | Not built yet: steps 1-7 are (SCRUM-195, 196, 200). |
