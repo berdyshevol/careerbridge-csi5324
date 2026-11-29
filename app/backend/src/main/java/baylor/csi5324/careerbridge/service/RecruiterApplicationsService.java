@@ -156,7 +156,7 @@ public class RecruiterApplicationsService {
     @Transactional
     public ApplicationReview recordInterview(String recruiterEmail, Long applicationId, InterviewDetails details) {
         Application application = lockOwnApplication(recruiterEmail, applicationId, AuditAction.RECORD_INTERVIEW);
-        requireInterviewStage(application);
+        requireInterviewStage(recruiterEmail, AuditAction.RECORD_INTERVIEW, application);
         if (application.getInterviews().size() >= MAX_INTERVIEW_ROUNDS) {
             throw new ApplicationActionRefusedException(application.getApplicationStatus(),
                     "This application already has " + MAX_INTERVIEW_ROUNDS + " interview rounds.");
@@ -201,11 +201,12 @@ public class RecruiterApplicationsService {
         return trimmed;
     }
 
-    private static void requireInterviewStage(Application application) {
+    private void requireInterviewStage(String recruiterEmail, AuditAction action, Application application) {
         ApplicationStatus current = application.getApplicationStatus();
         if (current != ApplicationStatus.INTERVIEW) {
-            throw new ApplicationActionRefusedException(current, "This application is at the "
-                    + current.getLabel() + " stage. Interviews are recorded at the Interview stage.");
+            throw staleStage(recruiterEmail, action, application.getApplicationId(),
+                    new ApplicationActionRefusedException(current, "This application is at the "
+                            + current.getLabel() + " stage. Interviews are recorded at the Interview stage."));
         }
     }
 
@@ -214,7 +215,7 @@ public class RecruiterApplicationsService {
     public ApplicationReview recordInterview(String recruiterEmail, Long applicationId, Long interviewId,
                                              InterviewOutcome outcome, String notes) {
         Application application = lockOwnApplication(recruiterEmail, applicationId, AuditAction.RECORD_OUTCOME);
-        requireInterviewStage(application);
+        requireInterviewStage(recruiterEmail, AuditAction.RECORD_OUTCOME, application);
         Interview round = application.getInterviews().stream()
                 .filter(found -> found.getInterviewId().equals(interviewId)).findFirst()
                 .orElseThrow(() -> new InterviewNotFoundException(interviewId));

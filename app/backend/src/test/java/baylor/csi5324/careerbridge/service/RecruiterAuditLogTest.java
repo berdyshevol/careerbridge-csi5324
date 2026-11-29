@@ -49,8 +49,10 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 // NFR-UC14.4, FR-UC14.9, FR-UC14.10. Not @Transactional: a refusal is logged in a transaction of its own, which
-// cannot see rows a test has not committed, so the data is committed and removed again in tearDown.
-@SpringBootTest(properties = "careerbridge.recruiter-organization=Audit Test Org")
+// cannot see rows a test has not committed, so the data is committed and removed again in tearDown. It shares the
+// context of RecruiterApplicationsServiceTest: every context holds a pool of connections open on the one
+// PostgreSQL of CI, which refuses clients past 100.
+@SpringBootTest(properties = "careerbridge.recruiter-organization=Review Test Org")
 class RecruiterAuditLogTest {
 
     private static final String RECRUITER = "riley.chen@example.com";
@@ -98,7 +100,7 @@ class RecruiterAuditLogTest {
 
     @BeforeEach
     void commitTwoOrganizations() {
-        ours = organizationRepository.save(new Organization("Audit Test Org"));
+        ours = organizationRepository.save(new Organization("Review Test Org"));
         theirs = organizationRepository.save(new Organization("Audit Other Org " + System.nanoTime()));
         Recruiter riley = recruiterRepository.findByEmailIgnoreCase(RECRUITER).orElseThrow();
         membership = membershipRepository.save(new OrganizationMembership(riley, ours, MembershipStatus.ACTIVE,
@@ -299,6 +301,25 @@ class RecruiterAuditLogTest {
         assertEquals(AuditOutcome.NOT_FOUND, entry.getOutcome());
         assertEquals(outsider.getEmail(), entry.getRecruiter().getEmail());
         assertNull(entry.getOrganization());
+    }
+
+    @Test
+    void recordingAnInterviewOrAnOutcomeOnAnApplicationNotAtInterviewIsLoggedAsStale() {
+        Long id = ourApplication.getApplicationId();
+
+        ApplicationActionRefusedException arranging = assertThrows(ApplicationActionRefusedException.class,
+                () -> service.recordInterview(RECRUITER, id,
+                        new InterviewDetails(LocalDateTime.now().plusDays(3), "Video", "Zoom", null)));
+        assertThrows(ApplicationActionRefusedException.class,
+                () -> service.recordInterview(RECRUITER, id, 1L, InterviewOutcome.PASSED, null));
+
+        assertEquals(ApplicationStatus.APPLIED, arranging.getCurrentStage());
+        List<AuditEntry> entries = entriesOf(AuditTarget.APPLICATION, id);
+        assertEquals(List.of(AuditAction.RECORD_INTERVIEW, AuditAction.RECORD_OUTCOME),
+                entries.stream().map(AuditEntry::getAction).toList());
+        assertEquals(List.of(AuditOutcome.STALE_STAGE),
+                entries.stream().map(AuditEntry::getOutcome).distinct().toList());
+        assertEquals("At Applied", entries.get(0).getDetail());
     }
 
     private List<AuditEntry> entriesOf(AuditTarget type, Long id) {
