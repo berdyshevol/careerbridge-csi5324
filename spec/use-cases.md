@@ -14,7 +14,7 @@ Figure 2 shows the use-case diagram. The rectangle is the CareerBridge system bo
 
 **Figure 2: CareerBridge use-case diagram**
 
-When one use case hands the actor to another (for example, Screen Applications hands over to Extend Job Offer), the text names the target use case. These hand-offs are navigation, not «include» or «extend» relationships, so they are not drawn. Table 5 lists the use cases with their authors.
+When one use case hands the actor to another (for example, Screen Applications hands over to Extend Job Offer), the text names the target use case. These hand-offs are navigation, not «include» or «extend» relationships, so they are not drawn. Table 5 lists the use cases with their primary actors; each use case names its author in its Author row.
 
 **Table 5: Use-case index**
 
@@ -71,7 +71,7 @@ Each use case below follows the template's table: name, actor, preconditions, po
 |**Postconditions**|The visitor has received the open postings that match their criteria, with their details. No data<br/>has changed. Only published postings that are before their deadline and not filled were returned<br/>(BR-9, BR-10).|
 |**Main Success Scenario**|1. Visitor searches the job postings with criteria: keywords, location, organization and/or<br/>employment type; any of them may be left blank.<br/>2. System returns the open postings of all organizations that match the criteria, newest first,<br/>each with its details: title, organization, location, employment type, application deadline,<br/>description, requirements and number of openings.|
 |**Extensions**|**\*a.** The system fails:<br/>1. System reports the failure; the visitor's criteria are kept and the visitor can retry.<br/>**2a.** No posting is open and no criteria were given:<br/>1. System returns no postings: "No open positions right now." The use case ends.<br/>**2b.** No posting matches the criteria:<br/>1. System returns no postings: "No matching postings." The visitor may search with other<br/>criteria; the use case resumes at step 1.|
-|**Special Requirements**|<br/>Pages in this use case require no login (BR-3) and must show no applicant or application<br/>data.<br/><br/>Search results appear within 2 seconds for up to 10,000 open postings (team target).<br/><br/>Pages work on current desktop and mobile browsers and meet WCAG 2.1 AA.|
+|**Special Requirements**|<br/>Pages in this use case require no login (BR-3) and must show no applicant or application<br/>data.<br/><br/>Search results should appear within 2 seconds for up to 10,000 open postings (team target, not yet measured).<br/><br/>Pages work on current desktop and mobile browsers and aim at WCAG 2.1 AA (not yet audited).|
 |**Frequency of Occurrence**|Continuous. This is the most frequent use case in the system.|
 
 **Table 7: UC-02 Register as Applicant**
