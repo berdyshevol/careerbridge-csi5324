@@ -161,5 +161,5 @@ up on its own, except:
 | UC-14 | \*a: that the attempt is recorded | The audit log is not built yet (SCRUM-201). The scenario checks the answer "not found" only. The other organization is not one the recruiter belongs to by the stand-in of SCRUM-198; a recruiter with several memberships is UC-09. |
 | UC-14 | 7a: the Notification Service is unavailable | Needs the backend to fail in the middle of a request. Until a mail service exists every notice stays Pending, which the backend's tests check. |
 
-The UC-02 extension 1a scenario checks that the visitor is handed to recruiter registration; that page
-does the registration only once UC-08 is on main.
+The UC-02 extension 1a scenario checks that the visitor is handed to recruiter registration; the
+registration itself belongs to UC-08.
