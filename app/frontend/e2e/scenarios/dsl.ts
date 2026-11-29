@@ -568,12 +568,12 @@ Then("{string} is told that {string} has no applications", async ({ page }, _rec
 
 When(
   "{string} asks for the application of {string} to {string}",
-  async ({ page, request, cast }, _recruiter: string, applicant: string, posting: string) => {
-    await system.openApplicationByAddress(page, request, cast, cast.person(applicant), cast.posting(posting));
+  async ({ page, request, cast }, asker: string, applicant: string, posting: string) => {
+    await system.openApplicationByAddress(page, request, cast, cast.person(asker), cast.person(applicant), cast.posting(posting));
   },
 );
 
-Then("{string} is told that the application was not found", async ({ page }, _recruiter: string) => {
+Then("{string} is told that the application was not found", async ({ page }, _asker: string) => {
   await system.expectApplicationNotFound(page);
 });
 
@@ -610,4 +610,79 @@ Then(
 
 Then("{string} is offered no move to another stage", async ({ page }, _recruiter: string) => {
   await system.expectNoMoveOffered(page);
+});
+
+// UC-05 Track Application Status
+
+Given("{string} has withdrawn the application to {string}", async ({ request, cast }, alias: string, posting: string) => {
+  await system.withdrawByApi(request, cast, cast.person(alias), cast.posting(posting));
+});
+
+Given(
+  "{string} has moved the application of {string} to {string} to Screening with the note {string}",
+  async ({ request, cast }, _recruiter: string, applicant: string, posting: string, note: string) => {
+    await system.moveToScreeningByApi(request, cast, cast.person(applicant), cast.posting(posting), note);
+  },
+);
+
+When("{string} asks to see the applications", async ({ page }, _alias: string) => {
+  await system.openApplications(page);
+});
+
+When(/^"(.*)" asks to see only the (active|terminal) applications$/, async ({ page }, _alias: string, only: "active" | "terminal") => {
+  await system.openApplications(page, only);
+});
+
+When("{string} asks for the history of the application to {string}", async ({ page, cast }, _alias: string, posting: string) => {
+  await system.openApplicationHistory(page, cast.posting(posting));
+});
+
+Then("{string} is shown {int} of 5 active applications in use", async ({ page }, _alias: string, active: number) => {
+  await system.expectActiveCount(page, active);
+});
+
+Then("{string} is listed before {string}", async ({ page, cast }, first: string, then: string) => {
+  await system.expectListedFirst(page, cast.posting(first), cast.posting(then));
+});
+
+Then(
+  /^"(.*)" is listed with its organization, the date applied, the date of the last change and the stage (Applied|Screening|Interview|Offer|Withdrawn)$/,
+  async ({ page, cast }, posting: string, stage: string) => {
+    await system.expectListedWith(page, cast.posting(posting), stage);
+  },
+);
+
+Then("{string} is not listed", async ({ page, cast }, posting: string) => {
+  await system.expectNotListed(page, cast.posting(posting));
+});
+
+Then("{string} is told that there are no applications yet", async ({ page }, _alias: string) => {
+  await system.expectNoApplicationsYet(page);
+});
+
+Then("{string} is offered to search the job postings", async ({ page }, _alias: string) => {
+  await system.expectOfferedToSearchPostings(page);
+});
+
+Then(
+  /^"(.*)" is shown the stages ((?:Applied|Screening|Interview|Offer)(?:, (?:Applied|Screening|Interview|Offer))*), each with the date it was entered$/,
+  async ({ page }, _alias: string, stages: string) => {
+    await system.expectStagesEntered(page, stages.split(", "));
+  },
+);
+
+Then("{string} is shown nothing of the note {string}", async ({ page }, _alias: string, note: string) => {
+  await system.expectNoteNotShown(page, note);
+});
+
+Then("{string} is offered to withdraw the application and never to edit it", async ({ page }, _alias: string) => {
+  await system.expectOfferedWithdrawOnly(page);
+});
+
+Then("{string} is shown the date the application was withdrawn", async ({ page }, _alias: string) => {
+  await system.expectWithdrawnOnADate(page);
+});
+
+Then("{string} is offered no further action on the application", async ({ page }, _alias: string) => {
+  await system.expectNoActionOffered(page);
 });

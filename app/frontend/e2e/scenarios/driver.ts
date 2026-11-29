@@ -20,7 +20,7 @@ const RECRUITERS_ORGANIZATION = { id: 2, name: "Waco Health Partners" };
 const POSTING_DETAILS = { location: "Hybrid", employmentType: "Contract", numberOfOpenings: 2 };
 
 export type Person = { firstName: string; lastName: string; fullName: string; email: string; password: string };
-export type Posting = { title: string; id: number; description: string; requirements: string };
+export type Posting = { title: string; id: number; description: string; requirements: string; organization?: string };
 
 const person = (firstName: string, lastName: string, email: string, password: string): Person => ({
   firstName,
@@ -153,6 +153,7 @@ export async function postingByApi(
   });
   expect(created.ok(), await created.text()).toBeTruthy();
   const posting = cast.addPosting(alias, (await created.json()).jobPostId);
+  posting.organization = (ofTheRecruitersOrganization ? RECRUITERS_ORGANIZATION : ORGANIZATION).name;
   expect((await request.post(`${API}/api/postings/${posting.id}/submit`, { headers: recruiter })).ok()).toBeTruthy();
   if (open) {
     const administrator = await cast.token(request, ACCOUNTS.administrator);
@@ -674,19 +675,23 @@ async function applicationIdOf(request: APIRequestContext, cast: Cast, applicant
   return application!.applicationId;
 }
 
-// Another organization's application is not listed anywhere the recruiter can reach, so it is asked for by its address
+// Someone else's application is not listed anywhere the asker can reach, so it is asked for by its address
 export async function openApplicationByAddress(
   page: Page,
   request: APIRequestContext,
   cast: Cast,
+  asker: Person,
   applicant: Person,
   posting: Posting,
 ) {
-  await page.goto(`/recruiter/applications/${await applicationIdOf(request, cast, applicant, posting)}`);
+  const id = await applicationIdOf(request, cast, applicant, posting);
+  await page.goto(asker.email === ACCOUNTS.recruiter.email ? `/recruiter/applications/${id}` : `/applications/${id}`);
 }
 
 export async function expectApplicationNotFound(page: Page) {
-  await expect(page.getByText("There is no application at this address.")).toBeVisible();
+  await expect(
+    page.getByText(/^(There is no application at this address\.|This application could not be found\.)$/),
+  ).toBeVisible();
 }
 
 export async function expectNothingAboutPerson(page: Page, person: Person) {
@@ -735,4 +740,119 @@ export async function expectApplicantSeesStageNotNote(
 export async function expectNoMoveOffered(page: Page) {
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Move to/ })).toHaveCount(0);
+}
+
+// UC-05 Track Application Status
+
+export async function withdrawByApi(request: APIRequestContext, cast: Cast, applicant: Person, posting: Posting) {
+  const id = await applicationIdOf(request, cast, applicant, posting);
+  const withdrawn = await request.post(`${API}/api/applicant/applications/${id}/withdraw`, {
+    headers: await cast.token(request, applicant),
+    data: { reason: null },
+  });
+  expect(withdrawn.ok(), await withdrawn.text()).toBeTruthy();
+}
+
+export async function moveToScreeningByApi(
+  request: APIRequestContext,
+  cast: Cast,
+  applicant: Person,
+  posting: Posting,
+  note: string,
+) {
+  const id = await applicationIdOf(request, cast, applicant, posting);
+  const moved = await request.post(`${API}/api/recruiter/applications/${id}/advance`, {
+    headers: await cast.token(request, ACCOUNTS.recruiter),
+    data: { fromStage: "APPLIED", note },
+  });
+  expect(moved.ok(), await moved.text()).toBeTruthy();
+}
+
+const A_DATE = String.raw`[A-Z][a-z]{2} \d{1,2}, \d{4}`;
+const applicationRows = (page: Page) => page.getByRole("main").getByRole("listitem");
+const applicationRow = (page: Page, posting: Posting) => applicationRows(page).filter({ hasText: posting.title });
+const APPLICATION_FILTERS = { active: "Active", terminal: "Closed" };
+
+export async function openApplications(page: Page, only?: keyof typeof APPLICATION_FILTERS) {
+  await page.goto("/applications");
+  await expect(page.getByRole("heading", { level: 1, name: "Applications" })).toBeVisible();
+  if (only) {
+    await page.getByRole("navigation", { name: "Filter applications" }).getByRole("link", { name: APPLICATION_FILTERS[only] }).click();
+    await expect(page).toHaveURL(new RegExp(`filter=${APPLICATION_FILTERS[only].toLowerCase()}$`));
+  }
+}
+
+export async function expectActiveCount(page: Page, active: number) {
+  await expect(page.getByRole("main").locator("section").filter({ hasText: "of 5 active" })).toHaveText(
+    new RegExp(`^\\s*${active}\\s*of 5 active\\s*$`),
+  );
+}
+
+export async function expectListedFirst(page: Page, first: Posting, then: Posting) {
+  await expect(applicationRows(page)).toHaveCount(2);
+  await expect(applicationRows(page).first()).toContainText(first.title);
+  await expect(applicationRows(page).last()).toContainText(then.title);
+}
+
+export async function expectListedWith(page: Page, posting: Posting, stage: string) {
+  const row = applicationRow(page, posting);
+  await expect(row).toContainText(posting.organization!);
+  await expect(row).toContainText(new RegExp(`Applied ${A_DATE}`));
+  await expect(row).toContainText(new RegExp(`last change ${A_DATE}`));
+  await expect(row).toContainText(stage);
+}
+
+export async function expectNotListed(page: Page, posting: Posting) {
+  await expect(applicationRows(page).first()).toBeVisible();
+  await expect(applicationRow(page, posting)).toHaveCount(0);
+}
+
+export async function expectNoApplicationsYet(page: Page) {
+  await expect(page.getByRole("main").getByText("You have not applied to any job yet.")).toBeVisible();
+}
+
+export async function expectOfferedToSearchPostings(page: Page) {
+  await page.getByRole("main").getByRole("link", { name: "Find open jobs" }).click();
+  await expect(page).toHaveURL(/\/jobs$/);
+}
+
+export async function openApplicationHistory(page: Page, posting: Posting) {
+  await openApplications(page);
+  await applicationRow(page, posting).getByRole("link").click();
+  await expect(page.getByRole("heading", { level: 1, name: posting.title })).toBeVisible();
+}
+
+const stageHistory = (page: Page) => page.getByRole("heading", { name: "Stage history" }).locator("xpath=ancestor::section[1]");
+
+export async function expectStagesEntered(page: Page, stages: string[]) {
+  const entries = stageHistory(page).getByRole("listitem");
+  await expect(entries).toHaveCount(stages.length);
+  for (const [index, stage] of stages.entries()) {
+    await expect(entries.nth(index)).toContainText(new RegExp(`^${stage}${A_DATE}`));
+  }
+}
+
+export async function expectNoteNotShown(page: Page, note: string) {
+  await expect(stageHistory(page).getByRole("listitem").first()).toBeVisible();
+  await expect(page.getByText(note)).toHaveCount(0);
+}
+
+const withdrawButton = (page: Page) => page.getByRole("button", { name: "Withdraw application" });
+
+export async function expectOfferedWithdrawOnly(page: Page) {
+  await expect(withdrawButton(page)).toBeVisible();
+  await expect(page.getByRole("main").getByRole("button", { name: /edit/i })).toHaveCount(0);
+  await expect(page.getByRole("main").getByRole("link", { name: /edit/i })).toHaveCount(0);
+}
+
+export async function expectWithdrawnOnADate(page: Page) {
+  await expect(page.getByRole("main").getByRole("status")).toHaveText(
+    new RegExp(`^Withdrawn on ${A_DATE}\\. No further actions are available\\.$`),
+  );
+}
+
+export async function expectNoActionOffered(page: Page) {
+  await expect(page.getByRole("main").getByRole("status")).toBeVisible();
+  await expect(withdrawButton(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^(Accept|Decline)/ })).toHaveCount(0);
 }
