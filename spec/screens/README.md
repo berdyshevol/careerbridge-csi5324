@@ -137,6 +137,11 @@ match its mockup, and a screen that is not listed here is added before it is cod
 There is no separate Offers screen. An offer is the Offer stage of an application (UC-05 5b), so it
 is shown on that application's page; the desk and the Applications entry point to it.
 
+Every Applicant screen also carries a floating **Help assistant** button in the bottom-right corner
+(above the phone dock) that opens a read-only assistant drawer for application, interview,
+withdrawal, and offer guidance ([ADR-0016](../adr/0016-applicant-ai-assistant.md)). It is not shown
+to visitors, recruiters, or administrators.
+
 **Recruiter**
 
 | ID | Address | Screen | Use cases | Holds and leads to |

@@ -18,5 +18,6 @@ At the same time, local development, automated CI runs, and deployments without 
 ## Consequences
 
 - Applicants get contextual AI guidance in production when `GEMINI_API_KEY` is set on Render, and instant grounded guidance locally and in CI without needing an API key.
+- When `GEMINI_API_KEY` is set, the applicant's first name, resume file name, application titles, organization names, stages, rejection reasons, interview schedules, and offer terms leave the system to Google's Gemini API; passwords, emails, resume file contents, and recruiter-only interview outcomes/notes are never sent.
 - Existing business rules, confirmation dialogs, and concurrency guards remain the single source of truth for all state transitions.
 

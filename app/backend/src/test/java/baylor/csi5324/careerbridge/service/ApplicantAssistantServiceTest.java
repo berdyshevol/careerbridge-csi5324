@@ -136,7 +136,7 @@ class ApplicantAssistantServiceTest {
             }
         };
         ApplicantAssistantService service = new ApplicantAssistantService(
-                applicantRepository, applicationService, unconfigured, Clock.fixed(NOW, ZoneOffset.UTC));
+                applicantRepository, applicationRepository, applicationService, unconfigured, Clock.fixed(NOW, ZoneOffset.UTC));
 
         var statusReply = service.chat(EMAIL, "Summarize my applications", List.of());
         assertEquals("guided", statusReply.mode());
@@ -176,7 +176,7 @@ class ApplicantAssistantServiceTest {
             }
         };
         ApplicantAssistantService service = new ApplicantAssistantService(
-                applicantRepository, applicationService, fakeGemini, Clock.fixed(NOW, ZoneOffset.UTC));
+                applicantRepository, applicationRepository, applicationService, fakeGemini, Clock.fixed(NOW, ZoneOffset.UTC));
 
         var reply = service.chat(EMAIL, "What should I do next?", List.of());
         assertEquals("gemini", reply.mode());
@@ -201,13 +201,13 @@ class ApplicantAssistantServiceTest {
             }
         };
         ApplicantAssistantService service = new ApplicantAssistantService(
-                applicantRepository, applicationService, failingGemini, Clock.fixed(NOW, ZoneOffset.UTC));
+                applicantRepository, applicationRepository, applicationService, failingGemini, Clock.fixed(NOW, ZoneOffset.UTC));
 
         var fallback = service.chat(EMAIL, "Summarize my applications", List.of());
         assertEquals("guided", fallback.mode());
         assertTrue(fallback.reply().contains("2 of 5 active application slots"));
 
-        assertThrows(IllegalArgumentException.class, () -> service.chat(EMAIL, "   ", List.of()));
+        assertThrows(AssistantRefusedException.class, () -> service.chat(EMAIL, "   ", List.of()));
     }
 }
 

@@ -3,6 +3,7 @@ package baylor.csi5324.careerbridge.controller;
 import baylor.csi5324.careerbridge.controller.dto.AssistantChatRequest;
 import baylor.csi5324.careerbridge.controller.dto.AssistantChatResponse;
 import baylor.csi5324.careerbridge.service.ApplicantAssistantService;
+import baylor.csi5324.careerbridge.service.AssistantRefusedException;
 import baylor.csi5324.careerbridge.service.GeminiChatClient;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -37,10 +38,10 @@ public class ApplicantAssistantController {
         try {
             return ResponseEntity.ok(AssistantChatResponse.from(
                     assistantService.chat(applicant.getName(), message, history)));
-        } catch (IllegalArgumentException badRequest) {
+        } catch (AssistantRefusedException refused) {
             return ResponseEntity.badRequest()
                     .contentType(MediaType.TEXT_PLAIN)
-                    .body(badRequest.getMessage());
+                    .body(refused.getMessage());
         }
     }
 }

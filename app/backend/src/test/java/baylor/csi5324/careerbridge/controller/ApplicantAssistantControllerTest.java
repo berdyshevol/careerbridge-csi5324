@@ -1,6 +1,7 @@
 package baylor.csi5324.careerbridge.controller;
 
 import baylor.csi5324.careerbridge.service.ApplicantAssistantService;
+import baylor.csi5324.careerbridge.service.AssistantRefusedException;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
@@ -43,7 +44,7 @@ class ApplicantAssistantControllerTest {
     @Test
     void returnsBadRequestWhenMessageIsBlank() throws Exception {
         when(assistantService.chat(eq("jordan.lee@example.com"), eq("   "), anyList()))
-                .thenThrow(new IllegalArgumentException("Enter a question for the assistant."));
+                .thenThrow(new AssistantRefusedException("Enter a question for the assistant."));
 
         mockMvc.perform(post("/api/applicant/assistant/chat")
                         .principal(() -> "jordan.lee@example.com")

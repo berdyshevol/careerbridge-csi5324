@@ -142,6 +142,11 @@ history, withdraw an application, accept or decline an offer.
    Offer Declined and frees a slot. Both answers are final. After the response deadline the
    offer can no longer be accepted.
 
+**Help assistant.** On any applicant page, select **Help assistant** in the bottom-right corner to
+open the read-only assistant drawer. You can tap a quick prompt or type a question about your
+active application slots, scheduled interviews, withdrawal rules, or open offers, and follow the
+returned links straight to the relevant page. Press `Escape` or select **Close** to dismiss it.
+
 ### 12.4 Recruiter
 
 **Key features:** create a job posting, save it as a draft, submit it for approval, revise a

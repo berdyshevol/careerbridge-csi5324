@@ -7,6 +7,7 @@ import baylor.csi5324.careerbridge.model.Interview;
 import baylor.csi5324.careerbridge.model.Offer;
 import baylor.csi5324.careerbridge.model.OfferStatus;
 import baylor.csi5324.careerbridge.repository.ApplicantRepository;
+import baylor.csi5324.careerbridge.repository.ApplicationRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,15 +36,18 @@ public class ApplicantAssistantService {
     }
 
     private final ApplicantRepository applicantRepository;
+    private final ApplicationRepository applicationRepository;
     private final ApplicationService applicationService;
     private final GeminiChatClient geminiChatClient;
     private final Clock clock;
 
     public ApplicantAssistantService(ApplicantRepository applicantRepository,
+                                     ApplicationRepository applicationRepository,
                                      ApplicationService applicationService,
                                      GeminiChatClient geminiChatClient,
                                      Clock clock) {
         this.applicantRepository = applicantRepository;
+        this.applicationRepository = applicationRepository;
         this.applicationService = applicationService;
         this.geminiChatClient = geminiChatClient;
         this.clock = clock;
@@ -53,7 +57,7 @@ public class ApplicantAssistantService {
     public AssistantReply chat(String applicantEmail, String rawMessage, List<GeminiChatClient.Turn> rawHistory) {
         String message = rawMessage == null ? "" : rawMessage.trim();
         if (message.isEmpty()) {
-            throw new IllegalArgumentException("Enter a question for the assistant.");
+            throw new AssistantRefusedException("Enter a question for the assistant.");
         }
         if (message.length() > MAX_MESSAGE_LENGTH) {
             message = message.substring(0, MAX_MESSAGE_LENGTH);
@@ -62,9 +66,9 @@ public class ApplicantAssistantService {
         Applicant applicant = applicantRepository.findByEmailIgnoreCase(applicantEmail)
                 .orElseThrow(() -> new AccountGoneException(applicantEmail));
         ApplicantApplications applications = applicationService.viewApplications(applicantEmail);
-        // Initialize lazy interviews inside the read-only transaction; outcomes and notes are never read (A12)
+        // Fetch interviews through the repository; recruiter outcomes and notes are never read (A12)
         for (Application application : applications.applications()) {
-            application.getInterviews().size();
+            applicationRepository.withInterviews(application);
         }
 
         Instant now = clock.instant();
