@@ -226,6 +226,13 @@ export async function registerWithOneWordNameAndWeakPassword(page: Page, applica
   await page.getByRole("button", { name: "Create account" }).click();
 }
 
+// UC-02 extensions 2a and 2c, step 2: the email stays in the form, the refused fields are fixed
+export async function correctRegistration(page: Page, applicant: Person) {
+  await page.getByLabel("Full name").fill(applicant.fullName);
+  await page.getByLabel("Password").fill(applicant.password);
+  await page.getByRole("button", { name: "Create account" }).click();
+}
+
 export async function registerWithTheEmailOf(page: Page, applicant: Person) {
   await fillRegistration(page, "Other Person", applicant.email, OTHER_PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();

@@ -90,7 +90,7 @@ Feature: UC-02 Register as Applicant
 | Scenario | Use case and minimum scope |
 | --- | --- |
 | [A visitor registers as an applicant and is logged in at once](applicant-1-register.feature) | UC-02 main success scenario, steps 1-3; minimum scope Applicant 1 |
-| [A registration with no last name and a weak password is refused on both, and nothing is saved](applicant-1-register-fields-wrong.feature) | UC-02 extensions 2a and 2c; minimum scope Applicant 1, input validation |
+| [A registration with no last name and a weak password is refused on both, nothing is saved, and the corrected registration succeeds](applicant-1-register-fields-wrong.feature) | UC-02 extensions 2a and 2c; minimum scope Applicant 1, input validation |
 | [Registration is refused when an account already exists for the email](applicant-1-register-email-taken.feature) | UC-02 extension 2b; minimum scope Applicant 1, meaningful errors |
 | [A visitor who wants a recruiter account is handed to recruiter and organization registration](applicant-1-register-recruiter-instead.feature) | UC-02 extension 1a, which continues in UC-08; minimum scope Applicant 1 |
 | [An applicant logs in and gets an applicant session](applicant-2-log-in.feature) | Log In; minimum scope Applicant 2 |
