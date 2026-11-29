@@ -40,6 +40,8 @@ sequenceDiagram
     participant JC as JobPosting<br/>Controller
     participant JS as JobPosting<br/>Service
     participant JR as JobPosting<br/>Repository
+    participant P as :JobPosting
+    participant PP as PublicPosting
 
     V->>JC: GET /api/postings?keyword&location&organization&employmentType<br/>(criteria left blank are left out)
     JC->>JS: searchPostings(criteria)
@@ -50,9 +52,16 @@ sequenceDiagram
         JC-->>V: 500
     else rows read
         JR-->>JS: List<JobPosting>, newest first
-        JS->>JS: keep posting.isOpen(now) and<br/>each criterion given, ignoring case
+        loop each posting
+            JS->>P: isOpen(now)
+            P-->>JS: boolean
+            JS->>JS: if open, keep it when it matches<br/>each criterion given, ignoring case
+        end
         JS-->>JC: List<JobPosting>
-        JC->>JC: PublicPosting.of(posting) for each
+        loop each posting
+            JC->>PP: of(posting)
+            PP-->>JC: PublicPosting
+        end
         JC-->>V: 200 List<PublicPosting> with their details<br/>(empty: ext. 2a, 2b)
     end
 ```
