@@ -11,5 +11,5 @@ Feature: UC-06 Withdraw Application
     Then "Sam" is shown "Data Analyst", its organization and the stage Applied, and told that withdrawing is final and the posting cannot be applied to again
     When "Sam" withdraws it, giving the reason "No longer interested"
     Then "Sam" is told the application is withdrawn, with 0 of 5 active applications
-    And "Riley" still has the application of "Sam" to "Data Analyst", as withdrawn
-    And the system takes no application from "Sam" to "Data Analyst"
+    And "Riley" still has the application of "Sam" to "Data Analyst", as withdrawn on a recorded date
+    And "Sam" cannot apply to "Data Analyst" again, because a posting takes one application

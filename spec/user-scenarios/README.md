@@ -148,7 +148,7 @@ Feature: UC-02 Register as Applicant
 
 **Minimum scope.** Of the items that belong to these use cases, every one has a scenario: Applicant 1
 (register), 2 (log in), 3 (view and update own profile), 4 (browse and search jobs), 5 (view a job's
-details), 6 (submit an application, UC-04), 7 (the resume that goes with an application, uploaded in UC-03) 8 (view own applications and their status, UC-05) and 9 (withdraw an application, UC-06), Recruiter 1 and
+details), 6 (submit an application, UC-04), 7 (the resume that goes with an application, uploaded in UC-03), 8 (view own applications and their status, UC-05) and 9 (withdraw an application, UC-06), Recruiter 1 and
 Administrator 1 (log in), Administrator 2 (view users and their roles), and Recruiter 2 (create a job
 posting), 3 (view own postings, UC-14 step 2, and modify them) and 4 (close own postings). Approving a
 posting (UC-12) is not an item of the minimum scope, so its scenarios carry no scope tag. The system-wide

@@ -7,7 +7,7 @@ Feature: UC-06 Withdraw Application
     And an applicant "Sam" has applied to "Data Analyst"
     And "Sam" is logged in
     When "Sam" asks to withdraw the application to "Data Analyst"
-    And "Sam" withdraws the application to "Data Analyst" meanwhile
+    And "Sam" has withdrawn the application to "Data Analyst" in another session
     And "Sam" withdraws it, giving the reason "Other"
     Then "Sam" is told that the application is already Withdrawn and can no longer be withdrawn
     And the application of "Sam" to "Data Analyst" was withdrawn only once

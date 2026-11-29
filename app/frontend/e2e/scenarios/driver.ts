@@ -1053,19 +1053,23 @@ export async function expectCannotBeEdited(page: Page) {
   await expect(page.getByRole("main").getByText(/^Submitted applications cannot be edited\. You can withdraw/)).toBeVisible();
 }
 
-// The recruiter's own view of the application, which keeps the withdrawal and its reason
-export async function recruitersViewOf(request: APIRequestContext, cast: Cast, applicant: Person, posting: Posting) {
+// The recruiter's own view of the application keeps it, read-only, with the date it was withdrawn
+export async function expectRecruitersSeeWithdrawn(request: APIRequestContext, cast: Cast, applicant: Person, posting: Posting) {
   const id = await applicationIdOf(request, cast, applicant, posting);
   const answer = await request.get(`${API}/api/recruiter/applications/${id}`, {
     headers: await cast.token(request, ACCOUNTS.recruiter),
   });
   expect(answer.ok(), await answer.text()).toBeTruthy();
-  return answer.json();
+  const view: { stage: string; history: { stage: string; date: string }[] } = await answer.json();
+  expect(view.stage).toBe("WITHDRAWN");
+  expect(view.history.at(-1)?.stage).toBe("WITHDRAWN");
+  expect(view.history.at(-1)?.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 }
 
 export async function withdrawalsOf(request: APIRequestContext, cast: Cast, applicant: Person, posting: Posting) {
   const id = await applicationIdOf(request, cast, applicant, posting);
   const answer = await request.get(`${API}/api/applicant/applications/${id}`, { headers: await cast.token(request, applicant) });
+  expect(answer.ok(), await answer.text()).toBeTruthy();
   const { statusHistory }: { statusHistory: { status: string }[] } = await answer.json();
   return statusHistory.filter((entry) => entry.status === "WITHDRAWN").length;
 }

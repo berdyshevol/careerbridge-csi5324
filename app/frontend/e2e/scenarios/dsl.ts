@@ -733,7 +733,7 @@ Then(
 
 // UC-05 Track Application Status
 
-Given("{string} has withdrawn the application to {string}", async ({ request, cast }, alias: string, posting: string) => {
+Given(/^"(.*)" has withdrawn the application to "(.*?)"(?: in another session)?$/, async ({ request, cast }, alias: string, posting: string) => {
   await system.withdrawByApi(request, cast, cast.person(alias), cast.posting(posting));
 });
 
@@ -825,11 +825,6 @@ When("{string} goes back without withdrawing", async ({ page }, _alias: string) 
   await system.goBackFromWithdrawal(page);
 });
 
-// The same applicant in another browser, through the backend
-When("{string} withdraws the application to {string} meanwhile", async ({ request, cast }, alias: string, posting: string) => {
-  await system.withdrawByApi(request, cast, cast.person(alias), cast.posting(posting));
-});
-
 Then(
   /^"(.*)" is shown "(.*)", its organization and the stage (Applied|Screening|Interview), and told that withdrawing is final and the posting cannot be applied to again$/,
   async ({ page, cast }, _alias: string, posting: string, stage: string) => {
@@ -845,11 +840,9 @@ Then(
 );
 
 Then(
-  "{string} still has the application of {string} to {string}, as withdrawn",
+  "{string} still has the application of {string} to {string}, as withdrawn on a recorded date",
   async ({ request, cast }, _recruiter: string, applicant: string, posting: string) => {
-    const view = await system.recruitersViewOf(request, cast, cast.person(applicant), cast.posting(posting));
-    expect(view.stage).toBe("WITHDRAWN");
-    expect(view.history.at(-1)).toMatchObject({ stage: "WITHDRAWN" });
+    await system.expectRecruitersSeeWithdrawn(request, cast, cast.person(applicant), cast.posting(posting));
   },
 );
 
@@ -866,6 +859,11 @@ Then(
     expect(await system.withdrawalsOf(request, cast, cast.person(applicant), cast.posting(posting))).toBe(1);
   },
 );
+
+Then("{string} cannot apply to {string} again, because a posting takes one application", async ({ request, cast }, alias: string, posting: string) => {
+  const refusal = await system.applicationRefusalOf(request, cast, cast.person(alias), cast.posting(posting));
+  expect(refusal?.reason).toBe("ALREADY_APPLIED");
+});
 
 Then("{string} is told that a submitted application cannot be edited, only withdrawn", async ({ page }, _alias: string) => {
   await system.expectCannotBeEdited(page);
