@@ -114,7 +114,7 @@ match its mockup, and a screen that is not listed here is added before it is cod
 | ID | Address | Screen | Use cases | Holds and leads to |
 | --- | --- | --- | --- | --- |
 | [`visitor-home`](visitor-home.html) | `/` | Front page | UC-01, UC-02, UC-08 | Search box (keywords and location) and two ways in: "Looking for a job" (UC-02) and "Hiring" (UC-08). |
-| [`visitor-jobs`](visitor-jobs.html) | `/jobs` | Job board | UC-01 | Keywords, location, organization and employment type; results newest first; the empty texts of extensions 2a and 2b; the criteria kept after a failure (\*a). |
+| [`visitor-jobs`](visitor-jobs.html) | `/jobs` | Job board | UC-01 | Keywords, location, organization and employment type; results newest first; the empty texts of extensions 2a and 2b; the criteria kept after a failure (\*a); Clear, shown while any criterion is set, empties them all and lists every open posting. |
 | [`visitor-posting`](visitor-posting.html) | `/jobs/{id}` | Posting | UC-01, UC-04 1a | Every detail of the posting. Apply leads to Log In or Register and back to this posting. |
 | [`visitor-register`](visitor-register.html) | `/register` | Register as applicant | UC-02 | Name, email, password with the policy shown. Done: the Profile with an invitation to add a resume. Link "Hiring? Register your organization" (1a). |
 | [`visitor-recruiter-register`](visitor-recruiter-register.html) | `/recruiter/register`, `/recruiter/verify?token=…` | Register recruiter and organization | UC-08 | Two parts, "You" and "Your organization". A known organization offers a membership request instead (4c). Done: "Check your email"; the link in it opens `/recruiter/verify`, which shows the request under review or, for an expired link, offers a new one (6a). |

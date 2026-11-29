@@ -59,6 +59,21 @@ test("the organization is chosen from the organizations with open postings", asy
   await expect(page.getByRole("link", { name: "Backend Developer" })).toHaveCount(0);
 });
 
+test("Clear empties every criterion and lists every open posting again", async ({ page }) => {
+  await page.goto("/jobs?keyword=analyst&location=On-site&employmentType=Internship");
+
+  const main = page.getByRole("main");
+  await expect(page.getByRole("link", { name: "Backend Developer" })).toHaveCount(0);
+  await main.getByRole("link", { name: "Clear" }).click();
+
+  await expect(page).toHaveURL(/\/jobs$/);
+  await expect(main.getByRole("searchbox", { name: "Keywords" })).toHaveValue("");
+  await expect(main.getByRole("combobox", { name: "Location" })).toHaveValue("");
+  await expect(main.getByRole("combobox", { name: "Employment type" })).toHaveValue("");
+  await expect(page.getByRole("link", { name: "Backend Developer" })).toBeVisible();
+  await expect(main.getByRole("link", { name: "Clear" })).toHaveCount(0);
+});
+
 test("criteria that match nothing say so and stay in the form (2b)", async ({ page }) => {
   await page.goto("/jobs?keyword=astronaut");
 

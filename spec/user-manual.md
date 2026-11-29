@@ -54,7 +54,8 @@ as an applicant, register as a recruiter with an organization.
    **Hybrid** or **Remote**) and select **Search jobs**.
 2. The page **Open job postings** lists the matching postings, newest first. Narrow the list by
    **Keywords**, **Location**, **Organization** and **Employment type**, then select **Search**.
-   Every field may be left empty. "No matching postings." means nothing fits.
+   Every field may be left empty. "No matching postings." means nothing fits. **Clear**, shown while
+   any field is set, empties them all and lists every open posting again.
 3. Select a posting's title to read it: organization, location, employment type, number of
    openings, **Apply by** date, description and requirements. The back link returns to the same
    list.

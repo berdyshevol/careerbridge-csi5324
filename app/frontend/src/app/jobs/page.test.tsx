@@ -207,6 +207,22 @@ describe("JobsPage", () => {
     expect(screen.queryByRole("link", { name: "Data Analyst Intern" })).not.toBeInTheDocument();
   });
 
+  it("offers Clear, back to the job board with no criteria, once a criterion is set", async () => {
+    vi.mocked(searchPostings).mockResolvedValue([internship]);
+
+    await openJobBoard({ location: "On-site" });
+
+    expect(screen.getByRole("link", { name: "Clear" })).toHaveAttribute("href", "/jobs");
+  });
+
+  it("does not offer Clear when no criterion is set", async () => {
+    vi.mocked(searchPostings).mockResolvedValue([internship]);
+
+    await openJobBoard({});
+
+    expect(screen.queryByRole("link", { name: "Clear" })).not.toBeInTheDocument();
+  });
+
   it("links each posting with the search, so the visitor can come back to it", async () => {
     vi.mocked(searchPostings).mockResolvedValue([internship]);
 
