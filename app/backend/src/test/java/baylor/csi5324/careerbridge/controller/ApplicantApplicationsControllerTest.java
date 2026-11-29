@@ -81,7 +81,7 @@ class ApplicantApplicationsControllerTest {
     }
 
     @Test
-    void returnsApplicationDetailsWithStageHistoryAndInterviewsWithoutOutcomesOrNotes() throws Exception {
+    void returnsApplicationDetailsWithStageHistoryAndInterviewsWithoutOutcomesNotesOrInterviewers() throws Exception {
         JobPosting posting = new JobPosting();
         posting.setJobPostId(4L);
         posting.setTitle("Data Analyst");
@@ -98,7 +98,7 @@ class ApplicantApplicationsControllerTest {
         application.getStatusHistory().add(new StatusHistoryEntry(ApplicationStatus.SCREENING, LocalDate.of(2026, 10, 8)));
         application.getStatusHistory().add(new StatusHistoryEntry(ApplicationStatus.INTERVIEW, LocalDate.of(2026, 10, 15)));
         Interview interview = new Interview(application, 1, LocalDateTime.of(2026, 10, 21, 14, 0),
-                "On-site", "1200 Austin Ave, Waco");
+                "On-site", "1200 Austin Ave, Waco", "Sam Ortiz");
         interview.setOutcome(InterviewOutcome.PASSED);
         interview.setNotes("Secret recruiter note");
         application.getInterviews().add(interview);
@@ -114,6 +114,7 @@ class ApplicantApplicationsControllerTest {
                 .andExpect(jsonPath("$.interviews[0].location").value("1200 Austin Ave, Waco"))
                 .andExpect(jsonPath("$.interviews[0].outcome").doesNotExist())
                 .andExpect(jsonPath("$.interviews[0].notes").doesNotExist())
+                .andExpect(jsonPath("$.interviews[0].interviewers").doesNotExist())
                 .andExpect(jsonPath("$.availableActions[0]").value("WITHDRAW"));
     }
 

@@ -2,12 +2,17 @@ package baylor.csi5324.careerbridge.controller;
 
 import baylor.csi5324.careerbridge.model.Applicant;
 import baylor.csi5324.careerbridge.model.ApplicationStatus;
+import baylor.csi5324.careerbridge.model.Interview;
+import baylor.csi5324.careerbridge.model.InterviewOutcome;
 import baylor.csi5324.careerbridge.model.JobPosting;
 import baylor.csi5324.careerbridge.model.ResumeSnapshot;
 import baylor.csi5324.careerbridge.model.StatusHistoryEntry;
 import baylor.csi5324.careerbridge.service.ApplicationActionRefusedException;
 import baylor.csi5324.careerbridge.service.ApplicationNotFoundException;
 import baylor.csi5324.careerbridge.service.ApplicationReview;
+import baylor.csi5324.careerbridge.service.InterviewDetails;
+import baylor.csi5324.careerbridge.service.InterviewDetailsInvalidException;
+import baylor.csi5324.careerbridge.service.InterviewNotFoundException;
 import baylor.csi5324.careerbridge.service.PostingApplicants;
 import baylor.csi5324.careerbridge.service.PostingNotFoundException;
 import baylor.csi5324.careerbridge.service.RecruiterApplicationsService;
@@ -15,10 +20,12 @@ import baylor.csi5324.careerbridge.service.RejectionReasonInvalidException;
 import baylor.csi5324.careerbridge.service.StageNoteTooLongException;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -29,6 +36,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -276,5 +284,117 @@ class RecruiterApplicantsControllerTest {
                 .andExpect(status().isBadRequest());
 
         verify(service, never()).rejectApplication(any(), any(), any(), any(), any());
+    }
+
+    private static final LocalDateTime WHEN = LocalDateTime.of(2026, 12, 3, 10, 0);
+
+    @Test
+    void recordingAnInterviewIsA200WithTheRoundAndItsInterviewers() throws Exception {
+        Interview round = new Interview(null, 1, WHEN, "Video call", "meet.example.com/jl", "Sam Ortiz");
+        ReflectionTestUtils.setField(round, "interviewId", 5L);
+        when(service.recordInterview(RECRUITER, 31L,
+                new InterviewDetails(WHEN, "Video call", "meet.example.com/jl", "Sam Ortiz")))
+                .thenReturn(reviewWith(ApplicationStatus.INTERVIEW, round));
+
+        mockMvc.perform(post("/api/recruiter/applications/31/interviews").principal(() -> RECRUITER)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"scheduledTime\":\"2026-12-03T10:00:00\",\"format\":\"Video call\","
+                                + "\"location\":\"meet.example.com/jl\",\"interviewers\":\"Sam Ortiz\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.interviews[0].interviewId").value(5))
+                .andExpect(jsonPath("$.interviews[0].roundNumber").value(1))
+                .andExpect(jsonPath("$.interviews[0].scheduledTime").value("2026-12-03T10:00:00"))
+                .andExpect(jsonPath("$.interviews[0].format").value("Video call"))
+                .andExpect(jsonPath("$.interviews[0].location").value("meet.example.com/jl"))
+                .andExpect(jsonPath("$.interviews[0].interviewers").value("Sam Ortiz"))
+                .andExpect(jsonPath("$.interviews[0].outcome").doesNotExist());
+    }
+
+    private static final String NEW_ROUND = "{\"scheduledTime\":\"2026-12-03T10:00:00\",\"format\":\"Video call\","
+            + "\"location\":\"meet.example.com/jl\"}";
+
+    @Test
+    void aRefusedInterviewIsA409WithTheCurrentStageAndTheExplanation() throws Exception {
+        when(service.recordInterview(any(), any(), any(InterviewDetails.class))).thenThrow(
+                new ApplicationActionRefusedException(ApplicationStatus.SCREENING, "It is at Screening."));
+
+        mockMvc.perform(post("/api/recruiter/applications/31/interviews").principal(() -> RECRUITER)
+                        .contentType(MediaType.APPLICATION_JSON).content(NEW_ROUND))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.currentStage").value("SCREENING"))
+                .andExpect(jsonPath("$.message").value("It is at Screening."));
+    }
+
+    @Test
+    void anInterviewWithAMissingOrTooLongFieldIsA400() throws Exception {
+        when(service.recordInterview(any(), any(), any(InterviewDetails.class)))
+                .thenThrow(new InterviewDetailsInvalidException("Give the format of the interview."));
+
+        mockMvc.perform(post("/api/recruiter/applications/31/interviews").principal(() -> RECRUITER)
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string("Give the format of the interview."));
+    }
+
+    @Test
+    void recordingAnInterviewOfAnApplicationNotFoundIsA404() throws Exception {
+        when(service.recordInterview(any(), any(), any(InterviewDetails.class)))
+                .thenThrow(new ApplicationNotFoundException(99L));
+
+        mockMvc.perform(post("/api/recruiter/applications/99/interviews").principal(() -> RECRUITER)
+                        .contentType(MediaType.APPLICATION_JSON).content(NEW_ROUND))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void recordingAnOutcomeIsA200WithTheOutcomeAndTheNotes() throws Exception {
+        Interview round = new Interview(null, 1, WHEN, "Video call", "meet.example.com/jl", "Sam Ortiz");
+        ReflectionTestUtils.setField(round, "interviewId", 5L);
+        round.setOutcome(InterviewOutcome.PASSED);
+        round.setNotes("Strong SQL test.");
+        when(service.recordInterview(RECRUITER, 31L, 5L, InterviewOutcome.PASSED, "Strong SQL test."))
+                .thenReturn(reviewWith(ApplicationStatus.INTERVIEW, round));
+
+        mockMvc.perform(put("/api/recruiter/applications/31/interviews/5/outcome").principal(() -> RECRUITER)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"outcome\":\"PASSED\",\"notes\":\"Strong SQL test.\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.interviews[0].outcome").value("PASSED"))
+                .andExpect(jsonPath("$.interviews[0].notes").value("Strong SQL test."));
+    }
+
+    @Test
+    void aRefusedOutcomeIsA409AndAnUnknownInterviewIsA404() throws Exception {
+        when(service.recordInterview(any(), any(), eq(5L), any(), any())).thenThrow(
+                new ApplicationActionRefusedException(ApplicationStatus.INTERVIEW, "It is recorded."));
+        when(service.recordInterview(any(), any(), eq(6L), any(), any()))
+                .thenThrow(new InterviewNotFoundException(6L));
+
+        mockMvc.perform(put("/api/recruiter/applications/31/interviews/5/outcome").principal(() -> RECRUITER)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"outcome\":\"PASSED\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.currentStage").value("INTERVIEW"));
+        mockMvc.perform(put("/api/recruiter/applications/31/interviews/6/outcome").principal(() -> RECRUITER)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"outcome\":\"PASSED\"}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void anOutcomeThatIsNotOneOfTheThreeIsA400() throws Exception {
+        mockMvc.perform(put("/api/recruiter/applications/31/interviews/5/outcome").principal(() -> RECRUITER)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"outcome\":\"MAYBE\"}"))
+                .andExpect(status().isBadRequest());
+
+        verify(service, never()).recordInterview(any(), any(), any(), any(), any());
+    }
+
+    private static ApplicationReview reviewWith(ApplicationStatus stage, Interview... rounds) {
+        Applicant jordan = new Applicant();
+        jordan.setFirstName("Jordan");
+        jordan.setLastName("Lee");
+        return new ApplicationReview(31L, 7L, "Data Analyst", "Jordan Lee", stage, jordan,
+                new ResumeSnapshot("cv.pdf", "application/pdf", 1L),
+                List.of(new StatusHistoryEntry(ApplicationStatus.APPLIED, LocalDate.of(2026, 10, 9))),
+                List.of(rounds));
     }
 }
