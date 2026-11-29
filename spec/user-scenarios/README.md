@@ -1,7 +1,7 @@
 # User scenarios
 
 Acceptance scenarios for UC-01 Search Job Postings, UC-02 Register as Applicant, UC-03 Update
-Applicant Profile, UC-04 Apply for Job, UC-11 Create Job Posting, UC-12 Approve Job Posting, UC-14 Screen Applications (steps
+Applicant Profile, UC-04 Apply for Job, UC-05 Track Application Status, UC-11 Create Job Posting, UC-12 Approve Job Posting, UC-14 Screen Applications (steps
 1-7 and extensions 3a, 5b and \*a so far) and Log In, written in Gherkin (`.feature` files) and run as end-to-end tests with
 [playwright-bdd](https://github.com/vitalets/playwright-bdd). Every scenario comes from a use case in
 [use-cases.md](../use-cases.md), its main success scenario or one of its extensions, and names the item
@@ -114,6 +114,12 @@ Feature: UC-02 Register as Applicant
 | [A posting that closes while the applicant is confirming refuses the application](applicant-6-apply-closed-while-applying.feature) | UC-04 extension 4a; minimum scope Applicant 6, meaningful errors |
 | [An application that becomes the sixth while the applicant is confirming is refused](applicant-6-apply-limit-reached-while-applying.feature) | UC-04 extension 4b; minimum scope Applicant 6, meaningful errors |
 | [An applicant who already applied to a posting is told the stage of that application and cannot apply again](applicant-6-apply-already-applied.feature) | UC-04 extension 4c; minimum scope Applicant 6, meaningful errors |
+| [An applicant sees every application, active ones first, with the count of active applications in use](applicant-8-view-applications.feature) | UC-05 main success scenario, steps 1-2; minimum scope Applicant 8 |
+| [An applicant sees the stages an application went through, without the recruiter's note, and is offered only to withdraw it](applicant-8-view-application-history.feature) | UC-05 main success scenario, steps 3-5, and extension 5a; minimum scope Applicant 8, permissions by role |
+| [An applicant with no applications is told so and sent to the job postings](applicant-8-view-applications-none.feature) | UC-05 extension 2a; minimum scope Applicant 8, meaningful errors |
+| [An applicant lists only the active or only the terminal applications](applicant-8-view-applications-filtered.feature) | UC-05 extension 2b; minimum scope Applicant 8 |
+| [A withdrawn application shows the date it was withdrawn and offers no further action](applicant-8-view-application-withdrawn.feature) | UC-05 extension 4c; minimum scope Applicant 8 |
+| [An application of another applicant is reported as not found and nothing of it is shown](applicant-8-view-application-not-found.feature) | UC-05 extension \*a, the answer "not found"; minimum scope Applicant 8, permissions by role |
 | [A recruiter logs in and reaches only the recruiter's work](recruiter-1-log-in.feature) | Log In; minimum scope Recruiter 1 |
 | [A recruiter sees every posting of the organization, whatever its status, with its applications at each stage](recruiter-3-view-postings.feature) | UC-14 main success scenario, steps 1-2; minimum scope Recruiter 3 (view own postings), permissions by role |
 | [A recruiter reviews one application and sees its resume copy, the applicant's details and its history, and nothing of the applicant's other applications](recruiter-review-application.feature) | UC-14 main success scenario, steps 3-4; minimum-scope item to confirm with Oleg, permissions by role |
@@ -138,13 +144,13 @@ Feature: UC-02 Register as Applicant
 
 **Minimum scope.** Of the items that belong to these use cases, every one has a scenario: Applicant 1
 (register), 2 (log in), 3 (view and update own profile), 4 (browse and search jobs), 5 (view a job's
-details), 6 (submit an application, UC-04) and 7 (the resume that goes with an application, uploaded in UC-03), Recruiter 1 and
+details), 6 (submit an application, UC-04), 7 (the resume that goes with an application, uploaded in UC-03) and 8 (view own applications and their status, UC-05), Recruiter 1 and
 Administrator 1 (log in), Administrator 2 (view users and their roles), and Recruiter 2 (create a job
 posting), 3 (view own postings, UC-14 step 2, and modify them) and 4 (close own postings). Approving a
 posting (UC-12) is not an item of the minimum scope, so its scenarios carry no scope tag. The system-wide
 requirements shown are input validation, meaningful errors,
-authentication and permissions by role. Applicant 8 and 9 and the other recruiter and administrator
-items belong to UC-05 to UC-15.
+authentication and permissions by role. Applicant 9 and the other recruiter and administrator
+items belong to UC-06 to UC-15.
 
 **Use cases.** Every main success scenario has a scenario, and so does every extension a scenario can set
 up on its own, except:
@@ -161,6 +167,11 @@ up on its own, except:
 | UC-04 | 1b: an administrator asks to apply | The same notice and the same backend refusal as for a recruiter. |
 | UC-04 | \*a: the system fails; 6a: the Notification Service is unavailable | Needs the backend to fail in the middle of a request; no mail service exists yet. |
 | UC-04 | The limit holds for submissions at the same moment (special requirement) | A scenario cannot send two at once. No test checks it, and `submitApplication` counts the active applications without a lock. 4b shows the limit checked again on submit. |
+| UC-05 | Step 4: the date, time, format and location of a recorded interview, and that its outcome is not shown | A scenario cannot record an interview: UC-14 5c is not built. `e2e/track-application-status.spec.ts` checks it against the sample data. |
+| UC-05 | 4a: rejected by a recruiter; 4b: rejected because the posting was filled | Rejecting (UC-14 5a) is not built, and filling a posting needs an offer, which only UC-15 makes. |
+| UC-05 | 5b: an application at Offer | Only UC-15 makes an offer; `e2e/respond-to-offer.spec.ts` uses the sample data. |
+| UC-05 | \*a: that the attempt is recorded | The backend writes it to its log, which a scenario cannot read. The scenario checks the answer "not found" only. |
+| UC-05 | A stage change is visible within 1 minute (special requirement) | The history scenario shows the change at once; a time limit is not something a scenario checks. |
 | Log In | A recruiter in Pending Approval sees only the request's status | Needs UC-08, not on main yet. |
 | UC-11 | \*a, 2a: the recruiter's memberships | Needs Organization Membership (UC-08 to UC-10), not on main yet. |
 | UC-11 | 3a: start from an earlier posting | Not built. |
