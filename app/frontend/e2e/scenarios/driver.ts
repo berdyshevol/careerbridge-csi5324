@@ -96,6 +96,12 @@ export class Cast {
     return { name: `${alias} ${this.run}`, website: `${slug}${this.run}.example`, domain: `${slug}${this.run}.example` };
   }
 
+  // Another name for the same website: a duplicate the administrator finds only by its domain (UC-10 5c)
+  organizationAtWebsiteOf(alias: string, other: string): Organization {
+    const { website, domain } = this.organization(other);
+    return { ...this.organization(alias), website, domain };
+  }
+
   // A recruiter's work email, at the organization's domain or another one
   withWorkEmail(alias: string, domain: string): Person {
     const recruiter = { ...this.person(alias), email: `${alias.toLowerCase()}.${this.run}@${domain}` };
@@ -1221,9 +1227,10 @@ export async function withdrawalsOf(request: APIRequestContext, cast: Cast, appl
 
 // UC-08 Register Recruiter and Organization
 
+const JOB_TITLE = "HR manager";
 const recruiterRegistration = (page: Page) => page.getByRole("form", { name: "Recruiter registration" });
 
-export async function registerRecruiterOnScreen(page: Page, recruiter: Person, organization: Organization, jobTitle = "HR manager", password = recruiter.password) {
+export async function registerRecruiterOnScreen(page: Page, recruiter: Person, organization: Organization, jobTitle = JOB_TITLE, password = recruiter.password) {
   await page.goto("/recruiter/register");
   const form = recruiterRegistration(page);
   await form.getByLabel("Full name").fill(recruiter.fullName);
@@ -1236,7 +1243,7 @@ export async function registerRecruiterOnScreen(page: Page, recruiter: Person, o
 }
 
 export async function registerRecruiterWithTheEmailOf(page: Page, someone: Person, organization: Organization) {
-  await registerRecruiterOnScreen(page, { ...someone, fullName: "Other Person" }, organization, "HR manager", OTHER_PASSWORD);
+  await registerRecruiterOnScreen(page, { ...someone, fullName: "Other Person" }, organization, JOB_TITLE, OTHER_PASSWORD);
 }
 
 export async function registerRecruiterWithoutJobTitleAndWeakPassword(page: Page, recruiter: Person, organization: Organization) {
@@ -1300,7 +1307,7 @@ export async function registerRecruiterByApi(
   const registered = await request.post(`${API}/api/recruiters`, {
     data: {
       fullName: recruiter.fullName,
-      jobTitle: "HR manager",
+      jobTitle: JOB_TITLE,
       email: recruiter.email,
       phone: "",
       password: recruiter.password,
@@ -1313,13 +1320,17 @@ export async function registerRecruiterByApi(
   const verified = await request.post(`${API}/api/recruiters/verification`, { data: { token } });
   expect(verified.ok(), await verified.text()).toBeTruthy();
   if (approved) {
-    const [pending] = await recruiterRequestsOf(request, cast, recruiter, organization);
-    const decided = await request.post(`${API}/api/admin/requests/${pending.requestId}/approve`, {
-      headers: await cast.token(request, ACCOUNTS.administrator),
-      data: { note: "" },
-    });
-    expect(decided.ok(), await decided.text()).toBeTruthy();
+    await approveRequestByApi(request, cast, recruiter, organization);
   }
+}
+
+export async function approveRequestByApi(request: APIRequestContext, cast: Cast, recruiter: Person, organization: Organization) {
+  const [pending] = await recruiterRequestsOf(request, cast, recruiter, organization);
+  const decided = await request.post(`${API}/api/admin/requests/${pending.requestId}/approve`, {
+    headers: await cast.token(request, ACCOUNTS.administrator),
+    data: { note: "" },
+  });
+  expect(decided.ok(), await decided.text()).toBeTruthy();
 }
 
 // UC-09 Join Additional Organization
@@ -1383,13 +1394,159 @@ export async function expectMembershipNotice(page: Page, notice: string) {
   await expect(page.getByRole("main").getByRole("status")).toHaveText(notice);
 }
 
-export async function askToJoinByApi(request: APIRequestContext, cast: Cast, recruiter: Person, organization: Organization) {
+async function organizationsFound(request: APIRequestContext, organization: Organization) {
   const found = await request.get(`${API}/api/organizations?query=${encodeURIComponent(organization.name)}`);
   expect(found.ok(), await found.text()).toBeTruthy();
-  const [registered]: { organizationId: number }[] = await found.json();
+  return found.json();
+}
+
+export async function askToJoinByApi(request: APIRequestContext, cast: Cast, recruiter: Person, organization: Organization) {
+  const [registered]: { organizationId: number }[] = await organizationsFound(request, organization);
   const asked = await request.post(`${API}/api/recruiter/memberships`, {
     headers: await cast.token(request, recruiter),
     data: { organizationId: registered.organizationId, organization: null, role: "Contract recruiter", justification: "We share a hiring team." },
   });
   expect(asked.ok(), await asked.text()).toBeTruthy();
+}
+
+// UC-10 Approve Recruiter/Organization Request
+
+const recruiterRequests = (page: Page) => page.getByRole("list", { name: "Requests" });
+const recruiterRequest = (page: Page, recruiter: Person, organization: Organization) =>
+  recruiterRequests(page).getByRole("listitem").filter({ hasText: recruiter.fullName }).filter({ hasText: organization.name });
+const decision = (page: Page) => page.getByRole("region", { name: "Decision" });
+
+const REQUEST_TYPE_LABELS = {
+  NEW_RECRUITER_NEW_ORGANIZATION: "New recruiter, new organization",
+  NEW_RECRUITER_EXISTING_ORGANIZATION: "New recruiter, existing organization",
+  ADDITIONAL_ORGANIZATION: "Additional organization",
+  ADDITIONAL_NEW_ORGANIZATION: "Additional organization, new organization",
+};
+
+export async function openRecruiterRequests(page: Page) {
+  await page.goto("/admin/requests");
+}
+
+export async function expectRequestListed(
+  page: Page,
+  recruiter: Person,
+  organization: Organization,
+  type: keyof typeof REQUEST_TYPE_LABELS,
+  flagged: boolean,
+) {
+  const row = recruiterRequest(page, recruiter, organization);
+  await expect(row.getByText(REQUEST_TYPE_LABELS[type], { exact: true })).toBeVisible();
+  await expect(row).toContainText(/Submitted \w{3} \d{1,2}/);
+  await expect(row.getByText("Flagged", { exact: true })).toHaveCount(flagged ? 1 : 0);
+}
+
+export async function expectRequestListedBefore(page: Page, first: [Person, Organization], second: [Person, Organization]) {
+  const rows = await recruiterRequests(page).getByRole("listitem").allInnerTexts();
+  const at = ([recruiter, organization]: [Person, Organization]) =>
+    rows.findIndex((row) => row.includes(recruiter.fullName) && row.includes(organization.name));
+  expect(at(first)).toBeGreaterThanOrEqual(0);
+  expect(at(first)).toBeLessThan(at(second));
+}
+
+export async function selectRequestOnScreen(page: Page, recruiter: Person, organization: Organization) {
+  await openRecruiterRequests(page);
+  await recruiterRequest(page, recruiter, organization).getByRole("link").click();
+  await expect(page.getByRole("heading", { level: 1, name: recruiter.fullName })).toBeVisible();
+}
+
+export async function expectRequestDetails(page: Page, recruiter: Person, organization: Organization) {
+  const requester = page.locator("section").filter({ has: page.getByRole("heading", { name: "Requester" }) });
+  await expect(requester).toContainText(recruiter.email);
+  await expect(requester).toContainText(JOB_TITLE);
+  await expect(requester).toContainText("None yet");
+  await expect(page.getByRole("link", { name: new RegExp(organization.website) })).toBeVisible();
+}
+
+export async function approveRequestOnScreen(page: Page) {
+  await decision(page).getByRole("button", { name: "Approve", exact: true }).click();
+}
+
+export async function approveMembershipInsteadOnScreen(page: Page, organization: Organization) {
+  await decision(page).getByRole("button", { name: `Approve membership in the existing ${organization.name} instead` }).click();
+}
+
+export async function expectMembershipInsteadOffered(page: Page, organization: Organization) {
+  await expect(
+    decision(page).getByRole("button", { name: `Approve membership in the existing ${organization.name} instead` }),
+  ).toBeVisible();
+  await expect(decision(page).getByRole("button", { name: "Approve", exact: true })).toHaveCount(0);
+}
+
+async function decideWithNote(page: Page, button: string, note: string) {
+  await decision(page).getByLabel(/^Message to /).fill(note);
+  await decision(page).getByRole("button", { name: button }).click();
+}
+
+export async function denyRequestOnScreen(page: Page, reason: string) {
+  await decideWithNote(page, "Deny", reason);
+}
+
+export async function askForInformationOnScreen(page: Page, question: string) {
+  await decideWithNote(page, "Ask for information", question);
+}
+
+export async function expectReasonRequired(page: Page) {
+  await expect(decision(page).getByRole("alert")).toContainText(/^Write the reason .* will receive\.$/);
+}
+
+export async function expectBackAtRequestsWithout(page: Page, recruiter: Person, organization: Organization) {
+  await expect(page).toHaveURL(/\/admin\/requests$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Recruiter requests" })).toBeVisible();
+  await expect(recruiterRequest(page, recruiter, organization)).toHaveCount(0);
+}
+
+export async function expectInformationRequested(page: Page, recruiter: Person, organization: Organization) {
+  await expect(page).toHaveURL(/\/admin\/requests$/);
+  await expect(recruiterRequest(page, recruiter, organization).getByText("Information requested", { exact: true })).toBeVisible();
+}
+
+export async function expectAlreadyDecided(page: Page, status: string) {
+  await expect(decision(page).getByRole("status")).toContainText(`This request is now ${status}.`);
+}
+
+export async function expectDeniedLogIn(page: Page, reason: string) {
+  await expect(page.getByRole("main")).toContainText(`Your request was denied: ${reason}`);
+}
+
+export async function expectAskedLogIn(page: Page, question: string) {
+  await expect(page.getByRole("main")).toContainText(`The administrator asked for more information by email: ${question}`);
+}
+
+// The public search lists only registered organizations, so it counts the Active ones of this name
+export async function registeredOrganizationsNamed(request: APIRequestContext, organization: Organization) {
+  const organizations: { name: string }[] = await organizationsFound(request, organization);
+  return organizations.filter((each) => each.name === organization.name).length;
+}
+
+// A record still waiting for approval holds its name (OrganizationRules.rejectDuplicate), so a new
+// registration under the name shows the record is gone
+export async function nameFreeForNewOrganization(request: APIRequestContext, cast: Cast, organization: Organization) {
+  const elsewhere = { ...cast.organization(`${organization.name} elsewhere`), name: organization.name };
+  const registrant = cast.withWorkEmail("Max", elsewhere.domain);
+  const registered = await request.post(`${API}/api/recruiters`, {
+    data: {
+      fullName: registrant.fullName,
+      jobTitle: JOB_TITLE,
+      email: registrant.email,
+      phone: "",
+      password: registrant.password,
+      organization: { name: elsewhere.name, website: elsewhere.website, industry: "", headquarters: "", size: "", description: "" },
+      joinOrganizationId: null,
+    },
+  });
+  return registered.ok();
+}
+
+export async function recruiterRequestsAnswerFor(request: APIRequestContext, cast: Cast, someone: Person) {
+  return (await request.get(`${API}/api/admin/requests`, { headers: await cast.token(request, someone) })).status();
+}
+
+export async function expectOnlyAdministratorReviewsRequests(page: Page) {
+  await expect(page.getByRole("main")).toContainText("Only an administrator reviews recruiter requests.");
+  await expect(recruiterRequests(page)).toHaveCount(0);
 }
