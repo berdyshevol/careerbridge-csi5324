@@ -170,9 +170,9 @@ public class ApplicationService {
         Long jobPostId = applicationRepository.findJobPostIdByApplicationId(applicationId)
                 .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
         // Lock posting before application so concurrent acceptances serialize without lock-order deadlocks (FR-UC07.10)
+        Application application = ownedApplicationForUpdate(applicationId, applicant);
         JobPosting posting = jobPostingRepository.findByIdForUpdate(jobPostId)
                 .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
-        Application application = ownedApplicationForUpdate(applicationId, applicant);
         Instant now = clock.instant();
         Offer offer = requireRespondableOffer(application, now, expectedRevision);
 
