@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
   ApplicationActionRefused,
@@ -181,9 +182,16 @@ export default function RecruiterApplicationReview({ token, applicationId }: { t
       Reject
     </button>
   );
-  const actions = (moveButton || outcomeButton || interviewButton || rejectButton) && (
+  // UC-15: an offer is made at Interview and revised while it waits at Offer
+  const offerLink = (review.stage === "Interview" || review.stage === "Offer") && !dialog && (
+    <Link href={`/recruiter/applications/${applicationId}/offer`} className="btn btn-primary">
+      {review.stage === "Offer" ? "Revise offer" : "Extend offer"}
+    </Link>
+  );
+  const actions = (moveButton || offerLink || outcomeButton || interviewButton || rejectButton) && (
     <>
       {moveButton}
+      {offerLink}
       {outcomeButton}
       {interviewButton}
       {rejectButton}

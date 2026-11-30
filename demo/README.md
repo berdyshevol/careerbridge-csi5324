@@ -1,6 +1,6 @@
 # CareerBridge final demo
 
-In 15 minutes we tell one story. A hospital's recruiter joins CareerBridge and posts a job, our
+In 15 minutes we tell one story. A company's recruiter joins CareerBridge and posts a job, our
 administrator publishes it, a job seeker finds it and applies, the recruiter moves the application
 forward, and the applicant follows it. Each of us presents the use cases we own
 ([spec/README.md](../spec/README.md)).
@@ -26,8 +26,9 @@ registration. Reagan shows the administrator's user list (D2, D3) in the adminis
 ## Before the demo
 
 - **Our site:** [careerbridge-csi5324.vercel.app](https://careerbridge-csi5324.vercel.app)
-- **We deploy `main` first,** so the recruiter review (PR #178, #180) and the help assistant (PR
-  #183) are live: `gh workflow run deploy.yml --repo berdyshevol/careerbridge-csi5324 --ref main`.
+- **We deploy `main` first,** so the recruiter review (PR #178, #180), the help assistant
+  (PR #183) and offers (UC-15, PR #208 to #212) are live:
+  `gh workflow run deploy.yml --repo berdyshevol/careerbridge-csi5324 --ref main`.
 - **We wake the backend 5 minutes before we start.** It sleeps when nobody visits and takes 2 to 3
   minutes to wake. We open the job board, and once postings show, it is awake.
 - **Every account below uses the password** `Baylor@2026`.
@@ -38,7 +39,6 @@ registration. Reagan shows the administrator's user list (D2, D3) in the adminis
 | Recruiter Riley Chen | `riley.chen@example.com` | Parts 1, 2 and 4 |
 | New applicant | we register one live with a fresh email, e.g. `pat.kim.demo1@example.com` | Parts 3 to 5 |
 | Applicant with an offer | `jordan.lee@example.com` | Part 5 |
-| Password reset | `applicant2@example.com` (its password really changes) | Part 3 |
 | Account lock | `applicant3@example.com` (locked for 15 minutes afterwards) | Part 3 |
 
 - **We keep a small PDF resume on the laptop,** e.g. `demo-resume-pat-kim.pdf`.
@@ -69,7 +69,8 @@ organization. We don't submit it live, because a request is already waiting for 
 ![Recruiter registration form](screenshots/F6a-recruiter-register.jpg)
 
 **1.2 The administrator logs in (D1).** We log in as `admin@careerbridge.example`. The header turns
-plum, and we land on **Job posting approvals**.
+plum, and we open **Posting approvals**. (Where **Log in** leads depends on the
+page it was selected on, so we open the page ourselves.)
 
 ![Administrator logged in](screenshots/D1-admin-logged-in.jpg)
 
@@ -92,7 +93,7 @@ role. Taylor Brooks is now **Active**.
 
 **1.6 One recruiter, several organizations (UC-09, F).** We log out and log in as
 `riley.chen@example.com`. **Organizations** lists Riley's memberships and lets Riley ask to join
-another organization. Then we hand over: "Riley's hospital needs to hire."
+another organization. Then we hand over: "Riley's company needs to hire."
 
 ![Organizations and memberships](screenshots/F6d-organizations-memberships.jpg)
 
@@ -127,16 +128,17 @@ and submit again: "Submitted for approval", and the status is **Pending approval
 
 ![Submitted for approval](screenshots/R3c-submitted-for-approval.jpg)
 
-**2.5 We close a posting (R4).** On one of Riley's **Published** postings we select **Close**, then
-**Close posting, final**. It now shows **Closed · by recruiter**. Josh comes back to this posting in
-Part 4.
+**2.5 We close a posting (R4).** We pick one of Riley's **Published** postings and first open it in a
+second tab (**CareerBridge** in the header, then **See all open jobs**): a closed posting leaves the
+job board, and Part 4 needs its address. Then, on **Postings**, we select **Close** and **Close posting,
+final**. It now shows **Closed · by recruiter**. Josh comes back to this posting in Part 4.
 
 ![Close posting confirmation](screenshots/R4a-close-confirm.jpg)
 
 ![Closed by recruiter](screenshots/R4b-closed.jpg)
 
-**2.6 The administrator reviews it (UC-12).** We log out and log in as the administrator. On
-**Posting approvals**, each posting can be approved, returned for corrections with a comment, or
+**2.6 The administrator reviews it (UC-12).** We log out, log in as the administrator and
+open **Posting approvals**. Each posting can be approved, returned for corrections with a comment, or
 rejected. We select **Approve & publish** on Riley's posting.
 
 ![Approve and publish the posting](screenshots/Dx-approve-posting.jpg)
@@ -149,7 +151,8 @@ resubmits it.
 
 ![Returned with the administrator's comment](screenshots/F6e-returned-with-comments.jpg)
 
-**2.8 It's published (UC-12).** We open **Find jobs**, and the posting is on the public board. If a
+**2.8 It's published (UC-12).** We select **CareerBridge** in the header, then **See all open
+jobs**, and the posting is on the public board. (The administrator has no **Find jobs** entry.) If a
 posting's deadline passes, a scheduled job closes it within 15 minutes and marks it **Closed ·
 Expired** (UC-13). Then we hand over: "Now a job seeker comes looking."
 
@@ -157,8 +160,9 @@ Expired** (UC-13). Then we hand over: "Now a job seeker comes looking."
 
 ## Part 3 · Finding a job and creating an account — Oleg Berdyshev (2:30)
 
-**3.1 We search as a visitor (A4, UC-01, F advanced search).** We log out and open **Find jobs**. We
-type "engineer", choose **Remote** and **Full-time**, and select **Search**. The filters stay in the
+**3.1 We search as a visitor (A4, UC-01, F advanced search).** We log out. On the front page we type
+"engineer", choose **Remote** and select **Search jobs**; on the list we add **Full-time** and select
+**Search**. (A visitor has no **Find jobs** entry.) The filters stay in the
 address bar, so anyone can share the search.
 
 ![Keyword plus location and type filters](screenshots/F1a-search-filters.jpg)
@@ -167,28 +171,25 @@ address bar, so anyone can share the search.
 
 ![No matching postings](screenshots/F1b-search-no-match.jpg)
 
-**3.3 Forgot password (F).** On **Log in** we select **Forgot password?**, enter
-`applicant2@example.com` and select **Send reset link**. The answer is the same whether or not the
-account exists, so nobody can find out who has an account. We have no mail service, so the page
-shows **Open the reset link**.
+**3.3 Password reset (F, told, not shown).** We don't show it live: we have no mail service, and the
+page must not hand the reset link to anyone who types an email. In one sentence: "A user who forgot the
+password chooses a new one through a one-time link that works for 30 minutes." The screenshots are from
+a local copy.
 
 ![Forgot password form](screenshots/F5b-forgot-form.jpg)
 
 ![Reset link shown on the page](screenshots/F5c-link-sent.jpg)
 
-**3.4 We choose a new password (F).** We type a new password with at least 10 characters, a letter
-and a number, and select **Save new password**. The link works once, for 30 minutes.
-
 ![Choose a new password](screenshots/F5d-choose-new-password.jpg)
 
 ![Password changed](screenshots/F5e-password-changed.jpg)
 
-**3.5 Account lock (F, we skip it if time is short).** After five wrong passwords for
+**3.4 Account lock (F, we skip it if time is short).** After five wrong passwords for
 `applicant3@example.com`, the account is locked for 15 minutes.
 
 ![Account locked](screenshots/F6g-account-locked.jpg)
 
-**3.6 We register (A1, UC-02).** On **Register** we enter Pat Kim's name, a fresh email and a
+**3.5 We register (A1, UC-02).** On **Register** we enter Pat Kim's name, a fresh email and a
 password, then select **Create account**. Pat is logged in right away and lands on **Profile and
 resume**.
 
@@ -196,18 +197,18 @@ resume**.
 
 ![Registered, on Profile](screenshots/A1b-registered-profile.jpg)
 
-**3.7 We log in (A2).** We log out from the avatar menu and log in again as Pat. The home shows
+**3.6 We log in (A2).** We log out from the avatar menu and log in again as Pat. The home shows
 "Active applications 0 of 5" and "Offers to answer 0".
 
 ![Applicant home after log in](screenshots/A2-logged-in-home.jpg)
 
-**3.8 We update the profile (A3, UC-03).** On **Profile** we fill in the phone, location, headline and
+**3.7 We update the profile (A3, UC-03).** On **Profile** we fill in the phone, location, headline and
 skills and select **Save details**. When we reload the page, the values are still there, because
 they're saved in the database.
 
 ![Profile saved](screenshots/A3-profile-saved.jpg)
 
-**3.9 We upload a resume (A7, F).** We select **Choose a file** and pick the PDF. It shows under
+**3.8 We upload a resume (A7, F).** We select **Choose a file** and pick the PDF. It shows under
 **Resume on file** with its date. Choosing another file replaces it, and applications we already
 sent keep the copy they were sent with. Then we hand over: "Pat is ready to apply."
 
@@ -231,8 +232,9 @@ now have 1 of 5 active applications."
 
 ![Application submitted](screenshots/A6b-application-submitted.jpg)
 
-**4.3 A closed posting refuses applications (F deadline enforcement).** We open **Apply** on the
-posting Riley closed in Part 2. It no longer takes applications and points us to other open jobs.
+**4.3 A closed posting refuses applications (F deadline enforcement).** Logged in as Pat, we go to the
+tab from step 2.5, add `/apply` to the posting's address (so it ends like `/jobs/24/apply`) and open it.
+The page says that the posting no longer takes applications and points us to other open jobs.
 
 ![A closed posting refuses applications](screenshots/F3c-closed-refuses-apply.jpg)
 
@@ -301,8 +303,9 @@ which one answered.
 | Minimum scope | 19 of 19: applicant 9, recruiter 7, administrator 3 |
 | Additional features | Advanced search, resume management, deadline enforcement, password reset, an AI help assistant, a basic recruiter dashboard, and the features from our earlier iterations |
 
-**What we haven't built yet.** A recruiter can't send an offer yet (UC-15), so the offers we showed
-come from our demo data. We also don't have AI job recommendations or charts on the dashboard.
+**What the story leaves out.** A recruiter can extend an offer at Interview and revise it at Offer
+(UC-15); the offer we showed is from our demo data. We haven't built the offer letter as a file, AI job
+recommendations or charts on the dashboard.
 
 **How we wrap up.** Everything is saved in a PostgreSQL database, so nothing is lost when the server
 restarts. Every pull request runs our tests (JUnit for the backend, Vitest and Playwright for the
@@ -312,11 +315,11 @@ frontend), and they check that bad input is refused, not only that the normal ca
 
 | Activity | Step |
 | --- | --- |
-| A1 Register · A2 Log in · A3 Profile · A4 Search · A7 Resume | 3.6 · 3.7 · 3.8 · 3.1 · 3.9 |
+| A1 Register · A2 Log in · A3 Profile · A4 Search · A7 Resume | 3.5 · 3.6 · 3.7 · 3.1 · 3.8 |
 | A5 Job details · A6 Apply | 4.1 · 4.2 |
 | A8 Applications · A9 Withdraw | 5.1 · 5.2 |
 | R1 Log in · R2 Create · R3 Modify · R4 Close | 2.1 · 2.2 · 2.3 · 2.5 |
 | R5 Applications · R6 Review the applicant · R7 Update status | 4.4 · 4.5 · 4.6 |
 | D1 Log in · D2 Users · D3 Manage recruiters | 1.2 · 1.4 · 1.3 and 1.5 |
-| F Advanced search · Resume management · Deadlines · Dashboard · Password reset · AI assistant | 3.1 · 3.9 · 2.4 and 4.3 · 2.1 · 3.3 to 3.5 · 5.5 |
+| F Advanced search · Resume management · Deadlines · Dashboard · Password reset · AI assistant | 3.1 · 3.8 · 2.4 and 4.3 · 2.1 · 3.3 and 3.4 · 5.5 |
 | F Earlier iterations: recruiter registration, organizations, posting review, offers | 1.1 · 1.6 · 2.6 and 2.7 · 5.3 and 5.4 |

@@ -1,7 +1,9 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import {
+  deleteResume,
   downloadResume,
   ProfileRefused,
+  ResumeNotFound,
   ResumeRefused,
   SessionEnded,
   updateProfile,
@@ -19,6 +21,7 @@ vi.mock("@/lib/api", async (importActual) => ({
   updateProfile: vi.fn(),
   uploadResume: vi.fn(),
   downloadResume: vi.fn(),
+  deleteResume: vi.fn(),
 }));
 
 const jordan: Profile = {
@@ -35,6 +38,7 @@ const jordan: Profile = {
 };
 
 const FAILURE = "Something went wrong. Details saved before the error are kept, and your previous resume is still on file.";
+const WRONG_TYPE = "The file is not a PDF or DOCX. Choose a PDF or DOCX file of at most 5 MB.";
 const UPLOAD_FAILURE = "Something went wrong. Your previous resume is still on file.";
 
 function show(profile: Profile = jordan) {
@@ -46,6 +50,7 @@ describe("ProfilePreview", () => {
     vi.mocked(updateProfile).mockReset();
     vi.mocked(uploadResume).mockReset();
     vi.mocked(downloadResume).mockReset();
+    vi.mocked(deleteResume).mockReset();
     refresh.mockReset();
     push.mockReset();
     vi.mocked(Element.prototype.scrollIntoView).mockClear();
@@ -143,6 +148,23 @@ describe("ProfilePreview", () => {
     expect(screen.queryByText("Profile saved.")).not.toBeInTheDocument();
   });
 
+  it("saves once the refused field is corrected and drops the old reason (extension 4a)", async () => {
+    const reason = "Enter a phone number like (254) 555-0142.";
+    vi.mocked(updateProfile).mockRejectedValueOnce(new ProfileRefused({ phone: reason })).mockResolvedValueOnce(jordan);
+    show();
+
+    fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "call me" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save details" }));
+    expect(await screen.findByText(reason)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "(254) 555-0142" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save details" }));
+
+    expect(await screen.findByText("Profile saved.")).toBeInTheDocument();
+    expect(screen.queryByText(reason)).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Phone")).not.toHaveAttribute("aria-invalid", "true");
+  });
+
   it("ends a session the backend refused", async () => {
     vi.mocked(updateProfile).mockRejectedValue(new SessionEnded());
     show();
@@ -173,7 +195,7 @@ describe("ProfilePreview", () => {
     );
   });
 
-  describe("uploading a resume (UC-03 steps 5–7)", () => {
+  describe("uploading a resume (UC-03 steps 5–6)", () => {
     const pdf = new File(["%PDF-1.4"], "Jordan_Lee_2026.pdf", { type: "application/pdf" });
 
     function choose(file: File) {
@@ -229,7 +251,7 @@ describe("ProfilePreview", () => {
       });
 
       it("stays here when the file is refused", async () => {
-        vi.mocked(uploadResume).mockRejectedValue(new ResumeRefused("The file is not a PDF or DOCX."));
+        vi.mocked(uploadResume).mockRejectedValue(new ResumeRefused(WRONG_TYPE));
         showFrom("/jobs/7/apply");
 
         choose(new File(["notes"], "notes.txt", { type: "text/plain" }));
@@ -240,12 +262,12 @@ describe("ProfilePreview", () => {
     });
 
     it("names the refused file, states the accepted types and size, ties it to the field and keeps the resume on file (extension 6a)", async () => {
-      vi.mocked(uploadResume).mockRejectedValue(new ResumeRefused("The file is not a PDF or DOCX."));
+      vi.mocked(uploadResume).mockRejectedValue(new ResumeRefused(WRONG_TYPE));
       show();
 
       choose(new File(["notes"], "notes.txt", { type: "text/plain" }));
 
-      const refusal = "notes.txt was not uploaded. Use a PDF or DOCX file of 5 MB or less. Your current resume is still on file.";
+      const refusal = `notes.txt was not uploaded. ${WRONG_TYPE} Your current resume is still on file.`;
       expect(await screen.findByRole("alert")).toHaveTextContent(refusal);
       const input = screen.getByLabelText("Choose a file");
       expect(input).toHaveAccessibleDescription(`PDF or DOCX, up to 5 MB. It replaces the one above. ${refusal}`);
@@ -263,15 +285,42 @@ describe("ProfilePreview", () => {
       expect(screen.getByLabelText("Choose a file")).not.toHaveAttribute("aria-invalid");
     });
 
+    it("takes another file after a refusal and drops the old reason (extension 6a)", async () => {
+      vi.mocked(uploadResume)
+        .mockRejectedValueOnce(new ResumeRefused(WRONG_TYPE))
+        .mockResolvedValueOnce({ fileName: "Jordan_Lee_2026.pdf", uploadDate: "2026-10-27T14:05:00" });
+      show();
+
+      choose(new File(["notes"], "notes.txt", { type: "text/plain" }));
+      expect(await screen.findByText("notes.txt was not uploaded.")).toBeInTheDocument();
+
+      choose(pdf);
+
+      expect(await screen.findByText("Jordan_Lee_2026.pdf")).toBeInTheDocument();
+      expect(screen.queryByText("notes.txt was not uploaded.")).not.toBeInTheDocument();
+      expect(screen.getByLabelText("Choose a file")).not.toHaveAttribute("aria-invalid", "true");
+    });
+
     it("does not speak of a resume on file when there is none (extension 6a)", async () => {
-      vi.mocked(uploadResume).mockRejectedValue(new ResumeRefused("The file is not a PDF or DOCX."));
+      vi.mocked(uploadResume).mockRejectedValue(new ResumeRefused(WRONG_TYPE));
       show({ ...jordan, resume: null });
 
       choose(new File(["notes"], "notes.txt", { type: "text/plain" }));
 
-      const refusal = "notes.txt was not uploaded. Use a PDF or DOCX file of 5 MB or less.";
+      const refusal = `notes.txt was not uploaded. ${WRONG_TYPE}`;
       expect(await screen.findByRole("alert")).toHaveTextContent(new RegExp(`^${refusal}$`));
       expect(screen.getByLabelText("Choose a file")).toHaveAccessibleDescription(`PDF or DOCX, up to 5 MB. ${refusal}`);
+    });
+
+    it("gives the backend's reason, such as a file name that is too long (extension 6a)", async () => {
+      const reason = "The file name is longer than 255 characters. Rename the file and upload it again.";
+      vi.mocked(uploadResume).mockRejectedValue(new ResumeRefused(reason));
+      show();
+
+      choose(new File(["%PDF-1.4"], "a".repeat(252) + ".pdf", { type: "application/pdf" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(`${reason} Your current resume is still on file.`);
+      expect(screen.queryByText(/Choose a PDF or DOCX/)).not.toBeInTheDocument();
     });
 
     it("says it is uploading until the backend answers", async () => {
@@ -368,10 +417,108 @@ describe("ProfilePreview", () => {
       expect(refresh).toHaveBeenCalled();
     });
 
+    it("gives the backend's reason when the resume has no file (extension 7a)", async () => {
+      vi.mocked(downloadResume).mockRejectedValue(new ResumeNotFound("No resume file is on file."));
+      show();
+
+      fireEvent.click(screen.getByRole("button", { name: "Download Jordan_Lee_CV.pdf" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(/^No resume file is on file\.$/);
+    });
+
     it("offers no download when no resume is on file", () => {
       show({ ...jordan, resume: null });
 
       expect(screen.queryByRole("button", { name: /^Download/ })).not.toBeInTheDocument();
+    });
+  });
+
+  describe("deleting the resume on file (UC-03 extension 5a)", () => {
+    const deleteButton = () => screen.getByRole("button", { name: "Delete Jordan_Lee_CV.pdf" });
+    const dialog = () => screen.queryByRole("dialog", { name: "Delete Jordan_Lee_CV.pdf?" });
+
+    function confirmDelete() {
+      fireEvent.click(deleteButton());
+      fireEvent.click(screen.getByRole("button", { name: "Delete resume" }));
+    }
+
+    it("asks first, saying what the applicant loses and what stays", () => {
+      show();
+
+      fireEvent.click(deleteButton());
+
+      expect(dialog()).toHaveFocus();
+      expect(dialog()).toHaveTextContent("You cannot apply for a job until you upload another.");
+      expect(dialog()).toHaveTextContent("Applications you already sent keep the resume they were sent with.");
+      expect(deleteResume).not.toHaveBeenCalled();
+    });
+
+    it("changes nothing on Go back or Escape and returns to Delete", () => {
+      show();
+
+      fireEvent.click(deleteButton());
+      fireEvent.click(screen.getByRole("button", { name: "Go back" }));
+      expect(dialog()).not.toBeInTheDocument();
+      expect(deleteButton()).toHaveFocus();
+
+      fireEvent.click(deleteButton());
+      fireEvent.keyDown(dialog()!, { key: "Escape" });
+      expect(dialog()).not.toBeInTheDocument();
+      expect(deleteButton()).toHaveFocus();
+      expect(deleteResume).not.toHaveBeenCalled();
+      expect(screen.getByText("Jordan_Lee_CV.pdf")).toBeInTheDocument();
+    });
+
+    it("deletes it once confirmed and leaves the applicant at the upload", async () => {
+      vi.mocked(deleteResume).mockResolvedValue();
+      show();
+
+      confirmDelete();
+
+      expect(await screen.findByText("Resume deleted.")).toBeInTheDocument();
+      expect(deleteResume).toHaveBeenCalledWith("t");
+      expect(screen.getByText("No resume on file.")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^Delete/ })).not.toBeInTheDocument();
+      expect(screen.getByLabelText("Choose a file")).toHaveFocus();
+      expect(push).not.toHaveBeenCalled();
+    });
+
+    it("keeps the resume and says so when the deletion fails (extension *a)", async () => {
+      vi.mocked(deleteResume).mockRejectedValue(new Error("Backend answered 500"));
+      show();
+
+      confirmDelete();
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("The resume could not be deleted. Try again in a moment.");
+      expect(screen.getByText("Jordan_Lee_CV.pdf")).toBeInTheDocument();
+      expect(dialog()).not.toBeInTheDocument();
+      expect(deleteButton()).toHaveFocus();
+    });
+
+    it("gives the backend's reason when none is left to delete (extension 5b)", async () => {
+      vi.mocked(deleteResume).mockRejectedValue(new ResumeNotFound("No resume file is on file."));
+      show();
+
+      confirmDelete();
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(/^No resume file is on file\.$/);
+      expect(screen.getByText("No resume on file.")).toBeInTheDocument();
+    });
+
+    it("ends a session the backend refused", async () => {
+      vi.mocked(deleteResume).mockRejectedValue(new SessionEnded());
+      show();
+
+      confirmDelete();
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("Your session has ended");
+      expect(refresh).toHaveBeenCalled();
+    });
+
+    it("offers no deletion when no resume is on file", () => {
+      show({ ...jordan, resume: null });
+
+      expect(screen.queryByRole("button", { name: /^Delete/ })).not.toBeInTheDocument();
     });
   });
 });

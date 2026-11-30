@@ -69,6 +69,17 @@ UC-01 Search Job Postings is implemented end to end: page → `lib/api.ts` → `
 (`/api/postings`) → `JobPostingService` (`searchPostings`) → `JobPostingRepository` → PostgreSQL. The
 same controller and service open one posting (`viewPosting`), the operation UC-04 starts from.
 
+UC-15 Extend Job Offer is implemented end to end: `RecruiterOfferForm` → `lib/api.ts` → `RecruiterOfferController`
+(`/api/recruiter/applications/{id}/offer`) → `RecruiterOfferService` (`startOffer`, `extendOffer`, `reviseOffer`).
+`GET` returns the form (`applicationId`, `mode` EXTEND or REVISE, `jobTitle`, `openings`, `acceptedOffers`,
+`outstandingOffers`, `warnings`, `defaultResponseDeadline`, `currentTerms`); `currentTerms` is null for EXTEND, else
+`{startDate, compensation, compensationText, otherTerms, responseDeadline, revision}`, where `compensation`
+(`{amount, currency, period}`) is null when the stored pay text is not in the form the service writes, and the
+screen then asks for the pay again. `POST` extends and `PUT` revises (it carries `expectedRevision`); both answer
+`{application, offer}`, the application review of UC-14 and the written `{offerId, status, dateExtended, terms}`.
+A missing or invalid field is a 400 in plain text, a stage that moved is a 409, another organization's
+application a 404.
+
 ### Tests
 
 | Level | Tool | Where |
