@@ -5,15 +5,23 @@ import baylor.csi5324.careerbridge.model.Applicant;
 import baylor.csi5324.careerbridge.model.Application;
 import baylor.csi5324.careerbridge.model.ApplicationStatus;
 import baylor.csi5324.careerbridge.model.JobPosting;
+import baylor.csi5324.careerbridge.model.MembershipRequestType;
+import baylor.csi5324.careerbridge.model.MembershipStatus;
 import baylor.csi5324.careerbridge.model.Offer;
 import baylor.csi5324.careerbridge.model.Organization;
+import baylor.csi5324.careerbridge.model.OrganizationMembership;
 import baylor.csi5324.careerbridge.model.PostStatus;
+import baylor.csi5324.careerbridge.model.Recruiter;
 import baylor.csi5324.careerbridge.model.ResumeSnapshot;
 import baylor.csi5324.careerbridge.model.StatusHistoryEntry;
 import baylor.csi5324.careerbridge.repository.ApplicantRepository;
 import baylor.csi5324.careerbridge.repository.ApplicationRepository;
+import baylor.csi5324.careerbridge.repository.AuditEntryRepository;
 import baylor.csi5324.careerbridge.repository.JobPostingRepository;
+import baylor.csi5324.careerbridge.repository.NotificationRepository;
+import baylor.csi5324.careerbridge.repository.OrganizationMembershipRepository;
 import baylor.csi5324.careerbridge.repository.OrganizationRepository;
+import baylor.csi5324.careerbridge.repository.RecruiterRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,6 +30,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -43,6 +53,8 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 @SpringBootTest
 class PostingClosureLockOrderTest {
 
+    private static final String RECRUITER = "riley.chen@example.com";
+
     @Autowired
     private ApplicationService applicationService;
 
@@ -57,6 +69,21 @@ class PostingClosureLockOrderTest {
 
     @Autowired
     private ApplicationRepository applicationRepository;
+
+    @Autowired
+    private RecruiterOfferService recruiterOfferService;
+
+    @Autowired
+    private RecruiterRepository recruiterRepository;
+
+    @Autowired
+    private OrganizationMembershipRepository membershipRepository;
+
+    @Autowired
+    private NotificationRepository notificationRepository;
+
+    @Autowired
+    private AuditEntryRepository auditEntryRepository;
 
     @Autowired
     private PlatformTransactionManager transactionManager;
@@ -199,6 +226,95 @@ class PostingClosureLockOrderTest {
             organizationRepository.deleteById(org.getOrganizationId());
             applicantRepository.deleteAllById(List.of(first.getUserId(), second.getUserId()));
         }
+    }
+
+    // The recruiter's extendOffer must take the posting lock before its application, as acceptOffer does. With the
+    // acceptance first in the queue behind the held posting, an extension that locked its application first would
+    // hold the row the acceptance's closing wants while waiting for the posting, and they would deadlock
+    @Test
+    @Timeout(60)
+    void anAcceptanceAndAnOfferExtensionOnOnePostingRunOneAfterTheOther() throws Exception {
+        assumeTrue(onPostgresql(), "needs pg_stat_activity and pg_blocking_pids");
+        String suffix = String.valueOf(System.nanoTime());
+        Organization org = organizationRepository.save(new Organization("Extend Org " + suffix));
+        JobPosting posting = savePosting(org, "Extend Role " + suffix);
+        Applicant accepting = saveApplicant("accepting-" + suffix + "@example.com");
+        Applicant interviewed = saveApplicant("interviewed-" + suffix + "@example.com");
+        Application offerApp = saveApplication(accepting, posting);
+        Application interviewApp = saveInterviewApplication(interviewed, posting);
+        Recruiter recruiter = recruiterRepository.findByEmailIgnoreCase(RECRUITER).orElseThrow();
+        // The recruiter acts for the first active membership by request date, so this one must come before theirs
+        OrganizationMembership membership = membershipRepository.save(new OrganizationMembership(recruiter, org,
+                MembershipStatus.ACTIVE, MembershipRequestType.NEW_RECRUITER_EXISTING_ORGANIZATION, Instant.EPOCH));
+        OfferTerms terms = new OfferTerms(LocalDate.now().plusDays(30), new OfferTerms.Compensation(
+                new BigDecimal("95000"), "USD", OfferTerms.Period.YEARLY), null, LocalDate.now().plusDays(7));
+
+        ExecutorService pool = Executors.newFixedThreadPool(3);
+        CountDownLatch release = new CountDownLatch(1);
+        try {
+            CountDownLatch holderHoldsPosting = new CountDownLatch(1);
+            AtomicInteger holderPid = new AtomicInteger();
+            TransactionTemplate tx = new TransactionTemplate(transactionManager);
+            Future<?> holder = pool.submit(() -> tx.executeWithoutResult(status -> {
+                jobPostingRepository.findByIdForUpdate(posting.getJobPostId()).orElseThrow();
+                holderPid.set(jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class));
+                holderHoldsPosting.countDown();
+                awaitUninterruptibly(release);
+            }));
+            holderHoldsPosting.await();
+            Future<?> accept = pool.submit(() -> applicationService
+                    .acceptOffer(offerApp.getApplicationId(), accepting.getEmail(), 1));
+            // The acceptance joins the queue first, so it is the one that gets the posting when the holder lets go
+            awaitBlockedBy(holderPid.get(), 1, accept);
+            Future<?> extend = pool.submit(() -> extendsOffer(interviewApp, terms));
+            awaitBlockedBy(holderPid.get(), 2, accept, extend);
+            release.countDown();
+
+            holder.get(30, TimeUnit.SECONDS);
+            accept.get(30, TimeUnit.SECONDS);
+            extend.get(30, TimeUnit.SECONDS);
+
+            assertEquals(ApplicationStatus.HIRED, applicationRepository
+                    .findWithDetailsByApplicationId(offerApp.getApplicationId()).orElseThrow().getApplicationStatus());
+            assertEquals(ApplicationStatus.REJECTED, applicationRepository
+                    .findWithDetailsByApplicationId(interviewApp.getApplicationId()).orElseThrow()
+                    .getApplicationStatus());
+            assertEquals(PostStatus.CLOSED,
+                    jobPostingRepository.findById(posting.getJobPostId()).orElseThrow().getPostStatus());
+        } finally {
+            release.countDown();
+            pool.shutdownNow();
+            pool.awaitTermination(30, TimeUnit.SECONDS);
+            membershipRepository.delete(membership);
+            notificationRepository.deleteAll(notificationRepository.findByRecipientOrderByNotificationIdAsc(interviewed));
+            auditEntryRepository.deleteAll(auditEntryRepository.findAll().stream()
+                    .filter(entry -> interviewApp.getApplicationId().equals(entry.getTargetId())).toList());
+            applicationRepository.deleteAllById(List.of(offerApp.getApplicationId(), interviewApp.getApplicationId()));
+            jobPostingRepository.deleteById(posting.getJobPostId());
+            organizationRepository.deleteById(org.getOrganizationId());
+            applicantRepository.deleteAllById(List.of(accepting.getUserId(), interviewed.getUserId()));
+        }
+    }
+
+    // After the acceptance has closed the posting the extension is refused, which is a clean end for it
+    private void extendsOffer(Application application, OfferTerms terms) {
+        try {
+            recruiterOfferService.extendOffer(RECRUITER, application.getApplicationId(), terms);
+        } catch (ApplicationActionRefusedException refused) {
+            // expected once the posting is closed
+        }
+    }
+
+    private Application saveInterviewApplication(Applicant applicant, JobPosting posting) {
+        LocalDate today = LocalDate.now();
+        Application application = new Application(
+                applicant,
+                posting,
+                new ResumeSnapshot("cv.pdf", "application/pdf", 512L),
+                today);
+        application.setApplicationStatus(ApplicationStatus.INTERVIEW);
+        application.getStatusHistory().add(new StatusHistoryEntry(ApplicationStatus.INTERVIEW, today));
+        return applicationRepository.save(application);
     }
 
     private boolean accepts(Application application, Applicant applicant) {
