@@ -15,7 +15,7 @@ const RESUME_PDF = path.join(__dirname, "..", "fixtures", "Pat_Kim_Resume.pdf");
 const RESUME_NAME = path.basename(RESUME_PDF);
 
 const ORGANIZATION = { id: 1, name: "Brazos Analytics" };
-// Every recruiter acts for this one until memberships exist: the test backend's stand-in (SCRUM-198)
+// The demo recruiters joined this one first, so it is the one they act for (DemoUsers)
 const RECRUITERS_ORGANIZATION = { id: 2, name: "Waco Health Partners" };
 const POSTING_DETAILS = { location: "Hybrid", employmentType: "Contract", numberOfOpenings: 2 };
 
