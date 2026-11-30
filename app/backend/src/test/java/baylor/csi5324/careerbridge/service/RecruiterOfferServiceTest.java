@@ -4,11 +4,15 @@ import baylor.csi5324.careerbridge.model.AccountStatus;
 import baylor.csi5324.careerbridge.model.Applicant;
 import baylor.csi5324.careerbridge.model.Application;
 import baylor.csi5324.careerbridge.model.ApplicationStatus;
+import baylor.csi5324.careerbridge.model.AuditAction;
+import baylor.csi5324.careerbridge.model.AuditOutcome;
 import baylor.csi5324.careerbridge.model.Interview;
 import baylor.csi5324.careerbridge.model.InterviewOutcome;
 import baylor.csi5324.careerbridge.model.JobPosting;
 import baylor.csi5324.careerbridge.model.MembershipRequestType;
 import baylor.csi5324.careerbridge.model.MembershipStatus;
+import baylor.csi5324.careerbridge.model.NotificationStatus;
+import baylor.csi5324.careerbridge.model.NotificationType;
 import baylor.csi5324.careerbridge.model.Offer;
 import baylor.csi5324.careerbridge.model.OfferStatus;
 import baylor.csi5324.careerbridge.model.Organization;
@@ -160,7 +164,162 @@ class RecruiterOfferServiceTest {
         assertThrows(ApplicationNotFoundException.class, () -> service.startOffer(RECRUITER, -1L));
     }
 
+
+    // ---- extendOffer
+
+    @Test
+    void extendOfferWritesTheOfferMovesTheApplicationAndRecordsTheEntry() {
+        Application application = interviewedWithPassedRound();
+
+        OfferedApplication result = service.extendOffer(RECRUITER, application.getApplicationId(), terms());
+
+        Offer offer = applicationRepository.findById(application.getApplicationId()).orElseThrow().getOffer();
+        assertEquals(OfferStatus.PENDING, offer.getStatus());
+        assertEquals(today(), offer.getDateExtended());
+        assertEquals("95000 USD / year", offer.getSalary());
+        assertEquals("Hybrid", offer.getTerms());
+        assertEquals(today().plusDays(7), offer.getExpirationDate());
+        assertEquals(today().plusDays(30), offer.getStartDate());
+        assertEquals(1, offer.getRevision());
+        assertNull(offer.getOfferLetterFileName());
+        assertEquals(ApplicationStatus.OFFER, result.review().stage());
+        assertEquals(offer, result.offer());
+        var entry = result.review().history().get(result.review().history().size() - 1);
+        assertEquals(ApplicationStatus.OFFER, entry.getStatus());
+        assertEquals(today(), entry.getDate());
+        assertEquals("Riley", entry.getRecruiter().getFirstName());
+    }
+
+    @Test
+    void extendOfferFormatsTheCompensationByPeriod() {
+        Application application = applicationAt(ApplicationStatus.INTERVIEW);
+
+        OfferedApplication result = service.extendOffer(RECRUITER, application.getApplicationId(),
+                new OfferTerms(today().plusDays(30), new OfferTerms.Compensation(new BigDecimal("42.50"), "usd",
+                        OfferTerms.Period.HOURLY), "  ", today().plusDays(7)));
+
+        assertEquals("42.50 USD / hour", result.offer().getSalary());
+        assertNull(result.offer().getTerms());
+    }
+
+    @Test
+    void extendOfferHandsTheApplicantAPendingOfferNoticeAndAuditsIt() {
+        Application application = applicationAt(ApplicationStatus.INTERVIEW);
+
+        service.extendOffer(RECRUITER, application.getApplicationId(), terms());
+
+        var notices = notificationRepository.findByRecipientOrderByNotificationIdAsc(application.getApplicant());
+        assertEquals(1, notices.size());
+        assertEquals(NotificationType.OFFER, notices.get(0).getType());
+        assertEquals(NotificationStatus.PENDING, notices.get(0).getStatus());
+        assertTrue(notices.get(0).getMessage().contains("Data Analyst"));
+        assertAudit(AuditAction.EXTEND_OFFER, AuditOutcome.DONE, application);
+    }
+
+    @Test
+    void extendOfferIsRefusedOutsideTheInterviewStageAndChangesNothing() {
+        for (ApplicationStatus stage : List.of(ApplicationStatus.SCREENING, ApplicationStatus.WITHDRAWN,
+                ApplicationStatus.REJECTED)) {
+            Application application = applicationAt(stage);
+
+            ApplicationActionRefusedException refused = assertThrows(ApplicationActionRefusedException.class,
+                    () -> service.extendOffer(RECRUITER, application.getApplicationId(), terms()));
+
+            assertEquals(stage, refused.getCurrentStage());
+            assertNull(application.getOffer());
+            assertEquals(stage, application.getApplicationStatus());
+            assertTrue(notificationRepository.findByRecipientOrderByNotificationIdAsc(application.getApplicant())
+                    .isEmpty());
+        }
+    }
+
+    @Test
+    void extendOfferIsRefusedWhenTheApplicationAlreadyHoldsAnOffer() {
+        Application application = applicationWithOffer(OfferStatus.PENDING, 1);
+
+        assertThrows(ApplicationActionRefusedException.class,
+                () -> service.extendOffer(RECRUITER, application.getApplicationId(), terms()));
+    }
+
+    @Test
+    void extendOfferIsRefusedWhenThePostingIsFilledOrClosed() {
+        JobPosting single = posting(organization, 1);
+        applicationIn(single, ApplicationStatus.HIRED);
+        Application filled = applicationIn(single, ApplicationStatus.INTERVIEW);
+        assertThrows(ApplicationActionRefusedException.class,
+                () -> service.extendOffer(RECRUITER, filled.getApplicationId(), terms()));
+
+        JobPosting closed = posting(organization, 3);
+        closed.setPostStatus(PostStatus.CLOSED);
+        Application late = applicationIn(closed, ApplicationStatus.INTERVIEW);
+        assertThrows(ApplicationActionRefusedException.class,
+                () -> service.extendOffer(RECRUITER, late.getApplicationId(), terms()));
+        assertNull(late.getOffer());
+    }
+
+    @Test
+    void extendOfferRejectsMissingOrInvalidFieldsAndChangesNothing() {
+        Application application = applicationAt(ApplicationStatus.INTERVIEW);
+        Long id = application.getApplicationId();
+        OfferTerms.Compensation pay = terms().compensation();
+        LocalDate deadline = today().plusDays(7);
+        LocalDate start = today().plusDays(30);
+        List<OfferTerms> bad = List.of(
+                new OfferTerms(null, pay, null, deadline),
+                new OfferTerms(start, null, null, deadline),
+                new OfferTerms(start, new OfferTerms.Compensation(null, "USD", OfferTerms.Period.YEARLY), null, deadline),
+                new OfferTerms(start, new OfferTerms.Compensation(BigDecimal.ZERO, "USD", OfferTerms.Period.YEARLY),
+                        null, deadline),
+                new OfferTerms(start, new OfferTerms.Compensation(new BigDecimal("1"), " ", OfferTerms.Period.YEARLY),
+                        null, deadline),
+                new OfferTerms(start, new OfferTerms.Compensation(new BigDecimal("1"), "USD", null), null, deadline),
+                new OfferTerms(start, pay, null, null),
+                new OfferTerms(start, pay, null, today()),
+                new OfferTerms(start, pay, null, today().minusDays(1)),
+                new OfferTerms(deadline, pay, null, deadline),
+                new OfferTerms(start, pay, "x".repeat(Offer.TERMS_LIMIT + 1), deadline));
+        for (OfferTerms terms : bad) {
+            assertThrows(OfferTermsInvalidException.class, () -> service.extendOffer(RECRUITER, id, terms), terms.toString());
+        }
+        assertNull(application.getOffer());
+        assertEquals(ApplicationStatus.INTERVIEW, application.getApplicationStatus());
+        assertTrue(notificationRepository.findByRecipientOrderByNotificationIdAsc(application.getApplicant()).isEmpty());
+    }
+
+    @Test
+    void extendOfferAnswersNotFoundForAnotherOrganization() {
+        Organization other = organizationRepository.save(new Organization("Other Org"));
+        Application foreign = applicationIn(posting(other, 1), ApplicationStatus.INTERVIEW);
+
+        assertThrows(ApplicationNotFoundException.class,
+                () -> service.extendOffer(RECRUITER, foreign.getApplicationId(), terms()));
+        assertNull(foreign.getOffer());
+        assertEquals(1, auditEntryRepository.findAll().stream()
+                .filter(entry -> entry.getOutcome() == AuditOutcome.NOT_FOUND).count());
+    }
+
+    @Test
+    void extendOfferRefusalIsAuditedAsStaleStage() {
+        Application application = applicationAt(ApplicationStatus.REJECTED);
+
+        assertThrows(ApplicationActionRefusedException.class,
+                () -> service.extendOffer(RECRUITER, application.getApplicationId(), terms()));
+
+        assertAudit(AuditAction.EXTEND_OFFER, AuditOutcome.STALE_STAGE, application);
+    }
+
     // ---- fixtures
+
+    private OfferTerms terms() {
+        return new OfferTerms(today().plusDays(30), new OfferTerms.Compensation(new BigDecimal("95000"), "USD",
+                OfferTerms.Period.YEARLY), "Hybrid", today().plusDays(7));
+    }
+
+    private void assertAudit(AuditAction action, AuditOutcome outcome, Application application) {
+        assertTrue(auditEntryRepository.findAll().stream().anyMatch(entry -> entry.getAction() == action
+                && entry.getOutcome() == outcome && entry.getTargetId().equals(application.getApplicationId())),
+                "audit " + action + " " + outcome);
+    }
 
     private LocalDate today() {
         return LocalDate.now(clock);

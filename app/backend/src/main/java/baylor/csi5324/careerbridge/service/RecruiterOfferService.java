@@ -9,8 +9,13 @@ import baylor.csi5324.careerbridge.model.InterviewOutcome;
 import baylor.csi5324.careerbridge.model.JobPosting;
 import baylor.csi5324.careerbridge.model.Offer;
 import baylor.csi5324.careerbridge.model.OfferStatus;
+import baylor.csi5324.careerbridge.model.NotificationType;
 import baylor.csi5324.careerbridge.model.Organization;
+import baylor.csi5324.careerbridge.model.PostStatus;
+import baylor.csi5324.careerbridge.model.Recruiter;
+import baylor.csi5324.careerbridge.model.StatusHistoryEntry;
 import baylor.csi5324.careerbridge.repository.ApplicationRepository;
+import baylor.csi5324.careerbridge.repository.RecruiterRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,6 +23,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 // UC-15 Extend Job Offer: the query behind steps 1-3, CO-15.1 extendOffer and CO-15.2 reviseOffer. Like the other
 // recruiter operations, an application of another organization is "not found" (BR-15) and every attempt and
@@ -30,13 +36,19 @@ public class RecruiterOfferService {
 
     private final RecruiterOrganization recruiterOrganization;
     private final ApplicationRepository applicationRepository;
+    private final RecruiterRepository recruiterRepository;
+    private final NotificationService notificationService;
     private final AuditLog auditLog;
     private final Clock clock;
 
     public RecruiterOfferService(RecruiterOrganization recruiterOrganization,
-                                 ApplicationRepository applicationRepository, AuditLog auditLog, Clock clock) {
+                                 ApplicationRepository applicationRepository,
+                                 RecruiterRepository recruiterRepository, NotificationService notificationService,
+                                 AuditLog auditLog, Clock clock) {
         this.recruiterOrganization = recruiterOrganization;
         this.applicationRepository = applicationRepository;
+        this.recruiterRepository = recruiterRepository;
+        this.notificationService = notificationService;
         this.auditLog = auditLog;
         this.clock = clock;
     }
@@ -74,6 +86,104 @@ public class RecruiterOfferService {
         return new OfferStart(applicationId, revising ? OfferStart.Mode.REVISE : OfferStart.Mode.EXTEND,
                 posting.getTitle(), posting.getNumberOfOpenings(), accepted, outstanding, List.copyOf(warnings),
                 current, today(posting.getOrganization()).plusDays(DEFAULT_DEADLINE_DAYS));
+    }
+
+    // CO-15.1. The row is locked before the stage is read, as the other recruiter actions do, so an extension
+    // and a withdrawal at once are decided one after the other (extension 5b).
+    @Transactional
+    public OfferedApplication extendOffer(String recruiterEmail, Long applicationId, OfferTerms terms) {
+        Application application = lockOwnApplication(recruiterEmail, applicationId, AuditAction.EXTEND_OFFER);
+        ApplicationStatus stage = application.getApplicationStatus();
+        if (stage != ApplicationStatus.INTERVIEW) {
+            throw staleStage(recruiterEmail, AuditAction.EXTEND_OFFER, applicationId,
+                    new ApplicationActionRefusedException(stage, "This application is at the " + stage.getLabel()
+                            + " stage. An offer is extended at the Interview stage."));
+        }
+        JobPosting posting = application.getJobPosting();
+        requireOpening(recruiterEmail, AuditAction.EXTEND_OFFER, application);
+        CleanTerms clean = clean(terms, today(posting.getOrganization()));
+
+        Recruiter recruiter = recruiterRepository.findByEmailIgnoreCase(recruiterEmail).orElseThrow();
+        LocalDate today = today(posting.getOrganization());
+        Offer offer = new Offer(application, today, clean.startDate(), clean.salary(), clean.otherTerms(),
+                clean.deadline(), null);
+        application.setOffer(offer);
+        application.setApplicationStatus(ApplicationStatus.OFFER);
+        application.getStatusHistory().add(StatusHistoryEntry.advancedBy(ApplicationStatus.OFFER, today, recruiter, null));
+        auditLog.done(recruiterEmail, AuditAction.EXTEND_OFFER, AuditTarget.APPLICATION, applicationId,
+                clean.salary() + ", respond by " + clean.deadline());
+        notificationService.notify(application.getApplicant(), NotificationType.OFFER,
+                "You have an offer for " + posting.getTitle() + " at " + posting.getOrganization().getName() + ": "
+                        + clean.salary() + ", starting " + clean.startDate() + ". Respond by " + clean.deadline() + ".");
+        return offered(application);
+    }
+
+    // The recruiters of the history are read here, while the session is open: the response is written after it
+    private OfferedApplication offered(Application application) {
+        applicationRepository.withHistoryRecruiters(application);
+        applicationRepository.withInterviews(application);
+        return new OfferedApplication(new ApplicationReview(application.getApplicationId(),
+                application.getJobPosting().getJobPostId(), application.getJobPosting().getTitle(),
+                application.getApplicant().getFirstName() + " " + application.getApplicant().getLastName(),
+                application.getApplicationStatus(), application.getApplicant(), application.getResumeSnapshot(),
+                List.copyOf(application.getStatusHistory()), List.copyOf(application.getInterviews())),
+                application.getOffer());
+    }
+
+    // Extension 5b: the posting closed or filled since the form was shown. Offers still waiting for an answer do
+    // not count: one of them may be declined.
+    private void requireOpening(String recruiterEmail, AuditAction action, Application application) {
+        JobPosting posting = application.getJobPosting();
+        long accepted = applicationRepository.countByJobPostingAndApplicationStatus(posting, ApplicationStatus.HIRED);
+        if (posting.getPostStatus() == PostStatus.CLOSED || accepted >= posting.getNumberOfOpenings()) {
+            throw staleStage(recruiterEmail, action, application.getApplicationId(),
+                    new ApplicationActionRefusedException(application.getApplicationStatus(),
+                            "This posting is " + (posting.getPostStatus() == PostStatus.CLOSED ? "closed" : "filled")
+                                    + " and takes no more offers."));
+        }
+    }
+
+    // Extension 5a
+    private static CleanTerms clean(OfferTerms terms, LocalDate today) {
+        if (terms == null || terms.startDate() == null) {
+            throw new OfferTermsInvalidException("Give the start date.");
+        }
+        OfferTerms.Compensation pay = terms.compensation();
+        if (pay == null || pay.amount() == null || pay.amount().signum() <= 0) {
+            throw new OfferTermsInvalidException("Give the compensation as an amount above zero.");
+        }
+        if (pay.currency() == null || pay.currency().isBlank()) {
+            throw new OfferTermsInvalidException("Give the currency of the compensation.");
+        }
+        if (pay.period() == null) {
+            throw new OfferTermsInvalidException("Choose whether the compensation is yearly, monthly or hourly.");
+        }
+        if (terms.responseDeadline() == null) {
+            throw new OfferTermsInvalidException("Give the response deadline.");
+        }
+        if (!terms.responseDeadline().isAfter(today)) {
+            throw new OfferTermsInvalidException("The response deadline must be a future date.");
+        }
+        if (!terms.startDate().isAfter(terms.responseDeadline())) {
+            throw new OfferTermsInvalidException("The start date must be after the response deadline.");
+        }
+        String other = terms.otherTerms() == null || terms.otherTerms().isBlank() ? null : terms.otherTerms().strip();
+        if (other != null && other.length() > Offer.TERMS_LIMIT) {
+            throw new OfferTermsInvalidException("The other terms are longer than " + Offer.TERMS_LIMIT + " characters.");
+        }
+        String amount = pay.amount().stripTrailingZeros().scale() < 0 ? pay.amount().toBigInteger().toString()
+                : pay.amount().toPlainString();
+        String salary = amount + " " + pay.currency().strip().toUpperCase(Locale.ROOT) + " / " + pay.period().getUnit();
+        return new CleanTerms(terms.startDate(), salary, other, terms.responseDeadline());
+    }
+
+    private record CleanTerms(LocalDate startDate, String salary, String otherTerms, LocalDate deadline) {
+    }
+
+    private Application lockOwnApplication(String recruiterEmail, Long applicationId, AuditAction action) {
+        return applicationRepository.findByIdForUpdate(applicationId)
+                .filter(found -> actsFor(recruiterEmail, found.getJobPosting().getOrganization()))
+                .orElseThrow(() -> notFound(recruiterEmail, action, applicationId));
     }
 
     private static boolean holdsUnansweredOffer(Application application) {
