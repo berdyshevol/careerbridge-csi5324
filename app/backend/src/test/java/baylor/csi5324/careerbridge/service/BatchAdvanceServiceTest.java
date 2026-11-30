@@ -90,7 +90,7 @@ class BatchAdvanceServiceTest {
         ours = organizationRepository.save(new Organization("Review Test Org"));
         Recruiter riley = recruiterRepository.findByEmailIgnoreCase(RECRUITER).orElseThrow();
         membership = membershipRepository.save(new OrganizationMembership(riley, ours, MembershipStatus.ACTIVE,
-                MembershipRequestType.NEW_RECRUITER_EXISTING_ORGANIZATION, Instant.now()));
+                MembershipRequestType.NEW_RECRUITER_EXISTING_ORGANIZATION, Instant.EPOCH));
         posting = posting(ours);
         first = application(posting, ApplicationStatus.APPLIED);
         second = application(posting, ApplicationStatus.APPLIED);
@@ -169,6 +169,7 @@ class BatchAdvanceServiceTest {
             assertEquals(ApplicationStatus.INTERVIEW, applicationRepository
                     .findById(interviewing.getApplicationId()).orElseThrow().getApplicationStatus());
         } finally {
+            auditEntries.deleteAll(entriesOf(interviewing.getApplicationId()));
             applicationRepository.deleteById(interviewing.getApplicationId());
             applicantRepository.deleteById(interviewing.getApplicant().getUserId());
         }
