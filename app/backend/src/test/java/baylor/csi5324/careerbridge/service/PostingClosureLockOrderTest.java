@@ -156,9 +156,9 @@ class PostingClosureLockOrderTest {
         Application secondApp = saveApplication(second, posting);
 
         ExecutorService pool = Executors.newFixedThreadPool(3);
+        CountDownLatch release = new CountDownLatch(1);
         try {
             CountDownLatch holderHoldsPosting = new CountDownLatch(1);
-            CountDownLatch release = new CountDownLatch(1);
             AtomicInteger holderPid = new AtomicInteger();
             TransactionTemplate tx = new TransactionTemplate(transactionManager);
             Future<?> holder = pool.submit(() -> tx.executeWithoutResult(status -> {
@@ -190,7 +190,10 @@ class PostingClosureLockOrderTest {
             assertEquals(PostStatus.CLOSED,
                     jobPostingRepository.findById(posting.getJobPostId()).orElseThrow().getPostStatus());
         } finally {
+            release.countDown();
             pool.shutdownNow();
+            // Deleting while a call is still running can deadlock with it and hide the failure that stopped the test
+            pool.awaitTermination(30, TimeUnit.SECONDS);
             applicationRepository.deleteAllById(List.of(firstApp.getApplicationId(), secondApp.getApplicationId()));
             jobPostingRepository.deleteById(posting.getJobPostId());
             organizationRepository.deleteById(org.getOrganizationId());
@@ -229,8 +232,14 @@ class PostingClosureLockOrderTest {
     private void awaitBlockedBy(int holderPid, int waiters, Future<?>... callers) throws Exception {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
         while (System.nanoTime() < deadline) {
+            // Callers queueing for one row lock do not all wait on the holder: the first waits on it and each
+            // later one on the caller ahead, so the sessions are counted along the chain
             Integer blocked = jdbc.queryForObject(
-                    "SELECT count(*) FROM pg_stat_activity WHERE ? = ANY (pg_blocking_pids(pid))",
+                    "WITH RECURSIVE waiting(pid) AS ("
+                            + " SELECT pid FROM pg_stat_activity WHERE ? = ANY (pg_blocking_pids(pid))"
+                            + " UNION"
+                            + " SELECT a.pid FROM pg_stat_activity a JOIN waiting w ON w.pid = ANY (pg_blocking_pids(a.pid)))"
+                            + " SELECT count(*) FROM waiting",
                     Integer.class, holderPid);
             if (blocked != null && blocked >= waiters) {
                 return;
