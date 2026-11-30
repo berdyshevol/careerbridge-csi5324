@@ -119,7 +119,7 @@ class PostingClosureLockOrderTest {
             // Only now does the closing query hold what it is going to hold: on the fixed code nothing yet and it
             // waits for the lower row, on the old code the higher row and it waits for the lower one. The holder
             // then asks for the higher row: it is free on the fixed code and held on the old, a deadlock
-            awaitBlockedBy(holderPid.get(), accept);
+            awaitBlockedBy(holderPid.get(), 1, accept);
             acceptIsBlocked.countDown();
 
             accept.get(30, TimeUnit.SECONDS);
@@ -137,6 +137,73 @@ class PostingClosureLockOrderTest {
             jobPostingRepository.deleteAllById(List.of(posting.getJobPostId(), otherPosting.getJobPostId()));
             organizationRepository.deleteById(org.getOrganizationId());
             applicantRepository.deleteAllById(List.of(winner.getUserId(), low.getUserId(), high.getUserId()));
+        }
+    }
+
+    // Both acceptances must queue on the posting lock before touching their own application. If an application is
+    // locked first, each waits for the posting while holding the row the other's closing needs, and they deadlock
+    // once the holder lets go. Starting them together and hoping they overlap would not show that every time
+    @Test
+    @Timeout(60)
+    void concurrentAcceptancesQueueOnThePostingLockAndTheSecondIsRefused() throws Exception {
+        assumeTrue(onPostgresql(), "needs pg_stat_activity and pg_blocking_pids");
+        String suffix = String.valueOf(System.nanoTime());
+        Organization org = organizationRepository.save(new Organization("Two Winners Org " + suffix));
+        JobPosting posting = savePosting(org, "Two Winners Role " + suffix);
+        Applicant first = saveApplicant("first-" + suffix + "@example.com");
+        Applicant second = saveApplicant("second-" + suffix + "@example.com");
+        Application firstApp = saveApplication(first, posting);
+        Application secondApp = saveApplication(second, posting);
+
+        ExecutorService pool = Executors.newFixedThreadPool(3);
+        try {
+            CountDownLatch holderHoldsPosting = new CountDownLatch(1);
+            CountDownLatch release = new CountDownLatch(1);
+            AtomicInteger holderPid = new AtomicInteger();
+            TransactionTemplate tx = new TransactionTemplate(transactionManager);
+            Future<?> holder = pool.submit(() -> tx.executeWithoutResult(status -> {
+                jobPostingRepository.findByIdForUpdate(posting.getJobPostId()).orElseThrow();
+                holderPid.set(jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class));
+                holderHoldsPosting.countDown();
+                awaitUninterruptibly(release);
+            }));
+            holderHoldsPosting.await();
+            Future<Boolean> acceptFirst = pool.submit(() -> accepts(firstApp, first));
+            Future<Boolean> acceptSecond = pool.submit(() -> accepts(secondApp, second));
+
+            awaitBlockedBy(holderPid.get(), 2, acceptFirst, acceptSecond);
+            release.countDown();
+
+            holder.get(30, TimeUnit.SECONDS);
+            boolean firstAccepted = acceptFirst.get(30, TimeUnit.SECONDS);
+            boolean secondAccepted = acceptSecond.get(30, TimeUnit.SECONDS);
+
+            assertEquals(1, (firstAccepted ? 1 : 0) + (secondAccepted ? 1 : 0));
+            Application winnerApp = applicationRepository
+                    .findWithDetailsByApplicationId((firstAccepted ? firstApp : secondApp).getApplicationId())
+                    .orElseThrow();
+            Application loserApp = applicationRepository
+                    .findWithDetailsByApplicationId((firstAccepted ? secondApp : firstApp).getApplicationId())
+                    .orElseThrow();
+            assertEquals(ApplicationStatus.HIRED, winnerApp.getApplicationStatus());
+            assertEquals(ApplicationStatus.REJECTED, loserApp.getApplicationStatus());
+            assertEquals(PostStatus.CLOSED,
+                    jobPostingRepository.findById(posting.getJobPostId()).orElseThrow().getPostStatus());
+        } finally {
+            pool.shutdownNow();
+            applicationRepository.deleteAllById(List.of(firstApp.getApplicationId(), secondApp.getApplicationId()));
+            jobPostingRepository.deleteById(posting.getJobPostId());
+            organizationRepository.deleteById(org.getOrganizationId());
+            applicantRepository.deleteAllById(List.of(first.getUserId(), second.getUserId()));
+        }
+    }
+
+    private boolean accepts(Application application, Applicant applicant) {
+        try {
+            applicationService.acceptOffer(application.getApplicationId(), applicant.getEmail(), 1);
+            return true;
+        } catch (ApplicationActionRefusedException refused) {
+            return false;
         }
     }
 
@@ -159,22 +226,24 @@ class PostingClosureLockOrderTest {
         }
     }
 
-    private void awaitBlockedBy(int holderPid, Future<?> accept) throws Exception {
+    private void awaitBlockedBy(int holderPid, int waiters, Future<?>... callers) throws Exception {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
         while (System.nanoTime() < deadline) {
             Integer blocked = jdbc.queryForObject(
                     "SELECT count(*) FROM pg_stat_activity WHERE ? = ANY (pg_blocking_pids(pid))",
                     Integer.class, holderPid);
-            if (blocked != null && blocked > 0) {
+            if (blocked != null && blocked >= waiters) {
                 return;
             }
-            if (accept.isDone()) {
-                accept.get();
-                fail("The accept finished without waiting for the held row");
+            for (Future<?> caller : callers) {
+                if (caller.isDone()) {
+                    caller.get();
+                    fail("A call finished without waiting for the lock the holder keeps");
+                }
             }
             Thread.sleep(20);
         }
-        fail("The accept never waited for the row the holder keeps");
+        fail("Fewer than " + waiters + " calls waited for the lock the holder keeps");
     }
 
     private static void awaitUninterruptibly(CountDownLatch latch) {
