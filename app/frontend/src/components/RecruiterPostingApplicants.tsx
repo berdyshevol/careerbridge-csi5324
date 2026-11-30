@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
+  advanceApplications,
   RecruiterNotFound,
   SessionEnded,
   viewPostingApplicants,
   type PostingApplicant,
   type PostingApplicants,
 } from "@/lib/api";
-import { STAGES, type Stage } from "@/lib/stages";
+import { NEXT_STAGE, STAGES, type Stage } from "@/lib/stages";
 import AccessNotice from "./AccessNotice";
 import BackLink from "./BackLink";
 import EmptyState from "./EmptyState";
@@ -22,6 +23,11 @@ export default function RecruiterPostingApplicants({ token, postingId }: { token
   const [posting, setPosting] = useState<PostingApplicants | null>(null);
   // Until the recruiter picks one, the first stage that has applicants, so the page never opens on an empty list
   const [chosen, setChosen] = useState<Stage | null>(null);
+  // The applications chosen to move together, all at the stage shown
+  const [chosenIds, setChosenIds] = useState<number[]>([]);
+  const [moving, setMoving] = useState(false);
+  // The applicants the last move could not move, by name
+  const [notMoved, setNotMoved] = useState<string[]>([]);
   const [ended, setEnded] = useState(false);
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState("");
@@ -71,6 +77,45 @@ export default function RecruiterPostingApplicants({ token, postingId }: { token
   ) as Record<Stage, PostingApplicant[]>;
   const counts = Object.fromEntries(STAGES.map((name) => [name, byStage[name].length])) as Record<Stage, number>;
   const stage = chosen ?? STAGES.find((name) => byStage[name].length > 0) ?? "Applied";
+  const next = NEXT_STAGE[stage];
+
+  function showStage(name: Stage) {
+    setChosen(name);
+    setChosenIds([]);
+    setNotMoved([]);
+  }
+
+  async function moveChosen() {
+    if (!posting || !next) {
+      return;
+    }
+    setMoving(true);
+    setError("");
+    try {
+      const results = await advanceApplications(
+        token,
+        chosenIds.map((applicationId) => ({ applicationId, fromStage: stage })),
+      );
+      const names = new Map(posting.applicants.map((applicant) => [applicant.applicationId, applicant.name]));
+      setNotMoved(results.filter((result) => !result.moved).map((result) => names.get(result.applicationId) ?? "an application"));
+      setChosenIds([]);
+      setPosting(await viewPostingApplicants(token, postingId));
+    } catch (err) {
+      if (err instanceof SessionEnded) {
+        setEnded(true);
+      } else {
+        setError("The applications could not be moved. Try again in a moment.");
+      }
+    } finally {
+      setMoving(false);
+    }
+  }
+
+  function toggle(applicationId: number) {
+    setChosenIds((ids) =>
+      ids.includes(applicationId) ? ids.filter((id) => id !== applicationId) : [...ids, applicationId],
+    );
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -90,13 +135,29 @@ export default function RecruiterPostingApplicants({ token, postingId }: { token
           ) : (
             <section aria-label="Applicants by stage" className="flex flex-col gap-4">
               <h2 className="font-display text-xl font-semibold">Applicants</h2>
-              <StageBar counts={counts} selected={stage} onSelect={setChosen} />
+              <StageBar counts={counts} selected={stage} onSelect={showStage} />
+              {next && chosenIds.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-secondary px-3.5 py-2.5 text-secondary-content">
+                  <button type="button" className="btn btn-primary btn-sm" disabled={moving} onClick={moveChosen}>
+                    Move {chosenIds.length} to {next}
+                  </button>
+                </div>
+              )}
               <ul className="flex flex-col gap-2">
                 {byStage[stage].map((applicant) => (
                   <li
                     key={applicant.applicationId}
                     className="flex items-center gap-4 rounded-xl border border-base-300 bg-base-100 px-4 py-3 shadow-lift"
                   >
+                    {next && (
+                      <input
+                        type="checkbox"
+                        className="checkbox checkbox-primary checkbox-sm"
+                        aria-label={`Choose ${applicant.name}`}
+                        checked={chosenIds.includes(applicant.applicationId)}
+                        onChange={() => toggle(applicant.applicationId)}
+                      />
+                    )}
                     <p className="min-w-0 grow font-semibold">{applicant.name}</p>
                     <Link
                       href={`/recruiter/applications/${applicant.applicationId}`}
@@ -108,6 +169,11 @@ export default function RecruiterPostingApplicants({ token, postingId }: { token
                   </li>
                 ))}
               </ul>
+              {notMoved.length > 0 && (
+                <p role="status" className="alert alert-warning">
+                  Could not move: {notMoved.join(", ")}.
+                </p>
+              )}
             </section>
           )}
         </>

@@ -1021,6 +1021,38 @@ export async function advanceApplication(
   return mapReview(await recruiterRead<RawApplicationReview>(response, (answer) => answer.json()));
 }
 
+// One application's result of advancing several together: the stage it is at now, and why it was not moved
+export type AdvanceResult = {
+  applicationId: number;
+  moved: boolean;
+  stage: ApplicationStage | null;
+  reason: string | null;
+};
+
+// UC-14 extension 5d, CO-14.2 for several: each application is moved or refused on its own, so a 200 holds a
+// result for every one of them
+export async function advanceApplications(
+  token: string,
+  items: { applicationId: number; fromStage: ApplicationStage }[],
+): Promise<AdvanceResult[]> {
+  const response = await backendFetch("/api/recruiter/applications/advance", {
+    method: "POST",
+    headers: { ...bearer(token), "Content-Type": "application/json" },
+    body: JSON.stringify({
+      items: items.map((item) => ({ applicationId: item.applicationId, fromStage: item.fromStage.toUpperCase() })),
+    }),
+  });
+  const answer = await recruiterRead<{
+    results: { applicationId: number; moved: boolean; stage?: string; reason?: string }[];
+  }>(response, (body) => body.json());
+  return answer.results.map((result) => ({
+    applicationId: result.applicationId,
+    moved: result.moved,
+    stage: result.stage ? stageLabel(result.stage) : null,
+    reason: result.reason ?? null,
+  }));
+}
+
 // A18: the reasons a recruiter may give; the backend refuses any other
 export const REJECTION_REASONS = [
   "Does not meet the requirements",

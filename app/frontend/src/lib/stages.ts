@@ -8,3 +8,9 @@ export const isActiveStage = (stage: string) => (STAGES as readonly string[]).in
 const CLOSED_STAGES = ["Hired", "Rejected", "Withdrawn", "Offer Declined"] as const;
 export const ALL_STAGES = [...STAGES, ...CLOSED_STAGES] as const;
 export type ApplicationStage = (typeof ALL_STAGES)[number];
+
+// The pipeline is fixed (BR-8): from Interview the next step is an offer or a rejection, which other tickets build
+export const NEXT_STAGE: Partial<Record<ApplicationStage, "Screening" | "Interview">> = {
+  Applied: "Screening",
+  Screening: "Interview",
+};

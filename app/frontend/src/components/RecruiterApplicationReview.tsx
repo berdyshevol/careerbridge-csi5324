@@ -26,7 +26,7 @@ import RecordOutcomeDialog from "./RecordOutcomeDialog";
 import RejectApplicationDialog from "./RejectApplicationDialog";
 import StageTimeline from "./StageTimeline";
 import { StageBadge } from "./StageBadge";
-import { isActiveStage } from "@/lib/stages";
+import { isActiveStage, NEXT_STAGE } from "@/lib/stages";
 
 function fileSize(bytes: number): string {
   return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
@@ -35,12 +35,6 @@ function fileSize(bytes: number): string {
 const card = "flex flex-col gap-3 rounded-2xl border border-base-300 bg-base-100 p-5";
 
 type DialogKind = "advance" | "reject" | "interview" | "outcome";
-
-// The pipeline is fixed (BR-8): from Interview the next step is an offer or a rejection, which other tickets build
-const NEXT_STAGE: Partial<Record<ApplicationReview["stage"], "Screening" | "Interview">> = {
-  Applied: "Screening",
-  Screening: "Interview",
-};
 
 // UC-14 steps 3-7: one application as the recruiter reviews it, and moves it to the next stage. Nothing here
 // comes from the applicant's other applications (BR-15).
