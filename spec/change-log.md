@@ -15,7 +15,7 @@ The main functional, non-functional and documentation changes of each iteration,
 **Non-functional changes**
 
 - Non-functional requirements defined for every use case (section 3.2).
-- JavaScript on Node.js chosen as the platform (section 2.2).
+- JavaScript on Node.js chosen as the platform (section 2.2 of that document, replaced in Iteration II).
 
 **Documentation changes**
 

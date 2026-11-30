@@ -2,9 +2,9 @@
 
 Paths in the list are relative to the list. Relative images in each file are made absolute, so they
 still resolve once the files are joined somewhere else. A relative link would open only on the
-computer that built the PDF: one to a file of the list keeps its text, any other goes to GitHub. A second output holds
-only what follows the list's TOC line: the table of contents lists that part, not the cover. A
-third output is the CSS of the list's watermark, empty when it has none.
+computer that built the PDF: one to a file of the list keeps its text, any other goes to
+GitHub. A second output holds only what follows the list's TOC line: the table of contents lists
+that part, not the cover. A third output is the CSS of the list's watermark, empty when it has none.
 """
 import html
 import pathlib

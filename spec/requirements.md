@@ -470,7 +470,7 @@ Writing the use cases raised further questions for the customer. Table 3 lists t
 
 ### 3.4 Traceability Matrix
 
-Table 4 traces each functional requirement to the use-case steps it cites, the SSD message that carries it out and that message's operation contract (section 4.3). Query messages change nothing, so they have no contract. "None" marks an extension that has no system operation in its SSD, and so no contract.
+Table 4 traces each functional requirement to the use-case steps it cites, the SSD message that carries it out and that message's operation contract. Query messages change nothing, so they have no contract. "None" marks an extension that has no system operation in its SSD, and so no contract.
 
 **Table 4: Functional requirements to use-case steps, SSD messages and operation contracts**
 
