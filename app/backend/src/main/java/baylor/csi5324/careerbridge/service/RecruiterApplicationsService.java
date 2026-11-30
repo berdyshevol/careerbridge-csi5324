@@ -112,7 +112,8 @@ public class RecruiterApplicationsService {
         } catch (ApplicationActionRefusedException | StageNoteTooLongException refusal) {
             throw refusedByRules(recruiterEmail, AuditAction.ADVANCE, applicationId, refusal,
                     refusal instanceof StageNoteTooLongException
-                            ? "The note is longer than " + StatusHistoryEntry.NOTE_LIMIT + " characters"
+                            ? "Cannot advance from " + current.getLabel() + ": the note is longer than "
+                                    + StatusHistoryEntry.NOTE_LIMIT + " characters"
                             : "Cannot advance from " + current.getLabel());
         }
 

@@ -353,7 +353,8 @@ class RecruiterAuditLogTest {
         AuditEntry entry = onlyEntry(AuditTarget.APPLICATION, id);
         assertEquals(AuditAction.ADVANCE, entry.getAction());
         assertEquals(AuditOutcome.REFUSED, entry.getOutcome());
-        assertEquals("The note is longer than " + StatusHistoryEntry.NOTE_LIMIT + " characters", entry.getDetail());
+        assertEquals("Cannot advance from Applied: the note is longer than " + StatusHistoryEntry.NOTE_LIMIT
+                + " characters", entry.getDetail());
         assertEquals(ApplicationStatus.APPLIED,
                 applicationRepository.findById(id).orElseThrow().getApplicationStatus());
     }

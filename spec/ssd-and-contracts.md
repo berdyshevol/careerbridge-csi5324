@@ -214,9 +214,9 @@ listPostings() is a query that changes nothing, so it has no contract. At step 3
 
 - The request does not say which stage the Recruiter saw at step 3 (_fromStage_): no postcondition holds, so a repeated request cannot move an application twice. A move from a stage the Application has since left is extension 6a, below.
 
-- The _note_ is longer than 1000 characters: no postcondition holds.
+- The _note_ is longer than 1000 characters: no postcondition holds except an AuditEntry with the _outcome_ Refused and the stage the Recruiter saw (NFR-UC14.4). The note is not stored in it.
 
-- The move would skip or reverse a stage (extension 5b), or the application is at the Interview stage, where the next step is an offer (UC-15) or a rejection (extension 5c): no postcondition holds.
+- The move would skip or reverse a stage (extension 5b), or the application is at the Interview stage, where the next step is an offer (UC-15) or a rejection (extension 5c): no postcondition holds except an AuditEntry with the _outcome_ Refused and the stage the Recruiter saw (NFR-UC14.4).
 
 - The application was withdrawn, rejected or moved since step 3 (extension 6a): no postcondition holds except an AuditEntry with the _outcome_ Stale stage; the current stage is shown.
 
