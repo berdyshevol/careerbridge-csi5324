@@ -317,7 +317,7 @@ startOffer(applicationId) only presents the offer form, or the current terms of 
 
 #### CO-15.2: reviseOffer
 
-**Operation:** reviseOffer(applicationId, offerTerms)
+**Operation:** reviseOffer(applicationId, offerTerms, expectedRevision)
 
 **Cross-references:** UC-15 extension 1b; extensions 5a, 5b, 7a; FR-UC15.7, FR-UC15.9
 
@@ -325,7 +325,7 @@ startOffer(applicationId) only presents the offer form, or the current terms of 
 
 **Postconditions:**
 
-- The Offer's _salary_ and _expirationDate_ became the values in offerTerms.
+- The Offer's _startDate_, _salary_, _terms_ and _expirationDate_ became the values in offerTerms, and its _revision_ rose by one.
 
 - The Application's _statusHistory_ gained an entry recording the revision, with the current date and the Recruiter.
 
@@ -337,7 +337,7 @@ startOffer(applicationId) only presents the offer form, or the current terms of 
 
 - A field is missing or invalid (extension 5a): no postcondition holds.
 
-- Since step 1, the application was withdrawn or rejected, the applicant answered the offer, or the posting was filled (extension 5b): no postcondition holds; the current status is shown.
+- Since step 1, the application was withdrawn or rejected, the applicant answered the offer, the offer was revised by someone else (its _revision_ is no longer expectedRevision), or the posting was closed (extension 5b): no postcondition holds; the current status is shown.
 
 - The Notification Service is unavailable (extension 7a): the postconditions still hold, and each Notification keeps _status_ Pending until the service accepts it.
 

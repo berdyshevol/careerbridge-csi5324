@@ -148,9 +148,9 @@ function OfferEditor({
   const [acknowledged, setAcknowledged] = useState(form.warnings.length === 0);
   const [startDate, setStartDate] = useState(current?.startDate ?? "");
   const [deadline, setDeadline] = useState(current?.responseDeadline ?? form.defaultResponseDeadline);
-  const [amount, setAmount] = useState(current ? String(current.compensation.amount) : "");
-  const [currency, setCurrency] = useState(current?.compensation.currency ?? "USD");
-  const [period, setPeriod] = useState<string>(current?.compensation.period ?? "YEARLY");
+  const [amount, setAmount] = useState(current ? String(current.compensation?.amount ?? "") : "");
+  const [currency, setCurrency] = useState(current?.compensation?.currency ?? "USD");
+  const [period, setPeriod] = useState<string>(current?.compensation?.period ?? "YEARLY");
   const [otherTerms, setOtherTerms] = useState(current?.otherTerms ?? "");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [confirming, setConfirming] = useState(false);
@@ -165,6 +165,8 @@ function OfferEditor({
     otherTerms: otherTerms.trim() || null,
     responseDeadline: deadline,
   };
+  // The offer's pay could not be read back into amount, currency and period, so the recruiter enters it again
+  const unreadablePay = revising && current?.compensation === null && !!current.compensationText;
   const name = review.applicantName;
   const verb = revising ? "Revise" : "Extend";
 
@@ -319,6 +321,7 @@ function OfferEditor({
                   step="any"
                   value={amount}
                   error={fieldErrors.amount}
+                  hint={unreadablePay ? `The current pay is saved as "${current?.compensationText}". Enter it again.` : undefined}
                   onChange={(event) => setAmount(event.target.value)}
                 />
                 <SelectField id="offer-currency" label="Currency" value={currency} onChange={(event) => setCurrency(event.target.value)}>
