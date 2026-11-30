@@ -17,6 +17,7 @@ import baylor.csi5324.careerbridge.model.OrganizationMembership;
 import baylor.csi5324.careerbridge.model.PostStatus;
 import baylor.csi5324.careerbridge.model.Recruiter;
 import baylor.csi5324.careerbridge.model.ResumeSnapshot;
+import baylor.csi5324.careerbridge.model.StatusHistoryEntry;
 import baylor.csi5324.careerbridge.repository.ApplicantRepository;
 import baylor.csi5324.careerbridge.repository.ApplicationRepository;
 import baylor.csi5324.careerbridge.repository.AuditEntryRepository;
@@ -320,6 +321,41 @@ class RecruiterAuditLogTest {
         assertEquals(List.of(AuditOutcome.STALE_STAGE),
                 entries.stream().map(AuditEntry::getOutcome).distinct().toList());
         assertEquals("At Applied", entries.get(0).getDetail());
+    }
+
+    // SCRUM-291: a refused advance is on record too, though it is not a stale one (the recruiter saw the stage)
+    @Test
+    void advancingFromAStageWithNoNextStageIsRefusedAndLogged() {
+        Long id = ourApplication.getApplicationId();
+        ourApplication.setApplicationStatus(ApplicationStatus.INTERVIEW);
+        applicationRepository.save(ourApplication);
+
+        assertThrows(ApplicationActionRefusedException.class,
+                () -> service.advanceApplication(RECRUITER, id, ApplicationStatus.INTERVIEW, null));
+
+        AuditEntry entry = onlyEntry(AuditTarget.APPLICATION, id);
+        assertEquals(AuditAction.ADVANCE, entry.getAction());
+        assertEquals(AuditOutcome.REFUSED, entry.getOutcome());
+        assertEquals("Cannot advance from Interview", entry.getDetail());
+        assertEquals(RECRUITER, entry.getRecruiter().getEmail());
+        assertEquals(ApplicationStatus.INTERVIEW,
+                applicationRepository.findById(id).orElseThrow().getApplicationStatus());
+    }
+
+    @Test
+    void advancingWithANoteThatIsTooLongIsRefusedAndLoggedWithoutTheNote() {
+        Long id = ourApplication.getApplicationId();
+        String note = "x".repeat(StatusHistoryEntry.NOTE_LIMIT + 1);
+
+        assertThrows(StageNoteTooLongException.class,
+                () -> service.advanceApplication(RECRUITER, id, ApplicationStatus.APPLIED, note));
+
+        AuditEntry entry = onlyEntry(AuditTarget.APPLICATION, id);
+        assertEquals(AuditAction.ADVANCE, entry.getAction());
+        assertEquals(AuditOutcome.REFUSED, entry.getOutcome());
+        assertEquals("The note is longer than " + StatusHistoryEntry.NOTE_LIMIT + " characters", entry.getDetail());
+        assertEquals(ApplicationStatus.APPLIED,
+                applicationRepository.findById(id).orElseThrow().getApplicationStatus());
     }
 
     private List<AuditEntry> entriesOf(AuditTarget type, Long id) {

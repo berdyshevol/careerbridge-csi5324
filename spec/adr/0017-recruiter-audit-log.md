@@ -29,7 +29,10 @@ capturing the output.
    that does not exist, both `NOT_FOUND`) and FR-UC14.10 (an application no longer at the stage the
    recruiter saw, `STALE_STAGE`), for all seven recruiter operations; and every advance, rejection,
    recorded interview and recorded outcome. **Not written:** a successful read, which changes nothing,
-   and a refusal for invalid input (a note too long, a third round), which reveals nothing either.
+   and a refusal for invalid input (a third round), which reveals nothing either. **Amended
+   (SCRUM-291):** the two refusals of an advance, an application at a stage with no next one and a
+   note too long, are written with the outcome `REFUSED` (migration V9) and a detail that says which,
+   never the note itself; the attempt to advance is audited whole.
 4. **The history stays as it is.** `StatusHistoryEntry` is what the applicant sees; the audit log is
    for the organization and the administrator, and no screen reads it yet.
 
