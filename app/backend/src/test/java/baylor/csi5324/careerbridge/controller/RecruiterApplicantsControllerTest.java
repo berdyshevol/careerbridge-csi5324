@@ -10,6 +10,7 @@ import baylor.csi5324.careerbridge.model.StatusHistoryEntry;
 import baylor.csi5324.careerbridge.service.ApplicationActionRefusedException;
 import baylor.csi5324.careerbridge.service.ApplicationNotFoundException;
 import baylor.csi5324.careerbridge.service.ApplicationReview;
+import baylor.csi5324.careerbridge.service.BatchAdvance;
 import baylor.csi5324.careerbridge.service.InterviewDetails;
 import baylor.csi5324.careerbridge.service.InterviewDetailsInvalidException;
 import baylor.csi5324.careerbridge.service.InterviewNotFoundException;
@@ -19,6 +20,8 @@ import baylor.csi5324.careerbridge.service.RecruiterApplicationsService;
 import baylor.csi5324.careerbridge.service.RejectionReasonInvalidException;
 import baylor.csi5324.careerbridge.service.StageNoteTooLongException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.MediaType;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
@@ -27,6 +30,8 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -47,7 +52,9 @@ class RecruiterApplicantsControllerTest {
     private static final String RECRUITER = "riley.chen@example.com";
 
     private final RecruiterApplicationsService service = mock(RecruiterApplicationsService.class);
-    private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new RecruiterApplicantsController(service))
+    private final BatchAdvance batchAdvance = mock(BatchAdvance.class);
+    private final MockMvc mockMvc = MockMvcBuilders
+            .standaloneSetup(new RecruiterApplicantsController(service, batchAdvance))
             .setControllerAdvice(new ServiceExceptionHandlers()).build();
 
     @Test
@@ -210,6 +217,71 @@ class RecruiterApplicantsControllerTest {
                 .andExpect(status().isBadRequest());
 
         verify(service, never()).advanceApplication(any(), any(), any(), any());
+    }
+
+    @Test
+    void advancingSeveralIsA200ThatSaysForEachApplicationWhetherItMovedAndWhereItIs() throws Exception {
+        when(batchAdvance.advance(RECRUITER, List.of(
+                new BatchAdvance.Item(31L, ApplicationStatus.APPLIED),
+                new BatchAdvance.Item(32L, ApplicationStatus.APPLIED)))).thenReturn(List.of(
+                new BatchAdvance.Result(31L, true, ApplicationStatus.SCREENING, null),
+                new BatchAdvance.Result(32L, false, ApplicationStatus.SCREENING,
+                        "This application is no longer at the Applied stage. It is at Screening.")));
+
+        mockMvc.perform(post("/api/recruiter/applications/advance").principal(() -> RECRUITER)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"items\":[{\"applicationId\":31,\"fromStage\":\"APPLIED\"},"
+                                + "{\"applicationId\":32,\"fromStage\":\"APPLIED\"}]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.results[0].applicationId").value(31))
+                .andExpect(jsonPath("$.results[0].moved").value(true))
+                .andExpect(jsonPath("$.results[0].stage").value("SCREENING"))
+                .andExpect(jsonPath("$.results[0].reason").doesNotExist())
+                .andExpect(jsonPath("$.results[1].moved").value(false))
+                .andExpect(jsonPath("$.results[1].stage").value("SCREENING"))
+                .andExpect(jsonPath("$.results[1].reason")
+                        .value("This application is no longer at the Applied stage. It is at Screening."));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "{}",
+            "{\"items\":[]}",
+            "{\"items\":[{\"applicationId\":31}]}",
+            "{\"items\":[{\"fromStage\":\"APPLIED\"}]}",
+            "{\"items\":[{\"applicationId\":31,\"fromStage\":\"APPLIED\"},"
+                    + "{\"applicationId\":31,\"fromStage\":\"APPLIED\"}]}"})
+    void advancingSeveralWithAnEmptyListAMissingStageOrIdOrADuplicateIsA400AndMovesNothing(String body)
+            throws Exception {
+        mockMvc.perform(post("/api/recruiter/applications/advance").principal(() -> RECRUITER)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest());
+
+        verify(batchAdvance, never()).advance(any(), any());
+    }
+
+    @Test
+    void advancingMoreThanFiftyAtOnceIsA400AndMovesNothing() throws Exception {
+        String items = IntStream.rangeClosed(1, 51)
+                .mapToObj(id -> "{\"applicationId\":" + id + ",\"fromStage\":\"APPLIED\"}")
+                .collect(Collectors.joining(","));
+
+        mockMvc.perform(post("/api/recruiter/applications/advance").principal(() -> RECRUITER)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"items\":[" + items + "]}"))
+                .andExpect(status().isBadRequest());
+
+        verify(batchAdvance, never()).advance(any(), any());
+    }
+
+    @Test
+    void advancingExactlyFiftyAtOnceIsAccepted() throws Exception {
+        String items = IntStream.rangeClosed(1, 50)
+                .mapToObj(id -> "{\"applicationId\":" + id + ",\"fromStage\":\"APPLIED\"}")
+                .collect(Collectors.joining(","));
+
+        mockMvc.perform(post("/api/recruiter/applications/advance").principal(() -> RECRUITER)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"items\":[" + items + "]}"))
+                .andExpect(status().isOk());
     }
 
     @Test

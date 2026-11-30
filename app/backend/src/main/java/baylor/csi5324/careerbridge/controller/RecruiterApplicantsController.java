@@ -2,6 +2,8 @@ package baylor.csi5324.careerbridge.controller;
 
 import baylor.csi5324.careerbridge.controller.dto.ActionRefusalResponse;
 import baylor.csi5324.careerbridge.controller.dto.AdvanceApplicationRequest;
+import baylor.csi5324.careerbridge.controller.dto.AdvanceApplicationsRequest;
+import baylor.csi5324.careerbridge.controller.dto.AdvanceApplicationsResponse;
 import baylor.csi5324.careerbridge.controller.dto.RecordInterviewOutcomeRequest;
 import baylor.csi5324.careerbridge.controller.dto.RecordInterviewRequest;
 import baylor.csi5324.careerbridge.controller.dto.RejectApplicationRequest;
@@ -9,6 +11,7 @@ import baylor.csi5324.careerbridge.controller.dto.ApplicationReviewResponse;
 import baylor.csi5324.careerbridge.controller.dto.PostingApplicantsResponse;
 import baylor.csi5324.careerbridge.model.ResumeSnapshot;
 import baylor.csi5324.careerbridge.service.ApplicationActionRefusedException;
+import baylor.csi5324.careerbridge.service.BatchAdvance;
 import baylor.csi5324.careerbridge.service.InterviewDetails;
 import baylor.csi5324.careerbridge.service.RecruiterApplicationsService;
 import org.springframework.http.ContentDisposition;
@@ -25,16 +28,22 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.security.Principal;
+import java.util.List;
 
 // UC-14 steps 3-7; a posting or application of another organization is a 404 (BR-15, FR-UC14.9)
 @RestController
 @RequestMapping("/api/recruiter")
 public class RecruiterApplicantsController {
 
-    private final RecruiterApplicationsService service;
+    // Far more than one posting holds at one stage; it keeps one request from holding a row lock per application for long
+    private static final int MOST_ADVANCED_TOGETHER = 50;
 
-    public RecruiterApplicantsController(RecruiterApplicationsService service) {
+    private final RecruiterApplicationsService service;
+    private final BatchAdvance batchAdvance;
+
+    public RecruiterApplicantsController(RecruiterApplicationsService service, BatchAdvance batchAdvance) {
         this.service = service;
+        this.batchAdvance = batchAdvance;
     }
 
     @GetMapping("/postings/{postingId}")
@@ -60,6 +69,30 @@ public class RecruiterApplicantsController {
         } catch (ApplicationActionRefusedException refused) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(ActionRefusalResponse.from(refused));
         }
+    }
+
+    // Extension 5d: always a 200 once the request is valid, because a refusal of one application is a result
+    @PostMapping("/applications/advance")
+    public ResponseEntity<?> advanceApplications(Principal recruiter, @RequestBody AdvanceApplicationsRequest body) {
+        if (body.items() == null || body.items().isEmpty()) {
+            return ResponseEntity.badRequest().body("Choose at least one application.");
+        }
+        if (body.items().size() > MOST_ADVANCED_TOGETHER) {
+            return ResponseEntity.badRequest()
+                    .body("Choose at most " + MOST_ADVANCED_TOGETHER + " applications at a time.");
+        }
+        // Without the stage the recruiter saw, a replayed request would move an application twice
+        if (body.items().stream().anyMatch(item -> item == null || item.applicationId() == null
+                || item.fromStage() == null)) {
+            return ResponseEntity.badRequest().body("Say which stage each application is at.");
+        }
+        if (body.items().stream().map(AdvanceApplicationsRequest.Item::applicationId).distinct().count()
+                != body.items().size()) {
+            return ResponseEntity.badRequest().body("Choose each application only once.");
+        }
+        List<BatchAdvance.Item> items = body.items().stream()
+                .map(item -> new BatchAdvance.Item(item.applicationId(), item.fromStage())).toList();
+        return ResponseEntity.ok(AdvanceApplicationsResponse.from(batchAdvance.advance(recruiter.getName(), items)));
     }
 
     @PostMapping("/applications/{applicationId}/reject")
