@@ -1,7 +1,6 @@
 package baylor.csi5324.careerbridge.controller.dto;
 
 import baylor.csi5324.careerbridge.service.OfferStart;
-
 import baylor.csi5324.careerbridge.service.OfferTerms;
 
 import java.math.BigDecimal;
