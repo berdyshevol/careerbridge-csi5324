@@ -108,6 +108,13 @@ class ReadsChangeNothingTest {
         jobPostingRepository.save(recruiterPosting);
         String recruiterPostingId = String.valueOf(recruiterPosting.getJobPostId());
         String recruiterApplicationId = String.valueOf(sampleApplicationWithResumeFile(recruiterPosting).getApplicationId());
+        // The offer form is only shown for an application at Interview (UC-15 extension 1a), else the read is a 409
+        JobPosting interviewPosting = publishedPosting();
+        interviewPosting.setOrganization(recruiterPosting.getOrganization());
+        jobPostingRepository.save(interviewPosting);
+        Application atInterview = sampleApplication(interviewPosting);
+        atInterview.setApplicationStatus(ApplicationStatus.INTERVIEW);
+        String recruiterInterviewId = String.valueOf(applicationRepository.save(atInterview).getApplicationId());
         // The same for the Administrator's view of one recruiter request (UC-10)
         String requestId = String.valueOf(pendingRequest());
         List<String> reads = handlerMapping.getHandlerMethods().keySet().stream()
@@ -117,7 +124,8 @@ class ReadsChangeNothingTest {
                 .flatMap(info -> info.getPatternValues().stream())
                 .filter(pattern -> pattern.startsWith("/api/"))
                 .map(pattern -> pattern.startsWith("/api/recruiter/")
-                        ? pattern.replace("{applicationId}", recruiterApplicationId)
+                        ? pattern.replace("{applicationId}",
+                                pattern.endsWith("/offer") ? recruiterInterviewId : recruiterApplicationId)
                                 .replaceAll("\\{[^}]+}", recruiterPostingId)
                         : pattern
                         .replace("{applicationId}", pattern.endsWith("/offer") ? offerApplicationId : applicationId)
