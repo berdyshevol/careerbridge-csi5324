@@ -190,7 +190,7 @@ up on its own, except:
 | UC-01, UC-02, UC-03 | \*a: the system fails | Needs the backend to fail in the middle of a request. JUnit makes a repository or service fail instead: `SearchFailureTest`, `RegistrationFailureTest`, `ApplicantProfileFailureTest`. |
 | UC-03 | 4a: the other invalid fields; 6a: a file that is too large, empty or has too long a name | Other inputs to the same refusals; `ApplicantProfileServiceTest` and `ResumeUploadLimitTest` check each one. |
 | UC-03 | step 7: the download | Checked in the browser by `update-profile.spec.ts`. |
-| UC-03 | 7a: no resume file to download | The profile offers no download without a resume; `ApplicantProfileServiceTest` and `ApplicantProfileControllerTest` check the refusal. |
+| UC-03 | 7a: no resume file to download | The profile offers no download without a resume, and no scenario can set up a resume without its file; `ApplicantProfileServiceTest` and `ApplicantProfileControllerTest` check the refusal. |
 | UC-01 | No applicant or application data on public pages (special requirement) | A check that something is absent from a page proves little; left to review. |
 | UC-04 | 3a: update the resume first | Shown by 2a, the same return from the profile to the application. |
 | UC-04 | 4c: a withdrawn application to the posting | The backend refuses it as it refuses an active one, which its tests check. The screen does not report its stage, only that "that application has ended": a gap against 4c, left for UC-04's owner. |

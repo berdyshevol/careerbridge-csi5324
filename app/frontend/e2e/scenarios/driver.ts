@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { ACCOUNTS, logIn, logOut, tokenOf } from "../accounts";
@@ -414,12 +414,13 @@ export async function uploadPdfResume(page: Page) {
 
 export const DOCX_RESUME_NAME = "Pat_Kim_Resume.docx";
 
-export async function uploadDocxResume(page: Page, folder: string) {
-  mkdirSync(folder, { recursive: true });
-  const file = path.join(folder, DOCX_RESUME_NAME);
-  writeFileSync(file, "PK\u0003\u0004 a resume");
+async function chooseFile(page: Page, name: string, mimeType: string, content: string) {
   await openProfile(page);
-  await page.getByLabel("Choose a file").setInputFiles(file);
+  await page.getByLabel("Choose a file").setInputFiles({ name, mimeType, buffer: Buffer.from(content) });
+}
+
+export async function uploadDocxResume(page: Page) {
+  await chooseFile(page, DOCX_RESUME_NAME, "application/octet-stream", "PK\u0003\u0004 a resume");
 }
 
 export async function expectDocxResumeOnFile(page: Page) {
@@ -427,12 +428,8 @@ export async function expectDocxResumeOnFile(page: Page) {
   await expect(page.getByText(RESUME_NAME, { exact: true })).toBeHidden();
 }
 
-export async function uploadPlainTextResume(page: Page, folder: string) {
-  mkdirSync(folder, { recursive: true });
-  const file = path.join(folder, "notes.txt");
-  writeFileSync(file, "Not a resume.");
-  await openProfile(page);
-  await page.getByLabel("Choose a file").setInputFiles(file);
+export async function uploadPlainTextResume(page: Page) {
+  await chooseFile(page, "notes.txt", "text/plain", "Not a resume.");
 }
 
 export async function expectResumeOnFile(page: Page, uploadedToday = false) {

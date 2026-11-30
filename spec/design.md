@@ -214,14 +214,13 @@ sequenceDiagram
         PS->>PS: viewProfile(email)
         PS->>AR: findByEmailIgnoreCase(email)
         AR-->>PS: Optional<Applicant> (present)
-        PS->>A: setFirstName(firstName), setLastName(lastName),<br/>setPhone(phone), setLocation(location),<br/>setHeadline(headline), setSkills(skills),<br/>setEducation(education), setWorkExperience(workExperience)
+        PS->>A: setFirstName(firstName), setLastName(lastName),<br/>setPhone(nullIfEmpty(phone)), setLocation(nullIfEmpty(location)),<br/>setHeadline(nullIfEmpty(headline)), setSkills(nullIfEmpty(skills)),<br/>setEducation(nullIfEmpty(education)),<br/>setWorkExperience(nullIfEmpty(workExperience))
         PS->>AR: save(applicant)
-        alt the database fails (ext. *a)
-            AR-->>PS: exception
+        AR-->>PS: Applicant
+        alt the database fails at the commit (ext. *a)
             PS-->>PC: exception, the transaction rolls back: nothing saved
             PC-->>AP: 500
-        else saved
-            AR-->>PS: Applicant
+        else committed
             PS-->>PC: Applicant
             PC->>PR: from(applicant)
             PR->>RS: from(resume)
@@ -259,7 +258,8 @@ sequenceDiagram
 **SD-10.** The file comes as a multipart upload. The service accepts only a PDF or DOCX of at most
 5 MB: the file name's extension, the type the browser declares (or none, or
 `application/octet-stream`) and the file's first bytes (`%PDF`, or the `PK` of the zip a DOCX is)
-must agree. An empty file and a file name longer than 255 characters are refused as well. Each
+must agree. An empty file and a file name longer than 255 characters (without its path, which some browsers
+send and the service drops) are refused as well. Each
 refusal (extension 6a) is a reason in plain text, and the current resume stays. A file over the
 multipart limit never reaches the service: `handleTooLarge` answers it with the same reason as a
 file over 5 MB. An accepted file becomes a new Resume with its name, type, size, content and upload
@@ -291,7 +291,7 @@ sequenceDiagram
         F-->>PC: originalFileName, contentType, content
         PC->>PS: uploadResume(email, originalFileName, contentType, content)
         Note over PC,RR: ext. *a: any exception no handler catches rolls the transaction back,<br/>the previous resume stays on file, and Spring answers 500
-        PS->>PS: check that content is not empty and at most MAX_FILE_SIZE,<br/>stripped(originalFileName) at most MAX_LINE_LENGTH, and<br/>ResumeFormat.matches(fileName, contentType, content)
+        PS->>PS: check that content is not empty and at most MAX_FILE_SIZE,<br/>fileName = stripped(originalFileName) without its path, at most<br/>MAX_LINE_LENGTH, and ResumeFormat.matches(fileName, contentType, content)
         alt any check fails (ext. 6a)
             PS-->>PC: ResumeRefusedException(reason)
             PC->>PC: handleRefused(ex)
@@ -313,11 +313,10 @@ sequenceDiagram
                 PS->>RR: delete(previous)
                 Note over RR: the previous Resume is gone (BR-6),<br/>application snapshots are copies, unchanged (A6)
             end
-            alt the database fails (ext. *a)
-                RR-->>PS: exception
+            alt the database fails at the commit (ext. *a)
                 PS-->>PC: exception, the transaction rolls back:<br/>the previous resume stays on file
                 PC-->>AP: 500
-            else stored
+            else committed
                 PS-->>PC: Resume
                 PC->>RS: from(resume)
                 RS-->>PC: ResumeResponse
@@ -967,8 +966,8 @@ the DCD must contain each of them.
 | SD-1 | `JobPostingController.searchPostings`; `PublicPosting.of` | `JobPostingService.searchPostings`; `JobPosting.isOpen` | `JobPostingRepository.findWithDeadlineFrom` |
 | SD-3 | `ApplicationController.startApplication`, `submitApplication` | `ApplicationService.startApplication`, `submitApplication`; `JobPosting.isOpen`; `ResumeSnapshot.of` | `JobPostingRepository.findById`; `ApplicantRepository.findByEmailIgnoreCase`; `ApplicationRepository.findByApplicantAndApplicationStatusIn`, `existsByApplicantAndJobPosting`, `countActiveByApplicant`, `saveAndFlush` |
 | SD-8 | `RegistrationController.register`, `handleRefused`, `handleAlreadyRegistered`; `LoggedInResponse.from` | `RegistrationService.register`; `AccountRules.name`, `email`, `checkFullName`, `checkEmail`, `checkPassword`, `firstName`, `lastName`; `PasswordEncoder.encode`; `LogInService.startSession` | `UserRepository.findByEmailIgnoreCase`, `saveAndFlush` |
-| SD-9 | `ApplicantProfileController.viewProfile`, `updateProfile`, `downloadResume`, `handleRefused`, `handleNotFound`; `ProfileResponse.from`, `ResumeResponse.from` | `ApplicantProfileService.viewProfile`, `updateProfile`, `downloadResume`; `Applicant.getResume`; `Resume.getContent` | `ApplicantRepository.findByEmailIgnoreCase`, `save` |
-| SD-10 | `ApplicantProfileController.uploadResume`, `handleRefused`, `handleTooLarge`; `ResumeResponse.from` | `ApplicantProfileService.uploadResume`, `viewProfile` | `ApplicantRepository.findByEmailIgnoreCase`, `save`; `ResumeRepository.save`, `delete` |
+| SD-9 | `ApplicantProfileController.viewProfile`, `updateProfile`, `downloadResume`, `handleRefused`, `handleNotFound`; `ProfileResponse.from`, `ResumeResponse.from` | `ApplicantProfileService.viewProfile`, `updateProfile`, `downloadResume`; `Applicant.getResume`; `Resume.getFileType`, `getFileName`, `getContent` | `ApplicantRepository.findByEmailIgnoreCase`, `save` |
+| SD-10 | `ApplicantProfileController.uploadResume`, `handleRefused`, `handleTooLarge`; `ResumeResponse.from` | `ApplicantProfileService.uploadResume`, `viewProfile`; `ResumeFormat.matches`; `Applicant.getResume` | `ApplicantRepository.findByEmailIgnoreCase`, `save`; `ResumeRepository.save`, `delete` |
 | SD-4 | `JobPostingController.createPosting` | `JobPostingService.createPosting` | `OrganizationRepository.findById`; `RecruiterRepository.findByEmailIgnoreCase`; `OrganizationMembershipRepository.findByRecruiterAndStatus`\*; `JobPostingRepository.save` |
 | SD-5 | `JobPostingController.submitJobPosting` | `JobPostingService.submitJobPosting`; `JobPosting.wasCreatedBy` | `JobPostingRepository.findById`, `save`; `RecruiterRepository.findByEmailIgnoreCase`; `OrganizationMembershipRepository.findByRecruiterAndStatus`\* |
 | SD-5b | `JobPostingController.openPostingForEdit`, `updatePosting` | `JobPostingService.openPostingForEdit`, `updatePosting`; `JobPosting.wasCreatedBy` | `JobPostingRepository.findById`, `save` |

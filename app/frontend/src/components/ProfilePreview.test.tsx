@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import {
   downloadResume,
   ProfileRefused,
+  ResumeNotFound,
   ResumeRefused,
   SessionEnded,
   updateProfile,
@@ -35,6 +36,7 @@ const jordan: Profile = {
 };
 
 const FAILURE = "Something went wrong. Details saved before the error are kept, and your previous resume is still on file.";
+const WRONG_TYPE = "The file is not a PDF or DOCX. Choose a PDF or DOCX file of at most 5 MB.";
 const UPLOAD_FAILURE = "Something went wrong. Your previous resume is still on file.";
 
 function show(profile: Profile = jordan) {
@@ -246,7 +248,7 @@ describe("ProfilePreview", () => {
       });
 
       it("stays here when the file is refused", async () => {
-        vi.mocked(uploadResume).mockRejectedValue(new ResumeRefused("The file is not a PDF or DOCX. Choose a PDF or DOCX file of at most 5 MB."));
+        vi.mocked(uploadResume).mockRejectedValue(new ResumeRefused(WRONG_TYPE));
         showFrom("/jobs/7/apply");
 
         choose(new File(["notes"], "notes.txt", { type: "text/plain" }));
@@ -257,12 +259,12 @@ describe("ProfilePreview", () => {
     });
 
     it("names the refused file, states the accepted types and size, ties it to the field and keeps the resume on file (extension 6a)", async () => {
-      vi.mocked(uploadResume).mockRejectedValue(new ResumeRefused("The file is not a PDF or DOCX. Choose a PDF or DOCX file of at most 5 MB."));
+      vi.mocked(uploadResume).mockRejectedValue(new ResumeRefused(WRONG_TYPE));
       show();
 
       choose(new File(["notes"], "notes.txt", { type: "text/plain" }));
 
-      const refusal = "notes.txt was not uploaded. The file is not a PDF or DOCX. Choose a PDF or DOCX file of at most 5 MB. Your current resume is still on file.";
+      const refusal = `notes.txt was not uploaded. ${WRONG_TYPE} Your current resume is still on file.`;
       expect(await screen.findByRole("alert")).toHaveTextContent(refusal);
       const input = screen.getByLabelText("Choose a file");
       expect(input).toHaveAccessibleDescription(`PDF or DOCX, up to 5 MB. It replaces the one above. ${refusal}`);
@@ -282,7 +284,7 @@ describe("ProfilePreview", () => {
 
     it("takes another file after a refusal and drops the old reason (extension 6a)", async () => {
       vi.mocked(uploadResume)
-        .mockRejectedValueOnce(new ResumeRefused("The file is not a PDF or DOCX. Choose a PDF or DOCX file of at most 5 MB."))
+        .mockRejectedValueOnce(new ResumeRefused(WRONG_TYPE))
         .mockResolvedValueOnce({ fileName: "Jordan_Lee_2026.pdf", uploadDate: "2026-10-27T14:05:00" });
       show();
 
@@ -297,12 +299,12 @@ describe("ProfilePreview", () => {
     });
 
     it("does not speak of a resume on file when there is none (extension 6a)", async () => {
-      vi.mocked(uploadResume).mockRejectedValue(new ResumeRefused("The file is not a PDF or DOCX. Choose a PDF or DOCX file of at most 5 MB."));
+      vi.mocked(uploadResume).mockRejectedValue(new ResumeRefused(WRONG_TYPE));
       show({ ...jordan, resume: null });
 
       choose(new File(["notes"], "notes.txt", { type: "text/plain" }));
 
-      const refusal = "notes.txt was not uploaded. The file is not a PDF or DOCX. Choose a PDF or DOCX file of at most 5 MB.";
+      const refusal = `notes.txt was not uploaded. ${WRONG_TYPE}`;
       expect(await screen.findByRole("alert")).toHaveTextContent(new RegExp(`^${refusal}$`));
       expect(screen.getByLabelText("Choose a file")).toHaveAccessibleDescription(`PDF or DOCX, up to 5 MB. ${refusal}`);
     });
@@ -410,6 +412,15 @@ describe("ProfilePreview", () => {
 
       expect(await screen.findByRole("alert")).toHaveTextContent("Your session has ended");
       expect(refresh).toHaveBeenCalled();
+    });
+
+    it("gives the backend's reason when the resume has no file (extension 7a)", async () => {
+      vi.mocked(downloadResume).mockRejectedValue(new ResumeNotFound("No resume file is on file."));
+      show();
+
+      fireEvent.click(screen.getByRole("button", { name: "Download Jordan_Lee_CV.pdf" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(/^No resume file is on file\.$/);
     });
 
     it("offers no download when no resume is on file", () => {

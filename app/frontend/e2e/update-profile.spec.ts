@@ -78,6 +78,18 @@ test("given a new applicant, when they choose a PDF resume, then it is uploaded,
   expect(readFileSync(await saved.path())).toEqual(readFileSync(fixture));
 });
 
+test("given an applicant, when they choose a file whose name is too long, then they are told to rename it and the page does not overflow", async ({ page }, testInfo) => {
+  await registerNewApplicant(page, "longname", testInfo.project.name);
+  await page.getByLabel("Choose a file").setInputFiles({
+    name: `${"a".repeat(252)}.pdf`,
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4"),
+  });
+
+  await expect(page.getByText("The file name is longer than 255 characters. Rename the file and upload it again.")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+});
+
 test("given an applicant with a resume, when they choose a text file, then it is refused and the resume stays on file", async ({ page }, testInfo) => {
   await registerNewApplicant(page, "refused", testInfo.project.name);
   await page.getByLabel("Choose a file").setInputFiles(path.join(__dirname, "fixtures", "Pat_Kim_Resume.pdf"));
