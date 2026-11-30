@@ -551,10 +551,10 @@ describe("RecruiterApplicationReview", () => {
     expect(await screen.findByText("Your session has ended")).toBeInTheDocument();
   });
 
-  it("links to the offer screen at Interview as Make offer and at Offer as Revise offer", async () => {
+  it("links to the offer screen at Interview as Extend offer and at Offer as Revise offer", async () => {
     fetchMock.mockResolvedValueOnce(reply(200, answer));
     const { unmount } = render(<RecruiterApplicationReview token="t" applicationId={31} />);
-    const make = (await screen.findAllByRole("link", { name: "Make offer" }))[0];
+    const make = (await screen.findAllByRole("link", { name: "Extend offer" }))[0];
     expect(make).toHaveAttribute("href", "/recruiter/applications/31/offer");
     unmount();
 
