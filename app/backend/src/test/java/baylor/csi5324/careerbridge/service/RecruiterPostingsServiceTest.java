@@ -69,7 +69,7 @@ class RecruiterPostingsServiceTest {
         applicationRepository.deleteAll();
         jobPostingRepository.deleteAll();
         organization = organizationRepository.save(new Organization("Screening Test Org"));
-        // Riley is also a member of the sample organizations; the configuration makes this one current
+        // Riley is also a member of the sample organizations; the earliest requestedAt makes this one current
         Recruiter riley = recruiterRepository.findByEmailIgnoreCase(RECRUITER).orElseThrow();
         membershipRepository.save(new OrganizationMembership(riley, organization, MembershipStatus.ACTIVE,
                 MembershipRequestType.NEW_RECRUITER_EXISTING_ORGANIZATION, Instant.EPOCH));
