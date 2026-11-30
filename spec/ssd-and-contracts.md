@@ -90,7 +90,7 @@ sequenceDiagram
 
 2. Applicant to System: updateProfile(details); System returns "profile saved" (steps 3–4).
 
-3. Applicant to System: uploadResume(file); System returns the resume file name and upload date (steps 5–7).
+3. Applicant to System: uploadResume(file); System returns the resume file name and upload date (steps 5–6).
 
 4. Applicant to System: downloadResume(); System returns the resume file on file (step 7).
 
@@ -122,7 +122,7 @@ downloadResume() is a query that changes nothing, so it has no contract.
 
 **Operation:** uploadResume(file)
 
-**Cross-references:** UC-03 steps 5–7, extension 6a; FR-UC03.2, FR-UC03.3
+**Cross-references:** UC-03 steps 5–6, extension 6a; FR-UC03.2, FR-UC03.3
 
 **Preconditions:** The Applicant is logged in.
 

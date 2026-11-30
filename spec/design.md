@@ -4,9 +4,10 @@
 
 ## 6. Sequence Diagrams (Design)
 
-One design sequence diagram per system operation of the implemented use cases, and the design of
-use cases not built yet. Each shows how the objects of [architecture.md](architecture.md) realize an
-operation contract of [ssd-and-contracts.md](ssd-and-contracts.md):
+Design sequence diagrams of the implemented use cases, which draw their system operations (closely
+related operations share a diagram), and the design of use cases not built yet. Each shows how the
+objects of [architecture.md](architecture.md) realize the operations of
+[ssd-and-contracts.md](ssd-and-contracts.md):
 
 - a diagram starts at the HTTP request the actor sends to a controller and ends at its response;
   pages and other user-interface steps are left out (Deliverable 3 feedback);
@@ -174,8 +175,11 @@ and headline, 2,000 for skills, 4,000 for education, 10,000 for work experience)
 invalid one with its reason (extension 4a); otherwise it changes the Applicant (CO-03.2). A
 download (step 7) reads the same Applicant and answers its Resume's content as an attachment under
 the file's name; with no resume on file, or a row saved before uploads kept the file, the answer is
-404. No other role reaches this address, not even the Administrator (BR-15); a recruiter downloads
+404 (extension 7a). No other role reaches this address, not even the Administrator (BR-15); a recruiter downloads
 only the Resume Snapshot of an application (UC-14).
+Each
+request is one transaction, so a failure at any point (extension \*a) changes nothing and Spring
+answers 500. An account deleted while its token is still valid gets 401 (AccountGoneException).
 
 ```mermaid
 sequenceDiagram
@@ -185,45 +189,64 @@ sequenceDiagram
     participant AR as Applicant<br/>Repository
     participant A as :Applicant
     participant R as :Resume
+    participant PR as ProfileResponse
+    participant RS as ResumeResponse
 
     AP->>PC: GET /api/applicant/profile (bearer token)
     PC->>PS: viewProfile(email)
     PS->>AR: findByEmailIgnoreCase(email)
-    AR-->>PS: Applicant, with its Resume if any
-    PS-->>PC: Applicant
+    AR-->>PS: Optional<Applicant> (present)
+    PS-->>PC: Applicant, with its Resume if any
+    PC->>PR: from(applicant)
+    PR->>RS: from(resume)
+    RS-->>PR: ResumeResponse, or null without a resume
+    PR-->>PC: ProfileResponse
     PC-->>AP: 200 ProfileResponse {firstName, lastName, email,<br/>phone, location, headline, skills, education,<br/>workExperience, resume {fileName, uploadDate}}
 
     AP->>PC: PUT /api/applicant/profile<br/>{firstName, lastName, phone, location,<br/>headline, skills, education, workExperience}
     PC->>PS: updateProfile(email, details)
-    PS->>PS: validate: first and last name present,<br/>phone well formed, lengths within the columns
+    Note over PC,AR: ext. *a: any exception no handler catches rolls the transaction back,<br/>the details stay as they were, and Spring answers 500
+    PS->>PS: stripped(value) of every field,<br/>firstName and lastName not empty,<br/>wellFormedPhone(phone) unless empty,<br/>checkLength(errors, field, value, maxLength)
     alt invalid fields (ext. 4a)
         PS-->>PC: ProfileRefusedException(fieldErrors)
+        PC->>PC: handleRefused(ex)
         PC-->>AP: 400 {field: reason}, nothing saved
     else fields valid
+        PS->>PS: viewProfile(email)
         PS->>AR: findByEmailIgnoreCase(email)
-        AR-->>PS: Applicant
-        PS->>A: setFirstName(..), setLastName(..), setPhone(..),<br/>setLocation(..), setHeadline(..), setSkills(..),<br/>setEducation(..), setWorkExperience(..)
+        AR-->>PS: Optional<Applicant> (present)
+        PS->>A: setFirstName(firstName), setLastName(lastName),<br/>setPhone(nullIfEmpty(phone)), setLocation(nullIfEmpty(location)),<br/>setHeadline(nullIfEmpty(headline)), setSkills(nullIfEmpty(skills)),<br/>setEducation(nullIfEmpty(education)),<br/>setWorkExperience(nullIfEmpty(workExperience))
         PS->>AR: save(applicant)
         AR-->>PS: Applicant
-        PS-->>PC: Applicant
-        PC-->>AP: 200 ProfileResponse
+        alt the database fails at the commit (ext. *a)
+            PS-->>PC: exception, the transaction rolls back: nothing saved
+            PC-->>AP: 500
+        else committed
+            PS-->>PC: Applicant
+            PC->>PR: from(applicant)
+            PR->>RS: from(resume)
+            RS-->>PR: ResumeResponse, or null without a resume
+            PR-->>PC: ProfileResponse
+            PC-->>AP: 200 ProfileResponse
+        end
     end
 
     AP->>PC: GET /api/applicant/resume (bearer token)
     PC->>PS: downloadResume(email)
     PS->>PS: viewProfile(email)
     PS->>AR: findByEmailIgnoreCase(email)
-    AR-->>PS: Applicant
+    AR-->>PS: Optional<Applicant> (present)
     PS->>A: getResume()
     A-->>PS: Resume, or none
     opt resume on file
         PS->>R: getContent()
         R-->>PS: content, or none
     end
-    alt no resume on file, or no file content
+    alt no resume on file, or no file content (ext. 7a)
         PS-->>PC: ResumeNotFoundException
+        PC->>PC: handleNotFound(ex)
         PC-->>AP: 404 reason
-    else resume on file
+    else resume on file with its content
         PS-->>PC: Resume
         PC->>R: getFileType(), getFileName(), getContent()
         R-->>PC: fileType, fileName, content
@@ -236,45 +259,71 @@ sequenceDiagram
 **SD-10.** The file comes as a multipart upload. The service accepts only a PDF or DOCX of at most
 5 MB: the file name's extension, the type the browser declares (or none, or
 `application/octet-stream`) and the file's first bytes (`%PDF`, or the `PK` of the zip a DOCX is)
-must agree. Otherwise it refuses the file with a reason in plain text that states the accepted
-types and size, keeping the current resume (extension 6a). A file over the multipart limit never
-reaches the service; the controller answers it with the same reason. An accepted file becomes a
-new Resume with its name, type, size, content and upload date (UTC), stored in the database, and
-replaces the Applicant's previous one: an applicant has at most one resume (BR-6). The previous
-Resume is deleted, as nothing else refers to it: applications already submitted keep their own
-Resume Snapshot, an embedded copy with the file's content that submitApplication (CO-04.1) makes
-from the resume on file, so replacing the resume changes none of them (FR-UC03.3, A6). No
-external malware scanner is used (Iteration 1 feedback).
+must agree. An empty file and a file name longer than 255 characters (without its path, which some browsers
+send and the service drops) are refused as well. Each
+refusal (extension 6a) is a reason in plain text, and the current resume stays. A file over the
+multipart limit never reaches the service: `handleTooLarge` answers it with the same reason as a
+file over 5 MB. An accepted file becomes a new Resume with its name, type, size, content and upload
+date (UTC), stored in the database, and replaces the Applicant's previous one: an applicant has at
+most one resume (BR-6). The previous Resume is deleted, as nothing else refers to it: applications
+already submitted keep their own Resume Snapshot, an embedded copy with the file's content that
+submitApplication (CO-04.1) makes from the resume on file, so replacing the resume changes none of
+them (FR-UC03.3, A6). The upload is one transaction, so a failure at any point (extension \*a)
+leaves the previous resume on file and Spring answers 500. No external malware scanner is used
+(Iteration 1 feedback).
 
 ```mermaid
 sequenceDiagram
     actor AP as Applicant
     participant PC as ApplicantProfile<br/>Controller
+    participant F as file:<br/>MultipartFile
     participant PS as ApplicantProfile<br/>Service
     participant AR as Applicant<br/>Repository
-    participant RR as Resume<br/>Repository
     participant A as :Applicant
+    participant RR as Resume<br/>Repository
+    participant RS as ResumeResponse
 
     AP->>PC: POST /api/applicant/resume<br/>(multipart file, bearer token)
-    PC->>PS: uploadResume(email, file)
-    PS->>PS: check type (PDF or DOCX: name, declared type,<br/>first bytes) and size (at most 5 MB)
-    alt not a PDF or DOCX, or larger than 5 MB (ext. 6a)
-        PS-->>PC: ResumeRefusedException(reason)
-        PC-->>AP: 400 reason, current resume kept
-    else file accepted
-        PS->>AR: findByEmailIgnoreCase(email)
-        AR-->>PS: Applicant
-        create participant R as :Resume
-        PS->>R: new Resume(fileName, fileType,<br/>fileSize, content, uploadDate = now)
-        PS->>RR: save(resume)
-        RR-->>PS: Resume
-        PS->>A: setResume(resume)
-        PS->>AR: save(applicant)
-        AR-->>PS: Applicant
-        PS->>RR: delete(previous)
-        Note over RR: the previous Resume, if any, is gone (BR-6),<br/>application snapshots are copies, unchanged (A6)
-        PS-->>PC: Resume
-        PC-->>AP: 201 ResumeResponse {fileName, uploadDate}
+    alt the request is over the multipart limit (ext. 6a)
+        PC->>PC: handleTooLarge()
+        PC-->>AP: 400 "The file is larger than 5 MB. Choose a PDF or DOCX<br/>file of at most 5 MB.", current resume kept
+    else within the limit
+        PC->>F: getOriginalFilename(), getContentType(), getBytes()
+        F-->>PC: originalFileName, contentType, content
+        PC->>PS: uploadResume(email, originalFileName, contentType, content)
+        Note over PC,RR: ext. *a: any exception no handler catches rolls the transaction back,<br/>the previous resume stays on file, and Spring answers 500
+        PS->>PS: check that content is not empty and at most MAX_FILE_SIZE,<br/>fileName = stripped(originalFileName) without its path, at most<br/>MAX_LINE_LENGTH, and ResumeFormat.matches(fileName, contentType, content)
+        alt any check fails (ext. 6a)
+            PS-->>PC: ResumeRefusedException(reason)
+            PC->>PC: handleRefused(ex)
+            PC-->>AP: 400 reason, current resume kept
+        else file accepted
+            PS->>PS: viewProfile(email)
+            PS->>AR: findByEmailIgnoreCase(email)
+            AR-->>PS: Optional<Applicant> (present)
+            PS->>A: getResume()
+            A-->>PS: previous Resume, if any
+            create participant R as :Resume
+            PS->>R: new Resume(fileName, fileType, fileSize,<br/>content, uploadDate = now in UTC)
+            PS->>RR: save(resume)
+            RR-->>PS: Resume
+            PS->>A: setResume(resume)
+            PS->>AR: save(applicant)
+            AR-->>PS: Applicant
+            opt there was a previous resume
+                PS->>RR: delete(previous)
+                Note over RR: the previous Resume is gone (BR-6),<br/>application snapshots are copies, unchanged (A6)
+            end
+            alt the database fails at the commit (ext. *a)
+                PS-->>PC: exception, the transaction rolls back:<br/>the previous resume stays on file
+                PC-->>AP: 500
+            else committed
+                PS-->>PC: Resume
+                PC->>RS: from(resume)
+                RS-->>PC: ResumeResponse
+                PC-->>AP: 201 ResumeResponse {fileName, uploadDate}
+            end
+        end
     end
 ```
 
@@ -918,8 +967,8 @@ the DCD must contain each of them.
 | SD-1 | `JobPostingController.searchPostings`; `PublicPosting.of` | `JobPostingService.searchPostings`; `JobPosting.isOpen` | `JobPostingRepository.findWithDeadlineFrom` |
 | SD-3 | `ApplicationController.startApplication`, `submitApplication` | `ApplicationService.startApplication`, `submitApplication`; `JobPosting.isOpen`; `ResumeSnapshot.of` | `JobPostingRepository.findById`; `ApplicantRepository.findByEmailIgnoreCase`; `ApplicationRepository.findByApplicantAndApplicationStatusIn`, `existsByApplicantAndJobPosting`, `countActiveByApplicant`, `saveAndFlush` |
 | SD-8 | `RegistrationController.register`, `handleRefused`, `handleAlreadyRegistered`; `LoggedInResponse.from` | `RegistrationService.register`; `AccountRules.name`, `email`, `checkFullName`, `checkEmail`, `checkPassword`, `firstName`, `lastName`; `PasswordEncoder.encode`; `LogInService.startSession` | `UserRepository.findByEmailIgnoreCase`, `saveAndFlush` |
-| SD-9 | `ApplicantProfileController.viewProfile`, `updateProfile`, `downloadResume` | `ApplicantProfileService.viewProfile`, `updateProfile`, `downloadResume`; `Applicant.getResume`; `Resume.getContent` | `ApplicantRepository.findByEmailIgnoreCase`, `save` |
-| SD-10 | `ApplicantProfileController.uploadResume` | `ApplicantProfileService.uploadResume` | `ApplicantRepository.findByEmailIgnoreCase`, `save`; `ResumeRepository.save`, `delete` |
+| SD-9 | `ApplicantProfileController.viewProfile`, `updateProfile`, `downloadResume`, `handleRefused`, `handleNotFound`; `ProfileResponse.from`, `ResumeResponse.from` | `ApplicantProfileService.viewProfile`, `updateProfile`, `downloadResume`; `Applicant.getResume`; `Resume.getFileType`, `getFileName`, `getContent` | `ApplicantRepository.findByEmailIgnoreCase`, `save` |
+| SD-10 | `ApplicantProfileController.uploadResume`, `handleRefused`, `handleTooLarge`; `ResumeResponse.from` | `ApplicantProfileService.uploadResume`, `viewProfile`; `ResumeFormat.matches`; `Applicant.getResume` | `ApplicantRepository.findByEmailIgnoreCase`, `save`; `ResumeRepository.save`, `delete` |
 | SD-4 | `JobPostingController.createPosting` | `JobPostingService.createPosting` | `OrganizationRepository.findById`; `RecruiterRepository.findByEmailIgnoreCase`; `OrganizationMembershipRepository.findByRecruiterAndStatus`\*; `JobPostingRepository.save` |
 | SD-5 | `JobPostingController.submitJobPosting` | `JobPostingService.submitJobPosting`; `JobPosting.wasCreatedBy` | `JobPostingRepository.findById`, `save`; `RecruiterRepository.findByEmailIgnoreCase`; `OrganizationMembershipRepository.findByRecruiterAndStatus`\* |
 | SD-5b | `JobPostingController.openPostingForEdit`, `updatePosting` | `JobPostingService.openPostingForEdit`, `updatePosting`; `JobPosting.wasCreatedBy` | `JobPostingRepository.findById`, `save` |
