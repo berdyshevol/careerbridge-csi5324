@@ -402,7 +402,7 @@ class RecruiterOfferServiceTest {
         applicationIn(single, ApplicationStatus.HIRED);
         Application held = applicationIn(single, ApplicationStatus.OFFER);
         Offer offer = new Offer(held, today().minusDays(1), today().plusDays(40), "90000 USD / year", "Remote",
-                today().plusDays(10), null);
+                today().plusDays(10));
         held.setOffer(offer);
         applicationRepository.save(held);
 
@@ -512,7 +512,7 @@ class RecruiterOfferServiceTest {
     private Application applicationWithOffer(OfferStatus offerStatus, int revision) {
         Application application = applicationAt(ApplicationStatus.OFFER);
         Offer offer = new Offer(application, today().minusDays(1), today().plusDays(40), "90000 USD / year",
-                "Remote", today().plusDays(10), null);
+                "Remote", today().plusDays(10));
         offer.setStatus(offerStatus);
         offer.setRevision(revision);
         application.setOffer(offer);

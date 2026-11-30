@@ -221,8 +221,7 @@ class ApplicantApplicationsControllerTest {
                 new ResumeSnapshot("cv.pdf", "application/pdf", 1024L), LocalDate.of(2026, 10, 1));
         offered.setApplicationStatus(ApplicationStatus.OFFER);
         Offer offer = new Offer(offered, LocalDate.of(2026, 10, 28), LocalDate.of(2026, 12, 7),
-                "68,000 USD per year", "Hybrid after 90 days.", LocalDate.of(2026, 11, 5),
-                "Brazos_Health_Offer_Letter.pdf");
+                "68,000 USD per year", "Hybrid after 90 days.", LocalDate.of(2026, 11, 5));
         offered.setOffer(offer);
         when(applicationService.viewOffer(15L, "jordan.lee@example.com")).thenReturn(offered);
 
@@ -237,7 +236,7 @@ class ApplicantApplicationsControllerTest {
                 new ResumeSnapshot("cv.pdf", "application/pdf", 1024L), LocalDate.of(2026, 10, 1));
         hired.setApplicationStatus(ApplicationStatus.HIRED);
         Offer acceptedOffer = new Offer(hired, LocalDate.of(2026, 10, 28), LocalDate.of(2026, 12, 7),
-                "68,000 USD per year", "Hybrid after 90 days.", LocalDate.of(2026, 11, 5), null);
+                "68,000 USD per year", "Hybrid after 90 days.", LocalDate.of(2026, 11, 5));
         acceptedOffer.setStatus(OfferStatus.ACCEPTED);
         acceptedOffer.setResponseDate(LocalDate.of(2026, 10, 30));
         hired.setOffer(acceptedOffer);
@@ -254,7 +253,7 @@ class ApplicantApplicationsControllerTest {
                 .andExpect(jsonPath("$.activeApplicationCount").value(2));
 
         Offer revised = new Offer(offered, LocalDate.of(2026, 10, 28), LocalDate.of(2026, 12, 14),
-                "72,000 USD per year", "Updated terms.", LocalDate.of(2026, 11, 10), null);
+                "72,000 USD per year", "Updated terms.", LocalDate.of(2026, 11, 10));
         revised.setRevision(2);
         when(applicationService.declineOffer(15L, "jordan.lee@example.com", "Accepted another", 1))
                 .thenThrow(new OfferRevisedException(revised, NOW, ZoneOffset.UTC));

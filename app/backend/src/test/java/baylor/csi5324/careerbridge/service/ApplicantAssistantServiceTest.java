@@ -118,8 +118,7 @@ class ApplicantAssistantServiceTest {
                 LocalDate.of(2026, 12, 7),
                 "$68,000 USD per year",
                 "Hybrid after 90 days.",
-                LocalDate.of(2026, 11, 5),
-                "Offer.pdf"));
+                LocalDate.of(2026, 11, 5)));
         offerApplication = applicationRepository.save(offerApplication);
     }
 

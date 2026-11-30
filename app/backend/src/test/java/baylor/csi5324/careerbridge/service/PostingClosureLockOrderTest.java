@@ -209,8 +209,7 @@ class PostingClosureLockOrderTest {
                 today.plusDays(30),
                 "$70,000 USD per year",
                 "Standard terms.",
-                today.plusDays(7),
-                null));
+                today.plusDays(7)));
         return applicationRepository.save(application);
     }
 }

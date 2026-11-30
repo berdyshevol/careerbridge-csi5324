@@ -175,8 +175,7 @@ public class SampleDataLoader implements CommandLineRunner {
                 LocalDate.of(2027, 7, 19),
                 "$54,000 USD per year",
                 "Full-time on-site in Waco. Health, dental, and 401(k) match from day one.",
-                LocalDate.of(2027, 6, 30),
-                "Waco_Health_Offer_Letter.pdf");
+                LocalDate.of(2027, 6, 30));
     }
 
     private static String read(String file) throws Exception {

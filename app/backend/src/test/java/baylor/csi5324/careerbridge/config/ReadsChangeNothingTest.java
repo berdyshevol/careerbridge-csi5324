@@ -225,8 +225,7 @@ class ReadsChangeNothingTest {
                 LocalDate.now().plusDays(30),
                 "$65,000 USD per year",
                 "Standard benefits.",
-                LocalDate.now().plusDays(14),
-                null));
+                LocalDate.now().plusDays(14)));
         return applicationRepository.save(application);
     }
 }

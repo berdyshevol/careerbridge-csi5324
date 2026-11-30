@@ -689,8 +689,7 @@ class ApplicationServiceTest {
                 today.plusDays(30),
                 "68,000 USD per year",
                 "Hybrid after 90 days.",
-                expirationDate,
-                "Offer_Letter.pdf"));
+                expirationDate));
         entityManager.flush();
         return application;
     }

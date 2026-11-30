@@ -10,6 +10,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.Formula;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -45,8 +46,17 @@ public class Offer {
     @Column(nullable = false)
     private LocalDate expirationDate;
 
-    @Column(length = 255)
+    // Replaced by the offer_letters table (SCRUM-312). Mapped only because the column stays one release; V12 drops it.
+    @Column(name = "offer_letter_file_name", length = 255)
+    @SuppressWarnings("unused")
+    private String unusedOfferLetterFileName;
+
+    // Read from the Offer Letter row, which holds the file; a formula keeps the file out of every read of an Offer
+    @Formula("(select l.file_name from offer_letters l where l.offer_id = offer_id)")
     private String offerLetterFileName;
+
+    @Formula("(select l.file_size from offer_letters l where l.offer_id = offer_id)")
+    private Long offerLetterFileSize;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -62,14 +72,13 @@ public class Offer {
     }
 
     public Offer(Application application, LocalDate dateExtended, LocalDate startDate, String salary,
-                 String terms, LocalDate expirationDate, String offerLetterFileName) {
+                 String terms, LocalDate expirationDate) {
         this.application = application;
         this.dateExtended = dateExtended;
         this.startDate = startDate;
         this.salary = salary;
         this.terms = terms;
         this.expirationDate = expirationDate;
-        this.offerLetterFileName = offerLetterFileName;
     }
 
     // Response deadline holds through the end of expirationDate in the organization's time zone (A14)
@@ -129,8 +138,8 @@ public class Offer {
         return offerLetterFileName;
     }
 
-    public void setOfferLetterFileName(String offerLetterFileName) {
-        this.offerLetterFileName = offerLetterFileName;
+    public Long getOfferLetterFileSize() {
+        return offerLetterFileSize;
     }
 
     public OfferStatus getStatus() {
