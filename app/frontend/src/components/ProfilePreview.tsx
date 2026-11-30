@@ -11,6 +11,7 @@ import {
   PROFILE_FIELDS,
   PROFILE_MAX_LENGTH,
   ProfileRefused,
+  ResumeNotFound,
   ResumeRefused,
   SessionEnded,
   updateProfile,
@@ -51,7 +52,7 @@ export default function ProfilePreview({
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [resume, setResume] = useState(onFile.resume);
-  const [refusedFile, setRefusedFile] = useState("");
+  const [refused, setRefused] = useState<{ file: string; reason: string } | null>(null);
   const [uploading, setUploading] = useState(false);
   // Extension *a, each shown beside the action that failed, so a phone shows it where the applicant is
   const [failure, setFailure] = useState("");
@@ -67,17 +68,17 @@ export default function ProfilePreview({
     }
   }, [fieldErrors]);
 
-  // On a phone the alert under the Resume card can fall below the screen or behind the dock;
-  // its scroll-mb-24 is the dock clearance of pb-24 in layout.tsx and keeps it above the dock
+  // On a phone the alert under the Resume card can fall below the screen or behind the Help assistant,
+  // which floats above the dock; its scroll-mb-32 keeps it clear of both
   useEffect(() => {
     resumeAlert.current?.scrollIntoView({ block: "nearest" });
-  }, [refusedFile, uploadFailure, downloadFailure]);
+  }, [refused, uploadFailure, downloadFailure]);
 
   // Choosing a file uploads it at once. The backend checks the type and size (extension 6a); the
-  // screen names the refused file and states the accepted types and size, as the mockup words it.
+  // screen names the refused file and gives the backend's reason.
   async function handleResume(file: File) {
     if (uploading) return;
-    setRefusedFile("");
+    setRefused(null);
     setFailure("");
     setUploadFailure("");
     setDownloadFailure("");
@@ -93,7 +94,7 @@ export default function ProfilePreview({
       }
     } catch (err) {
       if (err instanceof ResumeRefused) {
-        setRefusedFile(file.name);
+        setRefused({ file: file.name, reason: err.message });
         document.getElementById("resume-file")?.focus();
       } else if (err instanceof SessionEnded) {
         endSession();
@@ -107,7 +108,7 @@ export default function ProfilePreview({
   }
 
   async function handleDownload(fileName: string) {
-    setRefusedFile("");
+    setRefused(null);
     setUploadFailure("");
     setDownloadFailure("");
     try {
@@ -116,6 +117,8 @@ export default function ProfilePreview({
       if (err instanceof SessionEnded) {
         endSession();
         setDownloadFailure("Your session has ended. Log in again to download your resume.");
+      } else if (err instanceof ResumeNotFound) {
+        setDownloadFailure(err.message);
       } else {
         setDownloadFailure(DOWNLOAD_FAILURE);
       }
@@ -127,7 +130,7 @@ export default function ProfilePreview({
     setFieldErrors({});
     setSaved(false);
     setFailure("");
-    setRefusedFile("");
+    setRefused(null);
     setUploadFailure("");
     setDownloadFailure("");
     setSaving(true);
@@ -256,7 +259,7 @@ export default function ProfilePreview({
                       ? "PDF or DOCX, up to 5 MB. It replaces the one above."
                       : "PDF or DOCX, up to 5 MB."
                 }
-                errorId={refusedFile ? "resume-file-refusal" : undefined}
+                errorId={refused ? "resume-file-refusal" : undefined}
                 onFile={handleResume}
               />
               {resume && (
@@ -267,26 +270,26 @@ export default function ProfilePreview({
             </div>
           </section>
 
-          {refusedFile && (
+          {refused && (
             <div
               ref={resumeAlert}
               id="resume-file-refusal"
               role="alert"
-              className="alert alert-soft alert-error scroll-mb-24"
+              className="alert alert-soft alert-error scroll-mb-32"
             >
-              <span>
-                <b>{refusedFile} was not uploaded.</b> Use a PDF or DOCX file of 5 MB or less.
+              <span className="wrap-anywhere">
+                <b>{refused.file} was not uploaded.</b> {refused.reason}
                 {resume && " Your current resume is still on file."}
               </span>
             </div>
           )}
           {uploadFailure && (
-            <div ref={resumeAlert} role="alert" className="alert alert-soft alert-error scroll-mb-24">
+            <div ref={resumeAlert} role="alert" className="alert alert-soft alert-error scroll-mb-32">
               <span>{uploadFailure}</span>
             </div>
           )}
           {downloadFailure && (
-            <div ref={resumeAlert} role="alert" className="alert alert-soft alert-error scroll-mb-24">
+            <div ref={resumeAlert} role="alert" className="alert alert-soft alert-error scroll-mb-32">
               <span>{downloadFailure}</span>
             </div>
           )}
