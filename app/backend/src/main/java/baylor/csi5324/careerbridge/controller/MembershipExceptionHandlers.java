@@ -6,6 +6,7 @@ import baylor.csi5324.careerbridge.controller.dto.RegistrationConflictResponse;
 import baylor.csi5324.careerbridge.service.AlreadyRegisteredException;
 import baylor.csi5324.careerbridge.service.MembershipConflictException;
 import baylor.csi5324.careerbridge.service.MembershipNotFoundException;
+import baylor.csi5324.careerbridge.service.OrganizationNotFoundForRecruiterException;
 import baylor.csi5324.careerbridge.service.MembershipRequestRefusedException;
 import baylor.csi5324.careerbridge.service.OrganizationAlreadyRegisteredException;
 import baylor.csi5324.careerbridge.service.RecruiterNotApprovedException;
@@ -73,6 +74,12 @@ public class MembershipExceptionHandlers {
     @ExceptionHandler(MembershipNotFoundException.class)
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public String handleNotFound(MembershipNotFoundException ex) {
+        return ex.getMessage();
+    }
+
+    @ExceptionHandler(OrganizationNotFoundForRecruiterException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public String handleOrganizationNotFound(OrganizationNotFoundForRecruiterException ex) {
         return ex.getMessage();
     }
 }

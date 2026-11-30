@@ -15,7 +15,9 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class RecruiterOrganizationTest {
@@ -58,6 +60,43 @@ class RecruiterOrganizationTest {
 
         assertThat(lookup.activeOrganizationOf("riley@example.com")).isEmpty();
         assertThat(lookup.isActiveMember("riley@example.com", brazos)).isFalse();
+    }
+
+    @Test
+    void aRecruiterActsForTheOrganizationTheySwitchedTo() {
+        RecruiterOrganization lookup = lookup();
+
+        lookup.switchTo("riley@example.com", 2L);
+
+        assertThat(lookup.activeOrganizationOf("riley@example.com")).contains(waco);
+        verify(recruiters).save(riley);
+    }
+
+    @Test
+    void aRecruiterCannotSwitchToAnOrganizationTheyAreNotAnActiveMemberOf() {
+        RecruiterOrganization lookup = lookup();
+
+        assertThatThrownBy(() -> lookup.switchTo("riley@example.com", 3L))
+                .isInstanceOf(OrganizationNotFoundForRecruiterException.class);
+        assertThatThrownBy(() -> lookup.switchTo("riley@example.com", 99L))
+                .isInstanceOf(OrganizationNotFoundForRecruiterException.class);
+        assertThat(lookup.activeOrganizationOf("riley@example.com")).contains(brazos);
+    }
+
+    @Test
+    void aChosenOrganizationTheRecruiterNoLongerBelongsToFallsBackToTheFirstActiveOne() {
+        RecruiterOrganization lookup = lookup();
+        lookup.switchTo("riley@example.com", 2L);
+        when(memberships.findByRecruiterOrderByRequestedAtAscMembershipIdAsc(riley)).thenReturn(List.of(
+                membership(brazos, MembershipStatus.ACTIVE),
+                membership(waco, MembershipStatus.CANCELLED)));
+
+        assertThat(lookup.activeOrganizationOf("riley@example.com")).contains(brazos);
+    }
+
+    @Test
+    void theSwitcherListsEveryActiveOrganizationOfTheRecruiter() {
+        assertThat(lookup().activeOrganizationsOf("riley@example.com")).containsExactly(brazos, waco);
     }
 
     private RecruiterOrganization lookup() {
