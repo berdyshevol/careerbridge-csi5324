@@ -104,8 +104,18 @@ public class RecruiterApplicationsService {
         Application application = lockOwnApplication(recruiterEmail, applicationId, AuditAction.ADVANCE);
         ApplicationStatus current = application.getApplicationStatus();
         requireStage(recruiterEmail, AuditAction.ADVANCE, applicationId, current, fromStage);
-        ApplicationStatus next = nextStage(current);
-        String trimmed = cleanNote(note, "note");
+        ApplicationStatus next;
+        String trimmed;
+        try {
+            next = nextStage(current);
+            trimmed = cleanNote(note, "note");
+        } catch (ApplicationActionRefusedException | StageNoteTooLongException refusal) {
+            throw refusedByRules(recruiterEmail, AuditAction.ADVANCE, applicationId, refusal,
+                    refusal instanceof StageNoteTooLongException
+                            ? "Cannot advance from " + current.getLabel() + ": the note is longer than "
+                                    + StatusHistoryEntry.NOTE_LIMIT + " characters"
+                            : "Cannot advance from " + current.getLabel());
+        }
 
         Recruiter recruiter = recruiterRepository.findByEmailIgnoreCase(recruiterEmail).orElseThrow();
         application.setApplicationStatus(next);
@@ -265,6 +275,13 @@ public class RecruiterApplicationsService {
                                                          ApplicationActionRefusedException refusal) {
         auditLog.refused(recruiterEmail, action, AuditOutcome.STALE_STAGE, AuditTarget.APPLICATION, applicationId,
                 "At " + refusal.getCurrentStage().getLabel());
+        return refusal;
+    }
+
+    // SCRUM-291: ADR-0017 left these out as revealing nothing; the audit trail of an advance is the whole attempt
+    private <E extends RuntimeException> E refusedByRules(String recruiterEmail, AuditAction action,
+                                                          Long applicationId, E refusal, String detail) {
+        auditLog.refused(recruiterEmail, action, AuditOutcome.REFUSED, AuditTarget.APPLICATION, applicationId, detail);
         return refusal;
     }
 
