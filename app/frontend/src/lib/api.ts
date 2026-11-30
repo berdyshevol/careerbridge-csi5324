@@ -1184,6 +1184,7 @@ export type OfferForm = {
   applicationId: number;
   mode: "EXTEND" | "REVISE";
   jobTitle: string;
+  organizationName: string;
   openings: number;
   acceptedOffers: number;
   outstandingOffers: number;

@@ -103,6 +103,7 @@ class RecruiterOfferServiceTest {
 
         assertEquals(OfferStart.Mode.EXTEND, start.mode());
         assertEquals("Data Analyst", start.jobTitle());
+        assertEquals(organization.getName(), start.organizationName());
         assertEquals(2, start.openings());
         assertEquals(0, start.acceptedOffers());
         assertEquals(0, start.outstandingOffers());
