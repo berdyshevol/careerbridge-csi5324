@@ -18,6 +18,7 @@ const extendForm = {
   applicationId: 31,
   mode: "EXTEND",
   jobTitle: "Data Analyst",
+  organizationName: "Brazos Health",
   openings: 2,
   acceptedOffers: 0,
   outstandingOffers: 1,
@@ -96,6 +97,7 @@ describe("RecruiterOfferForm", () => {
     expect(screen.getByLabelText("Respond by")).toHaveValue("2026-12-06");
     await fill(user);
     const preview = within(screen.getByRole("region", { name: "Offer preview" }));
+    expect(preview.getByText("Brazos Health offers you the Data Analyst position")).toBeInTheDocument();
     expect(preview.getByText("95,000 USD per year")).toBeInTheDocument();
     expect(preview.getByText("Jan 11, 2027")).toBeInTheDocument();
     expect(preview.getByText("Hybrid")).toBeInTheDocument();

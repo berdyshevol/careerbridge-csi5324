@@ -37,19 +37,13 @@ class RecruiterOrganizationTest {
     }
 
     @Test
-    void aRecruiterWorksInTheNamedOrganizationWhenTheyAreAMemberOfIt() {
-        assertThat(lookup("Waco Health Partners").activeOrganizationOf("riley@example.com")).contains(waco);
-    }
-
-    @Test
-    void otherwiseInTheOrganizationTheyJoinedFirst() {
-        assertThat(lookup("").activeOrganizationOf("riley@example.com")).contains(brazos);
-        assertThat(lookup("Lone Star Logistics").activeOrganizationOf("riley@example.com")).contains(brazos);
+    void aRecruiterWorksInTheOrganizationTheyJoinedFirst() {
+        assertThat(lookup().activeOrganizationOf("riley@example.com")).contains(brazos);
     }
 
     @Test
     void onlyAnActiveMembershipCounts() {
-        RecruiterOrganization lookup = lookup("");
+        RecruiterOrganization lookup = lookup();
 
         assertThat(lookup.isActiveMember("riley@example.com", waco)).isTrue();
         assertThat(lookup.isActiveMember("riley@example.com", logistics)).isFalse();
@@ -60,14 +54,14 @@ class RecruiterOrganizationTest {
     @Test
     void aDeactivatedRecruiterActsForNoOrganization() {
         riley.setAccountStatus(AccountStatus.INACTIVE);
-        RecruiterOrganization lookup = lookup("");
+        RecruiterOrganization lookup = lookup();
 
         assertThat(lookup.activeOrganizationOf("riley@example.com")).isEmpty();
         assertThat(lookup.isActiveMember("riley@example.com", brazos)).isFalse();
     }
 
-    private RecruiterOrganization lookup(String preferred) {
-        return new RecruiterOrganization(recruiters, memberships, preferred);
+    private RecruiterOrganization lookup() {
+        return new RecruiterOrganization(recruiters, memberships);
     }
 
     private OrganizationMembership membership(Organization organization, MembershipStatus status) {

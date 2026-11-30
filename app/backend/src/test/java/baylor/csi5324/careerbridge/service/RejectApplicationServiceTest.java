@@ -42,7 +42,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 // CO-14.3 rejectApplication: UC-14 extensions 5a, 6a, 7a; FR-UC14.6, A18
-@SpringBootTest(properties = "careerbridge.recruiter-organization=Reject Test Org")
+@SpringBootTest
 @Transactional
 class RejectApplicationServiceTest {
 
@@ -78,7 +78,7 @@ class RejectApplicationServiceTest {
         organization = organizationRepository.save(new Organization("Reject Test Org"));
         Recruiter riley = recruiterRepository.findByEmailIgnoreCase(RECRUITER).orElseThrow();
         membershipRepository.save(new OrganizationMembership(riley, organization, MembershipStatus.ACTIVE,
-                MembershipRequestType.NEW_RECRUITER_EXISTING_ORGANIZATION, Instant.now()));
+                MembershipRequestType.NEW_RECRUITER_EXISTING_ORGANIZATION, Instant.EPOCH));
         analyst = posting(organization);
     }
 

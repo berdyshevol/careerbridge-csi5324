@@ -42,7 +42,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 // CO-14.2 advanceApplication: UC-14 steps 5-7, extensions 5b, 6a, 7a; FR-UC14.3 to FR-UC14.5
-@SpringBootTest(properties = "careerbridge.recruiter-organization=Advance Test Org")
+@SpringBootTest
 @Transactional
 class AdvanceApplicationServiceTest {
 
@@ -79,7 +79,7 @@ class AdvanceApplicationServiceTest {
         organization = organizationRepository.save(new Organization("Advance Test Org"));
         Recruiter riley = recruiterRepository.findByEmailIgnoreCase(RECRUITER).orElseThrow();
         membershipRepository.save(new OrganizationMembership(riley, organization, MembershipStatus.ACTIVE,
-                MembershipRequestType.NEW_RECRUITER_EXISTING_ORGANIZATION, Instant.now()));
+                MembershipRequestType.NEW_RECRUITER_EXISTING_ORGANIZATION, Instant.EPOCH));
         analyst = posting(organization);
     }
 

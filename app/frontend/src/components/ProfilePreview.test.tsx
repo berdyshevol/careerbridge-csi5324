@@ -143,7 +143,8 @@ describe("ProfilePreview", () => {
 
     expect(await screen.findByText("Enter your first name.")).toBeInTheDocument();
     expect(screen.getByLabelText("First name")).toHaveAttribute("aria-invalid", "true");
-    expect(screen.getByLabelText("First name")).toHaveFocus();
+    // Focus moves in an effect, which can run just after the reason appears
+    await waitFor(() => expect(screen.getByLabelText("First name")).toHaveFocus());
     expect(screen.getByLabelText("Phone")).toHaveAccessibleDescription("Enter a phone number like (254) 555-0142.");
     expect(screen.queryByText("Profile saved.")).not.toBeInTheDocument();
   });
@@ -274,8 +275,8 @@ describe("ProfilePreview", () => {
       expect(input).toHaveAttribute("aria-invalid", "true");
       expect(input).toHaveFocus();
       expect(screen.getByText("Jordan_Lee_CV.pdf")).toBeInTheDocument();
-      // On a phone the alert is brought out from under the dock
-      expect(screen.getByRole("alert").scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+      // On a phone the alert is brought out from under the dock, in an effect after it appears
+      await waitFor(() => expect(screen.getByRole("alert").scrollIntoView).toHaveBeenCalledWith({ block: "nearest" }));
 
       // A later save clears the old refusal
       vi.mocked(updateProfile).mockResolvedValue(jordan);
@@ -357,7 +358,7 @@ describe("ProfilePreview", () => {
       expect(await within(screen.getByRole("complementary")).findByRole("alert")).toHaveTextContent(UPLOAD_FAILURE);
       expect(within(screen.getByRole("form", { name: "Details" })).queryByRole("alert")).not.toBeInTheDocument();
       expect(screen.getByText("Jordan_Lee_CV.pdf")).toBeInTheDocument();
-      expect(screen.getByRole("alert").scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+      await waitFor(() => expect(screen.getByRole("alert").scrollIntoView).toHaveBeenCalledWith({ block: "nearest" }));
     });
 
     it("says only that the upload failed when no resume is on file (extension *a)", async () => {

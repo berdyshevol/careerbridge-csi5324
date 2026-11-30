@@ -4,7 +4,8 @@ import java.time.LocalDate;
 import java.util.List;
 
 // UC-15 steps 1-3: what the offer form shows. Holds no entity, so it can be written after the session ends.
-public record OfferStart(Long applicationId, Mode mode, String jobTitle, int openings, long acceptedOffers,
+public record OfferStart(Long applicationId, Mode mode, String jobTitle, String organizationName,
+                         int openings, long acceptedOffers,
                          long outstandingOffers, List<Warning> warnings, CurrentTerms currentTerms,
                          LocalDate defaultResponseDeadline) {
 

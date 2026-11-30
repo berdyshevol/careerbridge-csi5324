@@ -366,7 +366,7 @@ function OfferEditor({
                 <p className="text-xs font-semibold uppercase tracking-wider">
                   Offer · respond by {deadline ? formatDate(deadline) : "…"}
                 </p>
-                <p className="font-display text-xl font-semibold text-base-content">You are offered the {form.jobTitle} position</p>
+                <p className="font-display text-xl font-semibold text-base-content">{form.organizationName} offers you the {form.jobTitle} position</p>
                 <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm text-base-content">
                   <dt>Start date</dt>
                   <dd>{startDate ? formatDate(startDate) : "Not set"}</dd>

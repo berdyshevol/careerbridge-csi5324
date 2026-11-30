@@ -17,6 +17,7 @@ import baylor.csi5324.careerbridge.model.OrganizationMembership;
 import baylor.csi5324.careerbridge.model.PostStatus;
 import baylor.csi5324.careerbridge.model.Recruiter;
 import baylor.csi5324.careerbridge.model.ResumeSnapshot;
+import baylor.csi5324.careerbridge.model.StatusHistoryEntry;
 import baylor.csi5324.careerbridge.repository.ApplicantRepository;
 import baylor.csi5324.careerbridge.repository.ApplicationRepository;
 import baylor.csi5324.careerbridge.repository.AuditEntryRepository;
@@ -43,6 +44,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -52,7 +54,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 // cannot see rows a test has not committed, so the data is committed and removed again in tearDown. It shares the
 // context of RecruiterApplicationsServiceTest: every context holds a pool of connections open on the one
 // PostgreSQL of CI, which refuses clients past 100.
-@SpringBootTest(properties = "careerbridge.recruiter-organization=Review Test Org")
+@SpringBootTest
 class RecruiterAuditLogTest {
 
     private static final String RECRUITER = "riley.chen@example.com";
@@ -104,7 +106,7 @@ class RecruiterAuditLogTest {
         theirs = organizationRepository.save(new Organization("Audit Other Org " + System.nanoTime()));
         Recruiter riley = recruiterRepository.findByEmailIgnoreCase(RECRUITER).orElseThrow();
         membership = membershipRepository.save(new OrganizationMembership(riley, ours, MembershipStatus.ACTIVE,
-                MembershipRequestType.NEW_RECRUITER_EXISTING_ORGANIZATION, Instant.now()));
+                MembershipRequestType.NEW_RECRUITER_EXISTING_ORGANIZATION, Instant.EPOCH));
         colleague = new Recruiter();
         colleague.setFirstName("Casey");
         colleague.setLastName("Colleague");
@@ -320,6 +322,43 @@ class RecruiterAuditLogTest {
         assertEquals(List.of(AuditOutcome.STALE_STAGE),
                 entries.stream().map(AuditEntry::getOutcome).distinct().toList());
         assertEquals("At Applied", entries.get(0).getDetail());
+    }
+
+    // SCRUM-291: a refused advance is on record too, though it is not a stale one (the recruiter saw the stage)
+    @Test
+    void advancingFromAStageWithNoNextStageIsRefusedAndLogged() {
+        Long id = ourApplication.getApplicationId();
+        ourApplication.setApplicationStatus(ApplicationStatus.INTERVIEW);
+        applicationRepository.save(ourApplication);
+
+        assertThrows(ApplicationActionRefusedException.class,
+                () -> service.advanceApplication(RECRUITER, id, ApplicationStatus.INTERVIEW, null));
+
+        AuditEntry entry = onlyEntry(AuditTarget.APPLICATION, id);
+        assertEquals(AuditAction.ADVANCE, entry.getAction());
+        assertEquals(AuditOutcome.REFUSED, entry.getOutcome());
+        assertEquals("Cannot advance from Interview", entry.getDetail());
+        assertEquals(RECRUITER, entry.getRecruiter().getEmail());
+        assertEquals(ApplicationStatus.INTERVIEW,
+                applicationRepository.findById(id).orElseThrow().getApplicationStatus());
+    }
+
+    @Test
+    void advancingWithANoteThatIsTooLongIsRefusedAndLoggedWithoutTheNote() {
+        Long id = ourApplication.getApplicationId();
+        String note = "x".repeat(StatusHistoryEntry.NOTE_LIMIT + 1);
+
+        assertThrows(StageNoteTooLongException.class,
+                () -> service.advanceApplication(RECRUITER, id, ApplicationStatus.APPLIED, note));
+
+        AuditEntry entry = onlyEntry(AuditTarget.APPLICATION, id);
+        assertEquals(AuditAction.ADVANCE, entry.getAction());
+        assertEquals(AuditOutcome.REFUSED, entry.getOutcome());
+        assertEquals("Cannot advance from Applied: the note is longer than " + StatusHistoryEntry.NOTE_LIMIT
+                + " characters", entry.getDetail());
+        assertFalse(entry.getDetail().contains(note));
+        assertEquals(ApplicationStatus.APPLIED,
+                applicationRepository.findById(id).orElseThrow().getApplicationStatus());
     }
 
     private List<AuditEntry> entriesOf(AuditTarget type, Long id) {

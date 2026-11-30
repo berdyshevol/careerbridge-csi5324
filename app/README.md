@@ -12,8 +12,7 @@ cd app/backend
 ```
 
 A recruiter works on the postings of the organizations they are an Active member of. One with several
-works in the organization named by the optional `RECRUITER_ORGANIZATION`, or else the one joined first,
-until the header gets its organization switcher (UC-09).
+works in the one joined first, until the header gets its organization switcher (UC-09).
 
 ```bash
 cd app/frontend
@@ -34,7 +33,7 @@ Every database has one demo account per role ([ADR-0010](../spec/adr/0010-log-in
 | Applicants with none, for demos | `applicant1@example.com` to `applicant3@example.com` | `Baylor@2026` |
 | Recruiters, for demos | `recruiter1@example.com` to `recruiter6@example.com` | `Baylor@2026` |
 
-On H2, recruiter1 and recruiter2, like Riley, are members of Brazos Analytics and Waco Health Partners; recruiter3 to recruiter6 each belong to one sample organization (Pixel Labs, Lone Star Robotics, Cloud Nine Software, Green Grid Energy) and created its postings (`data/jobs.csv`). On H2 and on Neon, every demo recruiter also has a posting that is published, one waiting for approval, one returned with a comment and one they closed (`data/demo-postings.csv`). Each published one has two applicants (one Applied, one Screening) from four demo applicants who cannot log in (Casey Nguyen, Devon Patel, Alex Kim, Jamie Ortiz), so the demo log-ins keep their slots, and two recruiter requests wait for the administrator (Taylor Brooks with a new organization, Morgan Diaz joining Pixel Labs). All of it is added on each start when missing; `DEMO_POSTINGS=false` turns it off.
+On H2, recruiter1 and recruiter2, like Riley, are members of Waco Health Partners (joined first, so the one they act for) and Brazos Analytics; recruiter3 to recruiter6 each belong to one sample organization (Pixel Labs, Lone Star Robotics, Cloud Nine Software, Green Grid Energy) and created its postings (`data/jobs.csv`). On H2 and on Neon, every demo recruiter also has a posting that is published, one waiting for approval, one returned with a comment and one they closed (`data/demo-postings.csv`). Each published one has two applicants (one Applied, one Screening) from four demo applicants who cannot log in (Casey Nguyen, Devon Patel, Alex Kim, Jamie Ortiz), so the demo log-ins keep their slots, and two recruiter requests wait for the administrator (Taylor Brooks with a new organization, Morgan Diaz joining Pixel Labs). All of it is added on each start when missing; `DEMO_POSTINGS=false` turns it off.
 
 Log in at <http://localhost:3000/login>; posting approvals are at <http://localhost:3000/admin/postings> for the Administrator.
 

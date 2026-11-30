@@ -37,7 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 // CO-14.1 reviewApplication, and the list of a posting's applicants that leads to it; FR-UC14.2, FR-UC14.9
-@SpringBootTest(properties = "careerbridge.recruiter-organization=Review Test Org")
+@SpringBootTest
 @Transactional
 class RecruiterApplicationsServiceTest {
 
@@ -73,10 +73,10 @@ class RecruiterApplicationsServiceTest {
         applicationRepository.deleteAll();
         jobPostingRepository.deleteAll();
         organization = organizationRepository.save(new Organization("Review Test Org"));
-        // Riley is also a member of the sample organizations; the configuration makes this one current
+        // Riley is also a member of the sample organizations; this one is the earliest joined, so the current one
         Recruiter riley = recruiterRepository.findByEmailIgnoreCase(RECRUITER).orElseThrow();
         membershipRepository.save(new OrganizationMembership(riley, organization, MembershipStatus.ACTIVE,
-                MembershipRequestType.NEW_RECRUITER_EXISTING_ORGANIZATION, Instant.now()));
+                MembershipRequestType.NEW_RECRUITER_EXISTING_ORGANIZATION, Instant.EPOCH));
         analyst = posting(organization, "Data Analyst");
     }
 

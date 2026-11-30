@@ -295,6 +295,18 @@ one you asked to join first. A recruiter with no approved organization cannot cr
    new stage only. An application moves one stage at a time and never back.
 4. If a colleague changed the application since you opened it, the page says so and shows its stage now.
 
+**Workflow: move several applications together.**
+
+1. On a posting's applicants, select a stage. At **Applied** and **Screening** each applicant has a
+   box. Tick the boxes of the applicants to move; a bar shows **Move 2 to Screening** (or
+   **Interview**). The choice is dropped when you show another stage.
+2. Select the bar's button. There is no dialog and no note: each application moves one stage, as
+   when you move it alone, and each applicant is notified of the new stage.
+3. An application that cannot move, because a colleague moved, rejected or withdrew it since you
+   opened the page, stays where it is. The page lists it under **Could not move**; the others
+   have moved. At most 50 can be chosen at once; the other boxes are then
+   unavailable until you untick one.
+
 **Workflow: record an interview and its outcome.**
 
 1. On an application at Interview, select **Record interview**. Enter **Date and time**, **Format** and
