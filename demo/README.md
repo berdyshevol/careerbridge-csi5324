@@ -69,8 +69,8 @@ organization. We don't submit it live, because a request is already waiting for 
 ![Recruiter registration form](screenshots/F6a-recruiter-register.jpg)
 
 **1.2 The administrator logs in (D1).** We log in as `admin@careerbridge.example`. The header turns
-plum, and we open **Posting approvals**. (**Log in** in the header returns to the page it was selected
-on, so we open the page ourselves.)
+plum, and we open **Posting approvals**. (Where **Log in** leads depends on the
+page it was selected on, so we open the page ourselves.)
 
 ![Administrator logged in](screenshots/D1-admin-logged-in.jpg)
 

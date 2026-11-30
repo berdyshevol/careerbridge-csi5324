@@ -39,8 +39,7 @@ or applicant, blue for a recruiter, plum for the administrator.
 
 1. Select **Log in** in the header, enter your **Email** and **Password** and select **Log in**.
    The header shows your name and role, and the navigation of your role appears: a side column on
-   a laptop, tiles on a tablet, a bar at the bottom on a phone. You return to the page where you selected
-   **Log in**.
+   a laptop, tiles on a tablet, a bar at the bottom on a phone.
 2. A wrong email or password is refused without saying which one is wrong. Five wrong passwords
    within 15 minutes lock the account for 15 minutes.
 3. To log out, select your initials in the header, then **Log out**.
@@ -221,8 +220,9 @@ tasks.
 one, see a posting's applicants by stage, move an application forward, record interviews, extend and
 revise offers, reject, join another organization.
 
-**Navigation:** **Postings**, **Organizations**. The **CareerBridge** link in the header opens the home page, where three cards count your
-organization's postings, **Published**, **Pending approval** and **Returned**; each opens **Postings**.
+**Navigation:** **Postings**, **Organizations**. The **CareerBridge** link in the header opens the home
+page, where three cards count your organization's postings, **Published**, **Pending approval** and
+**Returned**; each opens **Postings**.
 
 A recruiter acts for one approved organization at a time. If you belong to several, the pages use the
 one you asked to join first. A recruiter with no approved organization cannot create a posting.
@@ -358,9 +358,8 @@ Not yet available: attaching an offer letter and switching the organization you 
 **Key features:** approve, return or reject submitted postings; approve, question or deny recruiter
 and organization requests; see all users; deactivate and reactivate recruiters.
 
-**Navigation:** **Posting approvals**, **Recruiter requests**, **Users**. 
-The **CareerBridge** link in the header opens the home page, where three
-cards, **Postings to review**, **Recruiter requests** and **Users**, each open their list.
+**Navigation:** **Posting approvals**, **Recruiter requests**, **Users**. The **CareerBridge** link in
+the header opens the home page, where three cards, **Postings to review**, **Recruiter requests** and **Users**, each open their list.
 
 **Workflow: review a posting.**
 
