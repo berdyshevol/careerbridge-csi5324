@@ -4,6 +4,7 @@ import baylor.csi5324.careerbridge.service.AccountGoneException;
 import baylor.csi5324.careerbridge.service.ApplicationNotFoundException;
 import baylor.csi5324.careerbridge.service.InterviewDetailsInvalidException;
 import baylor.csi5324.careerbridge.service.InterviewNotFoundException;
+import baylor.csi5324.careerbridge.service.OfferTermsInvalidException;
 import baylor.csi5324.careerbridge.service.PostingNotFoundException;
 import baylor.csi5324.careerbridge.service.RejectionReasonInvalidException;
 import baylor.csi5324.careerbridge.service.StageNoteTooLongException;
@@ -45,6 +46,12 @@ public class ServiceExceptionHandlers {
     @ExceptionHandler(StageNoteTooLongException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public String handleNoteTooLong(StageNoteTooLongException ex) {
+        return ex.getMessage();
+    }
+
+    @ExceptionHandler(OfferTermsInvalidException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public String handleOfferTermsInvalid(OfferTermsInvalidException ex) {
         return ex.getMessage();
     }
 }

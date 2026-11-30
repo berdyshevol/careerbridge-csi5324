@@ -151,6 +151,8 @@ class ApplicantProfileServiceTest {
     void refusesANameLongerThanItsColumn() {
         assertRefused(details("J".repeat(256), "Lee", null),
                 Map.of("firstName", "Enter at most 255 characters."));
+        assertRefused(details("Jordan", "L".repeat(256), null),
+                Map.of("lastName", "Enter at most 255 characters."));
     }
 
     @Test
@@ -261,6 +263,44 @@ class ApplicantProfileServiceTest {
     @Test
     void anAccountThatNoLongerExistsCannotDownload() {
         assertThrows(AccountGoneException.class, () -> applicantProfileService.downloadResume("gone@example.com"));
+    }
+
+    @Test
+    void deletesTheResumeOnFileAndANewOneCanBeUploaded() {
+        Resume resume = upload(JORDAN, pdf("cv.pdf", 100));
+        entityManager.flush();
+
+        applicantProfileService.deleteResume("Jordan.Lee@Example.com");
+        entityManager.flush();
+        entityManager.clear();
+
+        assertNull(applicantProfileService.viewProfile(JORDAN).getResume());
+        assertFalse(resumeRepository.existsById(resume.getResumeId()));
+
+        upload(JORDAN, pdf("again.pdf", 100));
+        entityManager.flush();
+        entityManager.clear();
+        assertEquals("again.pdf", applicantProfileService.viewProfile(JORDAN).getResume().getFileName());
+    }
+
+    @Test
+    void anApplicantWithoutAResumeHasNoneToDelete() {
+        assertThrows(ResumeNotFoundException.class,
+                () -> applicantProfileService.deleteResume("sam.rivera@example.com"));
+    }
+
+    @Test
+    void aResumeSavedWithoutItsFileCanBeDeleted() {
+        Applicant jordan = applicantRepository.findByEmailIgnoreCase(JORDAN).orElseThrow();
+        jordan.setResume(resumeRepository.save(new Resume("old.pdf", PDF, 10L, null,
+                LocalDateTime.of(2026, 10, 1, 9, 30))));
+        applicantRepository.saveAndFlush(jordan);
+
+        applicantProfileService.deleteResume(JORDAN);
+        entityManager.flush();
+        entityManager.clear();
+
+        assertNull(applicantProfileService.viewProfile(JORDAN).getResume());
     }
 
     @Test

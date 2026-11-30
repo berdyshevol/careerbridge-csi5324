@@ -110,8 +110,8 @@ export default function ApplyForm({ posting, session, desk }: { posting: JobPost
                   onChange={(event) => setAcknowledged(event.target.checked)}
                 />
                 <span>
-                  I understand that a submitted application cannot be edited. To change it, I would
-                  withdraw it and apply again if the posting is still open.
+                  I understand that a submitted application cannot be edited. I can only
+                  withdraw it.
                 </span>
               </label>
               <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">

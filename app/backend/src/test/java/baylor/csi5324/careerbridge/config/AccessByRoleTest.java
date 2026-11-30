@@ -16,6 +16,7 @@ import org.springframework.web.context.WebApplicationContext;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -96,6 +97,9 @@ class AccessByRoleTest {
         mockMvc.perform(get("/api/applicant/resume").with(as("RECRUITER"))).andExpect(status().isForbidden());
         // Not even the Administrator reads an applicant's resume on file (BR-15)
         mockMvc.perform(get("/api/applicant/resume").with(as("ADMINISTRATOR"))).andExpect(status().isForbidden());
+        mockMvc.perform(delete("/api/applicant/resume")).andExpect(status().isUnauthorized());
+        mockMvc.perform(delete("/api/applicant/resume").with(as("RECRUITER"))).andExpect(status().isForbidden());
+        mockMvc.perform(delete("/api/applicant/resume").with(as("ADMINISTRATOR"))).andExpect(status().isForbidden());
         mockMvc.perform(get("/api/applicant/profile").with(as("APPLICANT")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value("jordan.lee@example.com"));
@@ -151,5 +155,23 @@ class AccessByRoleTest {
         mockMvc.perform(get("/api/recruiter/postings").with(as("APPLICANT"))).andExpect(status().isForbidden());
         mockMvc.perform(get("/api/recruiter/postings").with(as("ADMINISTRATOR"))).andExpect(status().isForbidden());
         mockMvc.perform(get("/api/recruiter/postings").with(as("RECRUITER"))).andExpect(status().isOk());
+    }
+
+    @Test
+    void onlyARecruiterStartsExtendsOrRevisesAnOffer() throws Exception {
+        String offer = "/api/recruiter/applications/1/offer";
+        String terms = "{}";
+        mockMvc.perform(get(offer)).andExpect(status().isUnauthorized());
+        mockMvc.perform(post(offer).contentType(MediaType.APPLICATION_JSON).content(terms))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(put(offer).contentType(MediaType.APPLICATION_JSON).content(terms))
+                .andExpect(status().isUnauthorized());
+        for (String role : new String[]{"APPLICANT", "ADMINISTRATOR"}) {
+            mockMvc.perform(get(offer).with(as(role))).andExpect(status().isForbidden());
+            mockMvc.perform(post(offer).with(as(role)).contentType(MediaType.APPLICATION_JSON).content(terms))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(put(offer).with(as(role)).contentType(MediaType.APPLICATION_JSON).content(terms))
+                    .andExpect(status().isForbidden());
+        }
     }
 }

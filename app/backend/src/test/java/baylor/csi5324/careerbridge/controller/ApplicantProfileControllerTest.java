@@ -21,8 +21,11 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.startsWith;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -170,6 +173,24 @@ class ApplicantProfileControllerTest {
 
         mockMvc.perform(get("/api/applicant/resume").principal(() -> "jordan.lee@example.com"))
                 .andExpect(status().isNotFound())
+                .andExpect(content().string("No resume file is on file."));
+    }
+
+    @Test
+    void deletesTheLoggedInApplicantsResume() throws Exception {
+        mockMvc.perform(delete("/api/applicant/resume").principal(() -> "jordan.lee@example.com"))
+                .andExpect(status().isNoContent());
+
+        verify(applicantProfileService).deleteResume("jordan.lee@example.com");
+    }
+
+    @Test
+    void noResumeToDeleteIsA404WithTheReasonInPlainText() throws Exception {
+        doThrow(new ResumeNotFoundException()).when(applicantProfileService).deleteResume("jordan.lee@example.com");
+
+        mockMvc.perform(delete("/api/applicant/resume").principal(() -> "jordan.lee@example.com"))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_PLAIN))
                 .andExpect(content().string("No resume file is on file."));
     }
 }

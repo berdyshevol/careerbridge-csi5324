@@ -71,7 +71,13 @@ describe("ApplyForm", () => {
     const submit = screen.getByRole("button", { name: "Submit application" });
     expect(submit).toBeDisabled();
 
-    await user.click(screen.getByRole("checkbox"));
+    // Withdrawing does not let the applicant apply to the same posting again (4c, A5)
+    expect(screen.queryByText(/apply again/i)).not.toBeInTheDocument();
+    await user.click(
+      screen.getByRole("checkbox", {
+        name: "I understand that a submitted application cannot be edited. I can only withdraw it.",
+      }),
+    );
     expect(submit).toBeEnabled();
     expect(screen.getByRole("link", { name: "Cancel" })).toHaveAttribute("href", "/jobs/2");
   });

@@ -85,7 +85,8 @@ bookmark. A paragraph that opens with a bold `**Figure N: …**` or `**Table N: 
 
 1. `join.py` joins the files, drops each spec file's title and "Part of the CareerBridge
    specification" line, turns a cover's front matter into the title page, turns the Word bullet
-   glyph left in some tables into "•", makes relative links and images absolute, and writes the
+   glyph left in some tables into "•", makes relative images absolute, keeps only the text of a
+   link to another file of the list and points any other relative link to GitHub, and writes the
    watermark's CSS.
 2. mermaid-cli (through `npx`, pinned) turns each ```` ```mermaid ```` block into an image.
 3. pandoc writes one HTML file with everything embedded; `finish-html.py` puts the table of contents
