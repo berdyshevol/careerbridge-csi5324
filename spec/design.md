@@ -982,22 +982,28 @@ sequenceDiagram
 
 ## 7. Design Class Diagram (DCD)
 
-The design class diagram, drawn from the code and consistent with the sequence diagrams above and
-the [domain model](domain-model.md). Sections 7.2 to 7.6 each hold the view of one group of use
-cases; a view too large for one page is drawn as several figures. In every figure:
+The design class diagram, drawn from the code and consistent with the [domain model](domain-model.md);
+section 7.1 relates it to the sequence diagrams above. Sections 7.2 to 7.6 each hold the view of one
+group of use cases; a view too large for one page is drawn as several figures. In every figure:
 
-- Solid lines are associations between entities, with the role name and the multiplicities of the
-  [domain model](domain-model.md) (section 5.3); a filled diamond means the part is saved and deleted
-  with the whole. A hollow triangle is inheritance (dashed: an interface's implementation). Dashed
-  arrows are dependencies and have no multiplicity.
+- Solid lines are associations between entities, with the role name at the middle of the line and the
+  multiplicities of the [domain model](domain-model.md) (section 5.3). An entity refers to the other by
+  the attribute of that name; only Application with its interviews and its offer refer to each other.
+  A filled diamond means the part is saved and deleted with the whole. A hollow triangle is
+  inheritance (dashed: an interface's implementation).
+- A solid arrow from an entity to an enumeration is the type of one of its attributes.
+- Dashed arrows are dependencies and have no multiplicity: a class calls another, most often through
+  an object that Spring passes to its constructor.
 - An entity has the same attributes wherever it is drawn. An enumeration is drawn once, in the view
   that sets its values. Other classes show only the operations the view uses; underlined ones are
   static.
-- Operations show parameter and return types, without exceptions. Repository methods are shown by
-  name, `(..)` standing for their parameters; `findById`, `findAll`, `save`, `saveAndFlush`, `flush`
-  and `delete` are inherited from Spring Data's `JpaRepository`.
+- Operations show parameter and return types, without exceptions and without the type arguments of
+  `Map`, `Collection` and `ResponseEntity`. Repository methods are shown by name, `(..)` standing for
+  their parameters; `findById`, `findAll`, `save`, `saveAndFlush`, `flush` and `delete` are inherited
+  from Spring Data's `JpaRepository`.
 - Left out: getters and setters, constructors, constants, request and response objects (DTOs),
-  exceptions and their handlers, the clock and token classes.
+  exceptions and their handlers, the clock and token classes, `Role`, the version, configuration and
+  demo-data classes, and the arrows from a service to the entities it creates and changes.
 
 ### 7.1 Consistency with the sequence diagrams
 
@@ -1019,10 +1025,10 @@ the code. The DCD contains each of them, except what the list above leaves out a
 | SD-7 | `AdminJobPostingController.approveJobPosting`, `returnJobPosting`, `rejectJobPosting` | `JobPostingService.approveJobPosting`, `returnJobPosting`, `rejectJobPosting`; `JobPosting.isPastDeadline`; `Organization.isRegistered`; `RecruiterOrganization.isActiveMember` | `JobPostingRepository.findById`, `save`; `RecruiterRepository.findByEmailIgnoreCase`; `OrganizationMembershipRepository.findByRecruiterOrderByRequestedAtAscMembershipIdAsc` |
 | SD-11 | none: `JobPostingExpirationScheduler.runScheduledExpiration` | `JobPostingExpirationService.runExpirationJob`; `JobPostingExpirationProcessor.expirePosting`; `JobPosting.isPastDeadline`, `close` | `JobPostingRepository.findByPostStatusInAndApplicationDeadlineLessThanEqual`, `findById`, `saveAndFlush` |
 | SD-11b | `JobPostingController.closePosting` | `JobPostingService.closePosting`; `JobPosting.wasCreatedBy`, `isPastDeadline`, `close`; `RecruiterOrganization.isActiveMember` | `JobPostingRepository.findById`, `save`; `RecruiterRepository.findByEmailIgnoreCase`; `OrganizationMembershipRepository.findByRecruiterOrderByRequestedAtAscMembershipIdAsc` |
-| SD-12 | `RecruiterRegistrationController.submitRecruiterRegistration` | `RecruiterRegistrationService.submitRecruiterRegistration`; `OrganizationRules.rejectDuplicate`; `NotificationService.notify` | `UserRepository.findByEmailIgnoreCase`; `RecruiterRepository.saveAndFlush`; `OrganizationRepository.findAll`, `findById`, `findByName`, `save`; `OrganizationMembershipRepository.save` |
-| SD-13 | `RecruiterRegistrationController.verifyRecruiterEmail` | `RecruiterRegistrationService.verifyRecruiterEmail`; `NotificationService.notifyAdministrators` | `RecruiterRepository.findByVerificationTokenHash`; `OrganizationMembershipRepository.findByRecruiterAndStatus` |
-| SD-14 | `RecruiterMembershipController.submitMembershipRequest` | `MembershipService.submitMembershipRequest`; `NotificationService.notify`, `notifyAdministrators` | `RecruiterRepository.lockByEmail`; `OrganizationRepository.findById`; `OrganizationMembershipRepository.findByRecruiterAndStatus`, `findByRecruiterOrderByRequestedAtAscMembershipIdAsc`, `save` |
-| SD-15 | `AdminMembershipRequestController.approveRequest` | `MembershipApprovalService.approveRequest`; `NotificationService.notify` | `OrganizationMembershipRepository.lockById`, `findByOrganization`; `OrganizationRepository.findAll`, `delete` |
+| SD-12 | `RecruiterRegistrationController.submitRecruiterRegistration` | `RecruiterRegistrationService.submitRecruiterRegistration`; `AccountRules`; `OrganizationRules.newOrganization`, `rejectDuplicate`, `reviewFlag`; `PasswordEncoder.encode`; `Recruiter.startVerification`; `NotificationService.notify` | `UserRepository.findByEmailIgnoreCase`; `RecruiterRepository.saveAndFlush`; `OrganizationRepository.findAll`, `findById`, `findByName`, `save`; `OrganizationMembershipRepository.save` |
+| SD-13 | `RecruiterRegistrationController.verifyRecruiterEmail` | `RecruiterRegistrationService.verifyRecruiterEmail`; `Recruiter.markEmailVerified`; `NotificationService.notifyAdministrators` | `RecruiterRepository.findByVerificationTokenHash`; `OrganizationMembershipRepository.findByRecruiterAndStatus` |
+| SD-14 | `RecruiterMembershipController.submitMembershipRequest` | `MembershipService.submitMembershipRequest`; `AccountRules.required`; `NotificationService.notify`, `notifyAdministrators` | `RecruiterRepository.lockByEmail`; `OrganizationRepository.findById`; `OrganizationMembershipRepository.findByRecruiterAndStatus`, `findByRecruiterOrderByRequestedAtAscMembershipIdAsc`, `save` |
+| SD-15 | `AdminMembershipRequestController.approveRequest` | `MembershipApprovalService.approveRequest`; `OrganizationRules.registeredDuplicate`; `OrganizationMembership.approve`; `NotificationService.notify` | `OrganizationMembershipRepository.lockById`, `findByOrganization`; `OrganizationRepository.findAll`, `delete` |
 
 ### 7.2 Job-posting side: UC-11, UC-12 and UC-13
 
@@ -1400,6 +1406,8 @@ classDiagram
         ~checkFullName(String, Map)$ void
         ~checkEmail(String, Map)$ void
         ~checkPassword(String, Map)$ void
+        ~required(String, String, String, int, Map)$ String
+        ~limited(String, String, String, int, Map)$ String
     }
     class LogInService {
         +logIn(String, String) LoggedIn
@@ -1671,6 +1679,7 @@ classDiagram
         +withInterviews(..)
         +findJobPostIdByApplicationId(..)
         +findByIdForUpdate(..)
+        +findByJobPostingAndApplicationStatusInForUpdate(..)
         +save(..)
         +saveAndFlush(..)
         +flush()
@@ -1765,12 +1774,6 @@ classDiagram
         WITHDRAWN
         OFFER_DECLINED
     }
-    class InterviewOutcome {
-        <<enumeration>>
-        PASSED
-        NOT_PASSED
-        NO_SHOW
-    }
     class OfferStatus {
         <<enumeration>>
         PENDING
@@ -1797,7 +1800,6 @@ classDiagram
     Application "1" *-- "0..1" Offer : offer
     Application --> ApplicationStatus
     StatusHistoryEntry --> ApplicationStatus
-    Interview --> InterviewOutcome
     Offer --> OfferStatus
 ```
 
@@ -1858,6 +1860,7 @@ classDiagram
     ApplicantAssistantService ..> ApplicationService
     ApplicationRepository ..> Application
     ApplicantAssistantService ..> GeminiChatClient
+    ApplicantAssistantController ..> GeminiChatClient
     ApplicationService ..> ApplicantRepository
     ApplicantAssistantController ..> ApplicantAssistantService
     ApplicationService ..> ApplicationRepository
@@ -1872,7 +1875,8 @@ classDiagram
 ### 7.5 Recruiters and organizations: UC-08 to UC-10
 
 Figure 73 shows recruiter registration and email verification (SD-12, SD-13). `AccountRules` of
-Figure 69 checks the fields here too.
+Figure 69 checks the fields here and in Figures 70, 74 and 75, and `PasswordEncoder` of Figure 69
+hashes the password.
 
 ```mermaid
 %%{init: {"fontSize": 18, "class": {"padding": 8}, "state": {"nodeSpacing": 40, "rankSpacing": 50}}}%%
@@ -2247,7 +2251,7 @@ classDiagram
     MembershipApprovalService ..> NotificationService
     MembershipApprovalService ..> OrganizationRepository
     MembershipApprovalService ..> OrganizationMembershipRepository
-    OrganizationRules ..> OrganizationRepository
+    OrganizationRules ..> Organization
     OrganizationRepository ..> Organization
     OrganizationMembershipRepository ..> OrganizationMembership
     NotificationRepository ..> Notification
@@ -2471,6 +2475,12 @@ classDiagram
         +wasCreatedBy(String) boolean
         +close(String, Instant) void
     }
+    class InterviewOutcome {
+        <<enumeration>>
+        PASSED
+        NOT_PASSED
+        NO_SHOW
+    }
     class Interview {
         -Long interviewId
         -int roundNumber
@@ -2521,6 +2531,7 @@ classDiagram
     Recruiter "1" -- "*" JobPosting : recruiter
     JobPosting "1" -- "*" Application : jobPosting
     StatusHistoryEntry "*" -- "0..1" Recruiter : recruiter
+    Interview --> InterviewOutcome
 ```
 
 **Figure 77: DCD, screen applications (UC-14)**
