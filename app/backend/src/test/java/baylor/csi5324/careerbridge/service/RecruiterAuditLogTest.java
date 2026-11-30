@@ -44,6 +44,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -355,6 +356,7 @@ class RecruiterAuditLogTest {
         assertEquals(AuditOutcome.REFUSED, entry.getOutcome());
         assertEquals("Cannot advance from Applied: the note is longer than " + StatusHistoryEntry.NOTE_LIMIT
                 + " characters", entry.getDetail());
+        assertFalse(entry.getDetail().contains(note));
         assertEquals(ApplicationStatus.APPLIED,
                 applicationRepository.findById(id).orElseThrow().getApplicationStatus());
     }
