@@ -18,6 +18,9 @@ import Loading from "./Loading";
 import PageTitle from "./PageTitle";
 import StageBar from "./StageBar";
 
+// The most the backend takes in one request; past it the request is refused and the page could only say "try again"
+const MOST_TOGETHER = 50;
+
 // UC-14 steps 3-4: the applicants of one posting at its active stages
 export default function RecruiterPostingApplicants({ token, postingId }: { token: string; postingId: number }) {
   const [posting, setPosting] = useState<PostingApplicants | null>(null);
@@ -78,6 +81,7 @@ export default function RecruiterPostingApplicants({ token, postingId }: { token
   const counts = Object.fromEntries(STAGES.map((name) => [name, byStage[name].length])) as Record<Stage, number>;
   const stage = chosen ?? STAGES.find((name) => byStage[name].length > 0) ?? "Applied";
   const next = NEXT_STAGE[stage];
+  const full = chosenIds.length >= MOST_TOGETHER;
 
   function showStage(name: Stage) {
     setChosen(name);
@@ -138,6 +142,7 @@ export default function RecruiterPostingApplicants({ token, postingId }: { token
               <StageBar counts={counts} selected={stage} onSelect={showStage} />
               {next && chosenIds.length > 0 && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-secondary px-3.5 py-2.5 text-secondary-content">
+                  {full && <span className="text-sm">At most {MOST_TOGETHER} at a time.</span>}
                   <button type="button" className="btn btn-primary btn-sm" disabled={moving} onClick={moveChosen}>
                     Move {chosenIds.length} to {next}
                   </button>
@@ -154,6 +159,7 @@ export default function RecruiterPostingApplicants({ token, postingId }: { token
                         type="checkbox"
                         className="checkbox checkbox-primary checkbox-sm"
                         aria-label={`Choose ${applicant.name}`}
+                        disabled={full && !chosenIds.includes(applicant.applicationId)}
                         checked={chosenIds.includes(applicant.applicationId)}
                         onChange={() => toggle(applicant.applicationId)}
                       />

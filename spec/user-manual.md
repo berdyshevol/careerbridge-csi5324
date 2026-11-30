@@ -220,7 +220,8 @@ has applications in progress.
    when you move it alone, and each applicant is notified of the new stage.
 3. An application that cannot move, because a colleague moved, rejected or withdrew it since you
    opened the page, stays where it is. The page lists it under **Could not move**; the others
-   have moved. The system takes at most 50 applications at a time.
+   have moved. At most 50 can be chosen at once; the other boxes are then
+   unavailable until you untick one.
 
 **Workflow: record an interview and its outcome.**
 

@@ -89,6 +89,33 @@ describe("RecruiterPostingApplicants", () => {
     expect(screen.getByRole("button", { name: "Move 1 to Screening" })).toBeInTheDocument();
   });
 
+  it("stops at 50 chosen applicants, which is all the system takes at a time, and says so", async () => {
+    const many = Array.from({ length: 51 }, (_, index) => ({
+      applicationId: 100 + index,
+      name: `Applicant ${index + 1}`,
+      stage: "APPLIED",
+    }));
+    fetchMock.mockResolvedValueOnce(reply(200, { ...answer, applicants: many }));
+    render(<RecruiterPostingApplicants token="t" postingId={7} />);
+
+    await screen.findByRole("heading", { name: "Data Analyst" });
+    expect(screen.queryByText(/at most 50/i)).not.toBeInTheDocument();
+    // One lookup: a role query per box is too slow on 51 rows that render again after each click
+    const boxes = screen.getAllByRole("checkbox");
+    for (const box of boxes.slice(0, 50)) {
+      fireEvent.click(box);
+    }
+
+    expect(screen.getByRole("button", { name: "Move 50 to Screening" })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Choose Applicant 51" })).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: "Choose Applicant 1" })).toBeEnabled();
+    expect(screen.getByText(/at most 50/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Choose Applicant 1" }));
+
+    expect(screen.getByRole("checkbox", { name: "Choose Applicant 51" })).toBeEnabled();
+  });
+
   it("names the next stage for Screening, and offers no move from Offer", async () => {
     fetchMock.mockResolvedValueOnce(reply(200, answer));
     render(<RecruiterPostingApplicants token="t" postingId={7} />);
