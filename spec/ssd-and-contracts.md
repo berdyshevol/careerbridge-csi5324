@@ -68,7 +68,7 @@ logged in.
 
 #### UC-03 Update Applicant Profile
 
-Figure 7 shows SSD-03, the system sequence diagram for the main success scenario of UC-03.
+Figure 7 shows SSD-03, the system sequence diagram for the main success scenario of UC-03 and its extension 5a.
 
 ```mermaid
 sequenceDiagram
@@ -82,6 +82,10 @@ sequenceDiagram
     S-->>A: resume file name and upload date
     A->>S: downloadResume()
     S-->>A: the resume file
+    opt the Applicant confirms the deletion (extension 5a)
+        A->>S: deleteResume()
+        S-->>A: resume deleted, none on file
+    end
 ```
 
 **Figure 7: SSD-03: UC-03 Update Applicant Profile**
@@ -93,6 +97,8 @@ sequenceDiagram
 3. Applicant to System: uploadResume(file); System returns the resume file name and upload date (steps 5–6).
 
 4. Applicant to System: downloadResume(); System returns the resume file on file (step 7).
+
+5. Applicant to System: deleteResume(); System deletes the resume on file (extension 5a).
 
 downloadResume() is a query that changes nothing, so it has no contract.
 
@@ -127,6 +133,16 @@ downloadResume() is a query that changes nothing, so it has no contract.
 **Preconditions:** The Applicant is logged in.
 
 **Postconditions:** A Resume was created for the accepted file, with its _file Name_ and _upload Date_ , and associated with the Applicant. Any previous Resume of the Applicant was replaced by it and deleted (BR-6); the Resume Snapshots of submitted Applications are unchanged (A6).
+
+#### CO-03.4: deleteResume
+
+**Operation:** deleteResume()
+
+**Cross-references:** UC-03 extensions 5a, 5b; FR-UC03.3, FR-UC03.5
+
+**Preconditions:** The Applicant is logged in and has a Resume on file.
+
+**Postconditions:** The association between the Applicant and the Resume was broken, and the Resume was deleted. The Resume Snapshots of submitted Applications are unchanged (A6).
 
 #### UC-04 Apply for Job
 

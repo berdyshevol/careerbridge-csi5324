@@ -77,6 +77,20 @@ class ApplicantProfileFailureTest {
         assertEquals(resumes, resumeRepository.count());
     }
 
+    @Test
+    void aDeletionThatFailsIsAnswered500AndKeepsTheResume() throws Exception {
+        assertEquals(HttpStatus.CREATED.value(), upload("first.pdf").statusCode());
+        long resumes = resumeRepository.count();
+        doThrow(DATABASE_DOWN).when(resumeRepository).delete(any());
+
+        HttpResponse<String> answer = client.send(authorized("/api/applicant/resume").DELETE().build(),
+                HttpResponse.BodyHandlers.ofString());
+
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR.value(), answer.statusCode());
+        assertTrue(profile().contains("\"fileName\":\"first.pdf\""), profile());
+        assertEquals(resumes, resumeRepository.count());
+    }
+
     private HttpResponse<String> saveHeadline(String headline) throws Exception {
         return client.send(authorized("/api/applicant/profile")
                 .header("Content-Type", "application/json")

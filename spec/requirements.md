@@ -28,9 +28,11 @@ The requirements below come from the use cases in section 4.2. Each functional r
 
 - **FR-UC03.2:** The system shall let an applicant upload one resume, a PDF or DOCX file of up to 5 MB, that replaces any previous resume, and shall reject any other file, an empty file, and a file whose name is longer than 255 characters, giving the reason. (BR-6; UC-03 steps 5–6, extension 6a)
 
-- **FR-UC03.3:** The system shall keep the resume copy attached to each submitted application unchanged when the applicant replaces their resume. (BR-5, A6; UC-03 step 6, Postconditions)
+- **FR-UC03.3:** The system shall keep the resume copy attached to each submitted application unchanged when the applicant replaces or deletes their resume. (BR-5, A6; UC-03 step 6, extension 5a, Postconditions)
 
 - **FR-UC03.4:** The system shall let an applicant download their resume on file, and shall report when there is none. (UC-03 step 7, extension 7a)
+
+- **FR-UC03.5:** The system shall let an applicant delete their resume on file after they confirm it, and shall report when there is none. (BR-6, A6; UC-03 extensions 5a, 5b)
 
 #### UC-04 Apply for Job
 
@@ -410,7 +412,7 @@ Table 2 lists the 14 clarification questions submitted in Deliverable 0, the cus
 |4|Can an applicant apply to multiple<br/>jobs at once? Is there a limit on|Yes, 5 active<br/>applications.|BR-4: An applicant may have at<br/>most 5 active applications at a time.|UC-04 to UC-<br/>07, UC-13,|
 ||active applications?|||UC-14, Close<br/>Job Posting|
 |5|Can an applicant withdraw or edit an<br/>application after submitting it?|They can withdraw but<br/>not edit it.|BR-5: An applicant may withdraw a<br/>submitted application but may not<br/>edit it.|UC-03 to UC-<br/>06|
-|6|One resume per applicant, or<br/>multiple resumes or cover letters<br/>tailored per application?|One resume.|BR-6: Each applicant has exactly<br/>one resume on file; no cover letters<br/>or per-job resumes.|UC-03, UC-04|
+|6|One resume per applicant, or<br/>multiple resumes or cover letters<br/>tailored per application?|One resume.|BR-6: Each applicant has at most<br/>one resume on file; no cover letters<br/>or per-job resumes.|UC-03, UC-04|
 |7|What should an applicant see about<br/>their application status: every<br/>internal stage, or only coarse<br/>outcomes?|All stages.|BR-7: Applicants see every pipeline<br/>stage of their own applications.|UC-05, UC-14|
 |8|What are the stages of the recruiting<br/>pipeline? Is the pipeline fixed or<br/>configurable per job?|Fixed pipeline.|BR-8: The recruiting pipeline is<br/>fixed for all postings (see diagram<br/>below).|UC-05, UC-06,<br/>UC-14, UC-15|
 |9|Do job postings need an approval<br/>step before going live, and do they<br/>expire (deadline, auto-close when<br/>filled)?|Yes, and they do expire.|BR-9: A job posting must be<br/>approved before it is published.<br/>BR-10: A posting closes<br/>automatically when its deadline<br/>passes or when it is filled (A2<br/>defines filled).|UC-01, UC-04,<br/>UC-05, UC-07,<br/>UC-11 to UC-<br/>13, Close Job<br/>Posting|
@@ -481,8 +483,9 @@ Table 4 traces each functional requirement to the use-case steps it cites, the S
 |FR-UC02.3|UC-02 step 3|register(fullName, email, password)|CO-02.1|
 |FR-UC03.1|UC-03 steps 1–4, extension 4a|viewProfile(), updateProfile(details)|CO-03.1, CO-03.2|
 |FR-UC03.2|UC-03 steps 5–6, extension 6a|uploadResume(file)|CO-03.3|
-|FR-UC03.3|UC-03 step 6, Postconditions|uploadResume(file)|CO-03.3|
+|FR-UC03.3|UC-03 step 6, extension 5a, Postconditions|uploadResume(file), deleteResume()|CO-03.3, CO-03.4|
 |FR-UC03.4|UC-03 step 7, extension 7a|downloadResume()|query (no contract)|
+|FR-UC03.5|UC-03 extensions 5a, 5b|deleteResume()|CO-03.4|
 |FR-UC04.1|UC-04 steps 1–2|startApplication(postingId)|query (no contract)|
 |FR-UC04.2|UC-04 step 3, extension 3b|submitApplication(postingId)|CO-04.1|
 |FR-UC04.3|UC-04 step 4, extensions 1c, 4a–4c|startApplication(postingId),<br/>submitApplication(postingId)|query (no contract), CO-04.1|

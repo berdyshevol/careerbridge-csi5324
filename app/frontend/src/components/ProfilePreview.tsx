@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
+import DialogShell from "@/components/DialogShell";
 import FileDrop from "@/components/FileDrop";
 import FormField, { TextAreaField } from "@/components/FormField";
 import PageTitle from "@/components/PageTitle";
 import {
+  deleteResume,
   downloadResume,
   formatUtcDay,
   PROFILE_FIELDS,
@@ -27,6 +29,7 @@ import { useEndSession } from "@/lib/useEndSession";
 const FAILURE =
   "Something went wrong. Details saved before the error are kept, and your previous resume is still on file.";
 const UPLOAD_FAILURE = "Something went wrong. Your previous resume is still on file.";
+const DELETE_FAILURE = "The resume could not be deleted. Try again in a moment.";
 const DOWNLOAD_FAILURE = "The resume could not be downloaded. Try again in a moment.";
 
 function detailsOf(profile: Profile): ProfileDetails {
@@ -35,7 +38,7 @@ function detailsOf(profile: Profile): ProfileDetails {
 
 // UC-03 for the logged-in Applicant: the details and resume on file come from the backend (CO-03.1),
 // the details are saved there (CO-03.2), a new resume replaces the one on file (CO-03.3), and the
-// resume on file can be downloaded (step 7)
+// resume on file can be downloaded (step 7) or deleted (extension 5a, CO-03.4)
 export default function ProfilePreview({
   profile: onFile,
   token,
@@ -54,11 +57,14 @@ export default function ProfilePreview({
   const [resume, setResume] = useState(onFile.resume);
   const [refused, setRefused] = useState<{ file: string; reason: string } | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleted, setDeleted] = useState(false);
   // Extension *a, each shown beside the action that failed, so a phone shows it where the applicant is
   const [failure, setFailure] = useState("");
-  const [uploadFailure, setUploadFailure] = useState("");
-  const [downloadFailure, setDownloadFailure] = useState("");
-  const resumeAlert = useRef<HTMLDivElement>(null);
+  const [resumeFailure, setResumeFailure] = useState("");
+  const resumeMessage = useRef<HTMLDivElement>(null);
+  const deleteButton = useRef<HTMLButtonElement>(null);
 
   // A screen reader hears the first reason: focus moves to the first field the backend refused
   useEffect(() => {
@@ -68,20 +74,25 @@ export default function ProfilePreview({
     }
   }, [fieldErrors]);
 
-  // On a phone the alert under the Resume card can fall below the screen or behind the Help assistant,
-  // which floats above the dock; its scroll-mb-32 keeps it clear of both
+  // On a phone the confirmation and the alert under the Resume card can fall below the screen or behind the Help assistant,
+  // which floats above the dock; scroll-mb-32 keeps them clear of both
   useEffect(() => {
-    resumeAlert.current?.scrollIntoView({ block: "nearest" });
-  }, [refused, uploadFailure, downloadFailure]);
+    resumeMessage.current?.scrollIntoView({ block: "nearest" });
+  }, [refused, resumeFailure, deleted, confirmingDelete]);
+
+  function clearResumeMessages() {
+    setRefused(null);
+    setResumeFailure("");
+    setDeleted(false);
+  }
 
   // Choosing a file uploads it at once. The backend checks the type and size (extension 6a); the
   // screen names the refused file and gives the backend's reason.
   async function handleResume(file: File) {
-    if (uploading) return;
-    setRefused(null);
+    if (uploading || deleting) return;
+    clearResumeMessages();
+    setConfirmingDelete(false);
     setFailure("");
-    setUploadFailure("");
-    setDownloadFailure("");
     setSaved(false);
     setUploading(true);
     try {
@@ -98,9 +109,9 @@ export default function ProfilePreview({
         document.getElementById("resume-file")?.focus();
       } else if (err instanceof SessionEnded) {
         endSession();
-        setUploadFailure("Your session has ended. Log in again to upload your resume.");
+        setResumeFailure("Your session has ended. Log in again to upload your resume.");
       } else {
-        setUploadFailure(resume ? UPLOAD_FAILURE : "Something went wrong.");
+        setResumeFailure(resume ? UPLOAD_FAILURE : "Something went wrong.");
       }
     } finally {
       setUploading(false);
@@ -108,20 +119,50 @@ export default function ProfilePreview({
   }
 
   async function handleDownload(fileName: string) {
-    setRefused(null);
-    setUploadFailure("");
-    setDownloadFailure("");
+    clearResumeMessages();
     try {
       saveFile(await downloadResume(token), fileName);
     } catch (err) {
       if (err instanceof SessionEnded) {
         endSession();
-        setDownloadFailure("Your session has ended. Log in again to download your resume.");
+        setResumeFailure("Your session has ended. Log in again to download your resume.");
       } else if (err instanceof ResumeNotFound) {
-        setDownloadFailure(err.message);
+        setResumeFailure(err.message);
       } else {
-        setDownloadFailure(DOWNLOAD_FAILURE);
+        setResumeFailure(DOWNLOAD_FAILURE);
       }
+    }
+  }
+
+  function handleDeleteCancelled() {
+    setConfirmingDelete(false);
+    deleteButton.current?.focus();
+  }
+
+  async function handleDelete() {
+    clearResumeMessages();
+    setDeleting(true);
+    try {
+      await deleteResume(token);
+      setResume(null);
+      setDeleted(true);
+      document.getElementById("resume-file")?.focus();
+    } catch (err) {
+      if (err instanceof ResumeNotFound) {
+        // Extension 5b: another tab deleted it first
+        setResume(null);
+        setResumeFailure(err.message);
+        document.getElementById("resume-file")?.focus();
+      } else if (err instanceof SessionEnded) {
+        endSession();
+        setResumeFailure("Your session has ended. Log in again to delete your resume.");
+      } else {
+        setResumeFailure(DELETE_FAILURE);
+        deleteButton.current?.focus();
+      }
+    } finally {
+      setDeleting(false);
+      setConfirmingDelete(false);
     }
   }
 
@@ -130,9 +171,7 @@ export default function ProfilePreview({
     setFieldErrors({});
     setSaved(false);
     setFailure("");
-    setRefused(null);
-    setUploadFailure("");
-    setDownloadFailure("");
+    clearResumeMessages();
     setSaving(true);
     try {
       const profile = await updateProfile(token, details);
@@ -234,14 +273,27 @@ export default function ProfilePreview({
               <div aria-live="polite">
                 {resume ? (
                   <div className="rounded-xl border border-base-300 px-4 py-3">
-                    <p className="break-words text-sm font-semibold">{resume.fileName}</p>
+                    <p className="wrap-anywhere text-sm font-semibold">{resume.fileName}</p>
                     <p className="text-xs text-muted">Uploaded {formatUtcDay(resume.uploadDate)}</p>
                     <button
                       type="button"
                       onClick={() => handleDownload(resume.fileName)}
-                      className="link link-primary break-words text-left text-sm font-semibold"
+                      className="link link-primary wrap-anywhere text-left text-sm font-semibold"
                     >
                       Download {resume.fileName}
+                    </button>
+                    <button
+                      ref={deleteButton}
+                      type="button"
+                      onClick={() => {
+                        clearResumeMessages();
+                        setConfirmingDelete(true);
+                      }}
+                      disabled={uploading}
+                      aria-label={`Delete ${resume.fileName}`}
+                      className="btn mt-3 flex w-fit md:btn-sm"
+                    >
+                      Delete
                     </button>
                   </div>
                 ) : (
@@ -249,6 +301,29 @@ export default function ProfilePreview({
                   <p className="text-muted">No resume on file.</p>
                 )}
               </div>
+              {resume && confirmingDelete && (
+                <div ref={resumeMessage} className="scroll-mb-32">
+                  <DialogShell titleId="delete-resume-title" busy={deleting} onCancel={handleDeleteCancelled}>
+                    <div className="flex flex-col gap-4">
+                      <h3 id="delete-resume-title" className="wrap-anywhere font-display text-lg font-semibold">
+                        Delete {resume.fileName}?
+                      </h3>
+                      <p className="text-sm">
+                        You cannot apply for a job until you upload another. Applications you already sent keep the
+                        resume they were sent with.
+                      </p>
+                      <div className="flex flex-wrap justify-end gap-3">
+                        <button type="button" className="btn px-3" onClick={handleDeleteCancelled} disabled={deleting}>
+                          Go back
+                        </button>
+                        <button type="button" className="btn btn-neutral px-3" onClick={handleDelete} disabled={deleting}>
+                          {deleting ? "Deleting…" : "Delete resume"}
+                        </button>
+                      </div>
+                    </div>
+                  </DialogShell>
+                </div>
+              )}
               <FileDrop
                 id="resume-file"
                 accept=".pdf,.docx"
@@ -272,7 +347,7 @@ export default function ProfilePreview({
 
           {refused && (
             <div
-              ref={resumeAlert}
+              ref={resumeMessage}
               id="resume-file-refusal"
               role="alert"
               className="alert alert-soft alert-error scroll-mb-32"
@@ -283,14 +358,14 @@ export default function ProfilePreview({
               </span>
             </div>
           )}
-          {uploadFailure && (
-            <div ref={resumeAlert} role="alert" className="alert alert-soft alert-error scroll-mb-32">
-              <span>{uploadFailure}</span>
+          {resumeFailure && (
+            <div ref={resumeMessage} role="alert" className="alert alert-soft alert-error scroll-mb-32">
+              <span>{resumeFailure}</span>
             </div>
           )}
-          {downloadFailure && (
-            <div ref={resumeAlert} role="alert" className="alert alert-soft alert-error scroll-mb-32">
-              <span>{downloadFailure}</span>
+          {deleted && (
+            <div ref={resumeMessage} role="status" className="alert alert-soft alert-success scroll-mb-32">
+              <span>Resume deleted.</span>
             </div>
           )}
         </aside>

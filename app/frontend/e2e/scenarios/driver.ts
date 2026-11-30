@@ -414,6 +414,15 @@ export async function uploadPdfResume(page: Page) {
 
 export const DOCX_RESUME_NAME = "Pat_Kim_Resume.docx";
 
+export async function deleteResume(page: Page) {
+  await openProfile(page);
+  await page.getByRole("button", { name: `Delete ${RESUME_NAME}` }).click();
+  await page.getByRole("button", { name: "Delete resume" }).click();
+  await expect(page.getByText("Resume deleted.")).toBeVisible();
+  // From the backend, not from what the screen kept
+  await openProfile(page);
+}
+
 async function chooseFile(page: Page, name: string, mimeType: string, content: string) {
   await openProfile(page);
   await page.getByLabel("Choose a file").setInputFiles({ name, mimeType, buffer: Buffer.from(content) });

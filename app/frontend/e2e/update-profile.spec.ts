@@ -78,6 +78,41 @@ test("given a new applicant, when they choose a PDF resume, then it is uploaded,
   expect(readFileSync(await saved.path())).toEqual(readFileSync(fixture));
 });
 
+test("given an applicant with a resume, when they delete it, then it is gone and an application already open cannot be sent", async ({ page }, testInfo) => {
+  await registerNewApplicant(page, "delete", testInfo.project.name);
+  await page.getByLabel("Choose a file").setInputFiles(path.join(__dirname, "fixtures", "Pat_Kim_Resume.pdf"));
+  const resume = page.getByText("Pat_Kim_Resume.pdf", { exact: true });
+  await expect(resume).toBeVisible();
+  const apply = await page.context().newPage();
+  await apply.goto("/jobs/1/apply");
+  await expect(apply.getByText("Pat_Kim_Resume.pdf")).toBeVisible();
+
+  await page.getByRole("button", { name: "Delete Pat_Kim_Resume.pdf" }).click();
+  if (testInfo.project.name === "phone") {
+    // Both answers are on the screen and above the Help assistant, without the applicant scrolling to them
+    const assistant = await page.getByRole("button", { name: "Help assistant" }).boundingBox();
+    await expect.poll(async () => {
+      const box = await page.getByRole("button", { name: "Delete resume" }).boundingBox();
+      return box!.y + box!.height;
+    }).toBeLessThanOrEqual(assistant!.y);
+  }
+  await page.getByRole("button", { name: "Go back" }).click();
+  await expect(resume).toBeVisible();
+
+  await page.getByRole("button", { name: "Delete Pat_Kim_Resume.pdf" }).click();
+  await page.getByRole("button", { name: "Delete resume" }).click();
+  await expect(page.getByText("Resume deleted.")).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText("No resume on file.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("No resume on file.")).toBeVisible();
+
+  await apply.getByRole("checkbox").check();
+  await apply.getByRole("button", { name: "Submit application" }).click();
+  await expect(apply.getByText("A resume is required to apply.")).toBeVisible();
+  await apply.goto("/applications");
+  await expect(apply.getByText("You have not applied to any job yet.")).toBeVisible();
+});
+
 test("given an applicant, when they choose a file whose name is too long, then they are told to rename it and the page does not overflow", async ({ page }, testInfo) => {
   await registerNewApplicant(page, "longname", testInfo.project.name);
   await page.getByLabel("Choose a file").setInputFiles({

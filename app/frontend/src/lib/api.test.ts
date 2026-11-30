@@ -29,6 +29,7 @@ import { SessionEnded,
   ResumeRefused,
   requestWithdrawal,
   uploadResume,
+  deleteResume,
   downloadResume,
   viewOffer,
   withdrawApplication,
@@ -906,6 +907,40 @@ describe("downloadResume", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 401 })));
 
     await expect(downloadResume("t")).rejects.toBeInstanceOf(SessionEnded);
+  });
+});
+
+describe("deleteResume", () => {
+  it("deletes the applicant's own resume on file with their token", async () => {
+    const fetch = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetch);
+
+    await deleteResume("t");
+
+    const [url, init] = fetch.mock.calls[0];
+    expect(url).toMatch(/\/api\/applicant\/resume$/);
+    expect(init.method).toBe("DELETE");
+    expect(init.headers).toEqual({ Authorization: "Bearer t" });
+  });
+
+  it("hands over the backend's reason when no resume is on file (UC-03 extension 5b)", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
+      new Response("No resume file is on file.", { status: 404, headers: { "Content-Type": "text/plain" } }),
+    ));
+
+    await expect(deleteResume("t")).rejects.toThrow(new ResumeNotFound("No resume file is on file."));
+  });
+
+  it("fails when the backend does not answer well", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 500 })));
+
+    await expect(deleteResume("t")).rejects.toThrow("Backend answered 500");
+  });
+
+  it("ends the session when the backend refuses the token", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 401 })));
+
+    await expect(deleteResume("t")).rejects.toBeInstanceOf(SessionEnded);
   });
 });
 

@@ -835,7 +835,7 @@ export async function uploadResume(token: string, file: File): Promise<Resume> {
   return response.json();
 }
 
-// UC-03 extension 7a; its message is the backend's reason
+// UC-03 extensions 5b and 7a; its message is the backend's reason
 export class ResumeNotFound extends Error {}
 
 // UC-03 step 7: fetched with the token, as a plain link cannot carry it
@@ -850,6 +850,19 @@ export async function downloadResume(token: string): Promise<Blob> {
     throw new Error(`Backend answered ${response.status}`);
   }
   return response.blob();
+}
+
+// CO-03.4; applications already sent keep their own copy (A6)
+export async function deleteResume(token: string): Promise<void> {
+  const response = await backendFetch("/api/applicant/resume", { method: "DELETE", headers: bearer(token) });
+  endedSession(response);
+  const reason = await refusal(response, [404]);
+  if (reason !== null) {
+    throw new ResumeNotFound(reason);
+  }
+  if (!response.ok) {
+    throw new Error(`Backend answered ${response.status}`);
+  }
 }
 
 // UC-12: the queue of postings waiting for an administrator

@@ -143,6 +143,31 @@ class ApplicationServiceTest {
     }
 
     @Test
+    void deletingTheResumeLeavesTheSubmittedSnapshotAsItWas() {
+        JobPosting posting = save("Software Engineer", PostStatus.PUBLISHED, today.plusDays(14));
+        Long id = applicationService.submitApplication(posting.getJobPostId(), JORDAN).application().getApplicationId();
+
+        applicantProfileService.deleteResume(JORDAN);
+
+        ResumeSnapshot snapshot = reloaded(id).getResumeSnapshot();
+        assertEquals("cv.pdf", snapshot.getFileName());
+        assertArrayEquals(CV, snapshot.getContent());
+    }
+
+    @Test
+    void refusesAnApplicationWhoseResumeWasDeletedAfterItWasStarted() {
+        JobPosting posting = save("Software Engineer", PostStatus.PUBLISHED, today.plusDays(14));
+        assertNull(applicationService.startApplication(posting.getJobPostId(), JORDAN).refusal());
+
+        applicantProfileService.deleteResume(JORDAN);
+
+        ApplicationRefusedException refused = assertThrows(ApplicationRefusedException.class,
+                () -> applicationService.submitApplication(posting.getJobPostId(), JORDAN));
+        assertEquals(ApplicationRefusal.NO_RESUME, refused.getReason());
+        assertEquals(0, applicationRepository.count());
+    }
+
+    @Test
     void startsWithTheSummaryAndChangesNothing() {
         JobPosting posting = save("Software Engineer", PostStatus.PUBLISHED, today.plusDays(14));
         JobPosting other = save("DevOps Specialist", PostStatus.PUBLISHED, today.plusDays(14));

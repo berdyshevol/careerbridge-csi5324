@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import {
+  deleteResume,
   downloadResume,
   ProfileRefused,
   ResumeNotFound,
@@ -20,6 +21,7 @@ vi.mock("@/lib/api", async (importActual) => ({
   updateProfile: vi.fn(),
   uploadResume: vi.fn(),
   downloadResume: vi.fn(),
+  deleteResume: vi.fn(),
 }));
 
 const jordan: Profile = {
@@ -48,6 +50,7 @@ describe("ProfilePreview", () => {
     vi.mocked(updateProfile).mockReset();
     vi.mocked(uploadResume).mockReset();
     vi.mocked(downloadResume).mockReset();
+    vi.mocked(deleteResume).mockReset();
     refresh.mockReset();
     push.mockReset();
     vi.mocked(Element.prototype.scrollIntoView).mockClear();
@@ -427,6 +430,115 @@ describe("ProfilePreview", () => {
       show({ ...jordan, resume: null });
 
       expect(screen.queryByRole("button", { name: /^Download/ })).not.toBeInTheDocument();
+    });
+  });
+
+  describe("deleting the resume on file (UC-03 extension 5a)", () => {
+    const deleteButton = () => screen.getByRole("button", { name: "Delete Jordan_Lee_CV.pdf" });
+    const dialog = () => screen.queryByRole("dialog", { name: "Delete Jordan_Lee_CV.pdf?" });
+
+    function confirmDelete() {
+      fireEvent.click(deleteButton());
+      fireEvent.click(screen.getByRole("button", { name: "Delete resume" }));
+    }
+
+    it("asks first, saying what the applicant loses and what stays", () => {
+      show();
+
+      fireEvent.click(deleteButton());
+
+      expect(dialog()).toHaveFocus();
+      expect(dialog()).toHaveTextContent("You cannot apply for a job until you upload another.");
+      expect(dialog()).toHaveTextContent("Applications you already sent keep the resume they were sent with.");
+      expect(deleteResume).not.toHaveBeenCalled();
+    });
+
+    it("changes nothing on Go back or Escape and returns to Delete", () => {
+      show();
+
+      fireEvent.click(deleteButton());
+      fireEvent.click(screen.getByRole("button", { name: "Go back" }));
+      expect(dialog()).not.toBeInTheDocument();
+      expect(deleteButton()).toHaveFocus();
+
+      fireEvent.click(deleteButton());
+      fireEvent.keyDown(dialog()!, { key: "Escape" });
+      expect(dialog()).not.toBeInTheDocument();
+      expect(deleteButton()).toHaveFocus();
+      expect(deleteResume).not.toHaveBeenCalled();
+      expect(screen.getByText("Jordan_Lee_CV.pdf")).toBeInTheDocument();
+    });
+
+    it("deletes it once confirmed and leaves the applicant at the upload", async () => {
+      vi.mocked(deleteResume).mockResolvedValue();
+      show();
+
+      confirmDelete();
+
+      expect(await screen.findByText("Resume deleted.")).toBeInTheDocument();
+      expect(deleteResume).toHaveBeenCalledWith("t");
+      expect(screen.getByText("No resume on file.")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^Delete/ })).not.toBeInTheDocument();
+      expect(screen.getByLabelText("Choose a file")).toHaveFocus();
+      expect(push).not.toHaveBeenCalled();
+    });
+
+    it("cannot be confirmed twice, nor meet an upload, while it runs", async () => {
+      let answer: () => void = () => {};
+      vi.mocked(deleteResume).mockReturnValue(new Promise((resolve) => (answer = resolve)));
+      show();
+
+      confirmDelete();
+
+      expect(screen.getByRole("button", { name: "Deleting…" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Go back" })).toBeDisabled();
+      fireEvent.change(screen.getByLabelText("Choose a file"), { target: { files: [new File(["%PDF"], "new.pdf")] } });
+      expect(uploadResume).not.toHaveBeenCalled();
+      answer();
+      expect(await screen.findByText("Resume deleted.")).toBeInTheDocument();
+    });
+
+    it("keeps the resume and says so when the deletion fails (extension *a)", async () => {
+      vi.mocked(deleteResume).mockRejectedValue(new Error("Backend answered 500"));
+      show();
+
+      confirmDelete();
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("The resume could not be deleted. Try again in a moment.");
+      expect(screen.getByText("Jordan_Lee_CV.pdf")).toBeInTheDocument();
+      expect(dialog()).not.toBeInTheDocument();
+      expect(deleteButton()).toHaveFocus();
+    });
+
+    it("gives the backend's reason when none is left to delete (extension 5b)", async () => {
+      vi.mocked(deleteResume).mockRejectedValue(new ResumeNotFound("No resume file is on file."));
+      show();
+
+      confirmDelete();
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(/^No resume file is on file\.$/);
+      expect(screen.getByText("No resume on file.")).toBeInTheDocument();
+    });
+
+    it("ends a session the backend refused", async () => {
+      vi.mocked(deleteResume).mockRejectedValue(new SessionEnded());
+      show();
+
+      confirmDelete();
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("Your session has ended");
+      expect(refresh).toHaveBeenCalled();
+    });
+
+    it("offers no deletion when no resume is on file or while one uploads", async () => {
+      vi.mocked(uploadResume).mockReturnValue(new Promise(() => {}));
+      const { unmount } = render(<ProfilePreview profile={{ ...jordan, resume: null }} token="t" />);
+      expect(screen.queryByRole("button", { name: /^Delete/ })).not.toBeInTheDocument();
+      unmount();
+
+      show();
+      fireEvent.change(screen.getByLabelText("Choose a file"), { target: { files: [new File(["%PDF"], "new.pdf")] } });
+      expect(deleteButton()).toBeDisabled();
     });
   });
 });

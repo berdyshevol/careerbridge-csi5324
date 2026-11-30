@@ -295,6 +295,10 @@ When("{string} uploads a PDF resume", async ({ page }, _alias: string) => {
   await system.uploadPdfResume(page);
 });
 
+When("{string} deletes the resume on file", async ({ page }, _alias: string) => {
+  await system.deleteResume(page);
+});
+
 When("{string} uploads a DOCX resume", async ({ page }, _alias: string) => {
   await system.uploadDocxResume(page);
 });
