@@ -1137,6 +1137,14 @@ export type OfferTerms = {
   responseDeadline: string;
 };
 
+// The backend keeps the pay as text; compensation is null when that text is not in the form it writes itself,
+// and compensationText is then all there is to show
+export type OfferCurrentTerms = Omit<OfferTerms, "compensation"> & {
+  compensation: OfferTerms["compensation"] | null;
+  compensationText: string | null;
+  revision: number;
+};
+
 // 2a and 2b of UC-15: the recruiter may go on after either
 export type OfferWarning = "NO_PASSED_INTERVIEW" | "POSTING_WOULD_FILL";
 
@@ -1149,7 +1157,7 @@ export type OfferForm = {
   outstandingOffers: number;
   warnings: OfferWarning[];
   // The terms of the offer being revised; revision is what reviseOffer must send back
-  currentTerms: (OfferTerms & { revision: number }) | null;
+  currentTerms: OfferCurrentTerms | null;
   defaultResponseDeadline: string;
 };
 
@@ -1180,7 +1188,9 @@ async function sendOffer(
   if (reason !== null) {
     throw new OfferInvalid(reason);
   }
-  return mapReview(await recruiterRead<RawApplicationReview>(response, (answer) => answer.json()));
+  // The answer wraps the review as {application, offer}
+  const written = await recruiterRead<{ application: RawApplicationReview }>(response, (answer) => answer.json());
+  return mapReview(written.application);
 }
 
 // CO-15.1: refused with ApplicationActionRefused when the application moved since the form was loaded (5b)

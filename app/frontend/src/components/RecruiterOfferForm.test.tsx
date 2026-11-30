@@ -32,11 +32,20 @@ const reviseForm = {
   currentTerms: {
     startDate: "2027-01-11",
     compensation: { amount: 95000, currency: "USD", period: "YEARLY" },
+    compensationText: "95000 USD / year",
     otherTerms: "Hybrid",
     responseDeadline: "2026-12-10",
     revision: 3,
   },
 };
+
+// What POST and PUT answer: the review wrapped with the written offer
+function written(stage: string) {
+  return {
+    application: { ...review, stage },
+    offer: { offerId: 9, status: "EXTENDED", dateExtended: "2026-11-29", terms: reviseForm.currentTerms },
+  };
+}
 
 function reply(status: number, body: unknown) {
   return new Response(JSON.stringify(body), { status });
@@ -99,7 +108,7 @@ describe("RecruiterOfferForm", () => {
     render(<RecruiterOfferForm token="t" applicationId={31} />);
 
     expect(await screen.findByText(/No interview with the outcome Passed/)).toBeInTheDocument();
-    expect(screen.getByText(/Accepted plus outstanding offers already equal the openings/)).toBeInTheDocument();
+    expect(screen.getByText(/This offer would bring accepted plus outstanding offers up to the openings/)).toBeInTheDocument();
     expect(screen.queryByLabelText("Start date")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Cancel" })).toHaveAttribute("href", "/recruiter/applications/31");
     await user.click(screen.getByRole("button", { name: "Continue" }));
@@ -139,7 +148,7 @@ describe("RecruiterOfferForm", () => {
     render(<RecruiterOfferForm token="t" applicationId={31} />);
     await fill(user);
     fetchMock.mockImplementation((_url: string, init?: RequestInit) =>
-      Promise.resolve(reply(200, init?.method === "POST" ? { ...review, stage: "OFFER" } : review)),
+      Promise.resolve(reply(200, init?.method === "POST" ? written("OFFER") : review)),
     );
 
     await user.click(screen.getByRole("button", { name: "Send offer" }));
@@ -212,7 +221,7 @@ describe("RecruiterOfferForm", () => {
     expect(screen.getByLabelText("Amount")).toHaveValue(95000);
     expect(screen.getByLabelText("Other terms")).toHaveValue("Hybrid");
     fetchMock.mockImplementation((_url: string, init?: RequestInit) =>
-      Promise.resolve(reply(200, init?.method === "PUT" ? { ...review, stage: "OFFER" } : review)),
+      Promise.resolve(reply(200, init?.method === "PUT" ? written("OFFER") : review)),
     );
 
     await user.click(screen.getByRole("button", { name: "Revise offer" }));
@@ -222,6 +231,24 @@ describe("RecruiterOfferForm", () => {
     const [, init] = sends()[0];
     expect(init.method).toBe("PUT");
     expect(JSON.parse(init.body).expectedRevision).toBe(3);
+  });
+
+  it("asks for the pay again when the current offer holds it only as text", async () => {
+    load({
+      ...reviseForm,
+      currentTerms: { ...reviseForm.currentTerms, compensation: null, compensationText: "by agreement" },
+    });
+    const user = userEvent.setup();
+    render(<RecruiterOfferForm token="t" applicationId={31} />);
+
+    expect(await screen.findByRole("heading", { name: "Revise offer for Jordan Lee" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Amount")).toHaveValue(null);
+    expect(screen.getByText(/saved as "by agreement"\. Enter it again/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Start date")).toHaveValue("2027-01-11");
+
+    await user.click(screen.getByRole("button", { name: "Revise offer" }));
+    expect(screen.getByText(/Enter the amount/)).toBeInTheDocument();
+    expect(sends()).toHaveLength(0);
   });
 
   it("shows the refusal when the application cannot take an offer (extension 1a)", async () => {
