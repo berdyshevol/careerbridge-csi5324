@@ -655,6 +655,27 @@ Then(
   },
 );
 
+// UC-14 extension 5d: moving several applications together
+
+Given("{string} has the applicants of {string} in view", async ({ page, cast }, _recruiter: string, posting: string) => {
+  await system.openApplicantsOf(page, cast.posting(posting));
+});
+
+When(
+  "{string} moves the applications of {string} and {string} together to {word}",
+  async ({ page, cast }, _recruiter: string, first: string, second: string, stage: string) => {
+    await system.moveSeveralOnScreen(page, [cast.person(first), cast.person(second)], stage);
+  },
+);
+
+Then("{string} is told that the application of {string} could not be moved", async ({ page, cast }, _recruiter: string, applicant: string) => {
+  await system.expectCouldNotMove(page, cast.person(applicant));
+});
+
+Then("{string} is shown the application at {word}", async ({ request, cast }, applicant: string, stage: string) => {
+  await system.expectApplicantSeesStage(request, cast, cast.person(applicant), stage);
+});
+
 // UC-14 extension 5c: recording an interview and its outcome
 
 Given(

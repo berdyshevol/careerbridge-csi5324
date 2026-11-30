@@ -2,7 +2,7 @@
 
 Acceptance scenarios for UC-01 Search Job Postings, UC-02 Register as Applicant, UC-03 Update
 Applicant Profile, UC-04 Apply for Job, UC-05 Track Application Status, UC-06 Withdraw Application, UC-08 Register Recruiter and Organization, UC-09 Join Additional Organization, UC-10 Approve Recruiter/Organization Request, UC-11 Create Job Posting, UC-12 Approve Job Posting, UC-14 Screen Applications (steps
-1-7 and extensions 3a, 5b and \*a so far) and Log In, written in Gherkin (`.feature` files) and run as end-to-end tests with
+1-7 and extensions 3a, 5a to 5d, 6a and \*a) and Log In, written in Gherkin (`.feature` files) and run as end-to-end tests with
 [playwright-bdd](https://github.com/vitalets/playwright-bdd). Every scenario comes from a use case in
 [use-cases.md](../use-cases.md), its main success scenario or one of its extensions, and names the item
 of the course's minimum scope for the final iteration that it shows, where it has one. The owner of another use case adds
@@ -150,6 +150,7 @@ Feature: UC-02 Register as Applicant
 | [An application at Interview is not offered a move to another stage, because its next step is an offer or a rejection](recruiter-advance-application-at-interview.feature) | UC-14 extension 5b; minimum-scope item to confirm with Oleg, permissions by role |
 | [A recruiter rejects an application with a reason and a comment, and the applicant sees the rejection and the reason](recruiter-reject-application.feature) | UC-14 extension 5a; minimum-scope item to confirm with Oleg, permissions by role |
 | [An application is not rejected if a colleague moved it since the recruiter opened it](recruiter-reject-application-moved.feature) | UC-14 extension 6a; minimum-scope item to confirm with Oleg |
+| [Several applications are moved together, and the one a colleague moved first is reported](recruiter-advance-several-applications.feature) | UC-14 extension 5d; minimum-scope item to confirm with Oleg |
 | [A recruiter records an interview, and the applicant sees when and where but never the outcome](recruiter-record-interview.feature) | UC-14 extension 5c; minimum-scope item to confirm with Oleg |
 | [A recruiter cannot record a third interview round](recruiter-record-interview-third-round.feature) | UC-14 extension 5c, A13 |
 | [An application of another organization is reported as not found and nothing of it is shown](recruiter-review-application-not-found.feature) | UC-14 extension \*a, the answer "not found"; minimum-scope item to confirm with Oleg, permissions by role |
@@ -226,7 +227,8 @@ up on its own, except:
 | UC-12 | 6b: the organization or recruiter is no longer active | Not written yet. It can be set up now: a recruiter of one's own (UC-08) whom the administrator deactivates. |
 | UC-12 | 6c: another administrator decided first | There is only one administrator account. |
 | UC-13 | Expire Job Posting | A scenario cannot move a deadline into the past; `e2e/expire-job-posting.spec.ts` checks expiry against the sample data. |
-| UC-14 | Extensions 2a and 5d | Not built yet (SCRUM-197 and SCRUM-204). The use case has seven steps; they, the other extensions and the audit log are built (SCRUM-195, 196, 200, 201, 202, 203). |
+| UC-14 | Extension 2a | Not built yet (SCRUM-197). The use case has seven steps; they, the other extensions and the audit log are built (SCRUM-195, 196, 200, 201, 202, 203, 204). |
+| UC-14 | 5d: a refusal other than a colleague's earlier move | The scenario shows one refused application, the one a colleague moved first (6a). The other reasons, such as an application of another organization or an unknown one, are reached only through the backend and are checked by `BatchAdvanceServiceTest` and `RecruiterApplicantsControllerTest`. |
 | UC-14 | 5c: an outcome that is not Passed, Not passed or No-show; a second outcome; an application no longer at Interview (6a) | The screen offers only the three outcomes and no second outcome, so the refusals are reached only through the backend and are checked by its tests; 6a is checked by the page's unit tests. |
 | UC-14 | 5b: the explanation of a refused move | The screen offers no move that skips or reverses a stage, so the refusal and its explanation are reached only through the backend and are checked by its tests. The scenario checks that no move is offered at Interview. 6a (an application moved since it was opened) is checked by the page's unit tests. |
 | UC-14 | \*a: that the attempt is recorded | The scenario checks the answer "not found" only; the log is the backend's, and `RecruiterAuditLogTest` checks that each refused attempt is in it. The other organization is not one the recruiter belongs to by the stand-in of SCRUM-198; a recruiter with several memberships is UC-09. |

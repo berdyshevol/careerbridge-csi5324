@@ -825,6 +825,24 @@ export async function expectApplicantSeesRejection(
   expect(body.rejectionDate).toBeTruthy();
 }
 
+// UC-14 extension 5d: moving several applications together
+
+export async function moveSeveralOnScreen(page: Page, applicants: Person[], stage: string) {
+  for (const applicant of applicants) {
+    await page.getByRole("checkbox", { name: `Choose ${applicant.fullName}` }).check();
+  }
+  await page.getByRole("button", { name: `Move ${applicants.length} to ${stage}` }).click();
+}
+
+export async function expectCouldNotMove(page: Page, applicant: Person) {
+  await expect(page.getByRole("status").filter({ hasText: "Could not move:" })).toContainText(applicant.fullName);
+}
+
+export async function expectApplicantSeesStage(request: APIRequestContext, cast: Cast, applicant: Person, stage: string) {
+  const [application] = await applicationsOf(request, cast, applicant);
+  expect(application.applicationStatus).toBe(stage.toUpperCase());
+}
+
 // UC-14 extension 5c: recording an interview and its outcome
 
 export async function recordInterviewOnScreen(page: Page, format: string, location: string) {
