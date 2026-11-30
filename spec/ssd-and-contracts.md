@@ -192,7 +192,7 @@ submitApplication checks them all again, because the posting can close or anothe
 
 #### UC-14 Screen Applications
 
-listPostings() is a query that changes nothing, so it has no contract. At step 3 the Recruiter takes up the application from the chosen posting's list.
+listPostings() is a query that changes nothing, so it has no contract. Extension 2a is CO-14.5. At step 3 the Recruiter takes up the application from the chosen posting's list.
 
 #### CO-14.1: reviewApplication
 
@@ -300,6 +300,24 @@ recordInterview(applicationId, interviewId, outcome, notes) for an interview tha
 - The Interview is not one of this Application's: no postcondition holds, and the Recruiter is told it was not found.
 
 - The Notification Service is unavailable (extension 7a): the postconditions still hold, and each Notification keeps _status_ Pending until the service accepts it.
+
+#### CO-14.5: switchOrganization
+
+**Operation:** switchOrganization(organizationId)
+
+**Cross-references:** UC-14 extension 2a; FR-UC14.11
+
+**Preconditions:** The Recruiter is logged in and is an Active member of the organization named (BR-14, A16).
+
+**Postconditions:**
+
+- The Recruiter's _actingOrganization_ became the organization named. Every later view and action of the Recruiter is for that organization (BR-15).
+
+**Output:** System presents the organization the Recruiter now acts for and the Active organizations they can switch to.
+
+**Exceptions:**
+
+- The Recruiter is not an Active member of the organization named, or no such organization exists: no postcondition holds, and the Recruiter is told it was not found, whichever it is (BR-15).
 
 #### UC-15 Extend Job Offer
 

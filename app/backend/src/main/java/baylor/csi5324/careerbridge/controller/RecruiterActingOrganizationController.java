@@ -4,12 +4,13 @@ import baylor.csi5324.careerbridge.controller.dto.ActingOrganizationRequest;
 import baylor.csi5324.careerbridge.controller.dto.ActingOrganizationResponse;
 import baylor.csi5324.careerbridge.controller.dto.OrganizationResponse;
 import baylor.csi5324.careerbridge.service.RecruiterOrganization;
-import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.security.Principal;
 
 // FR-UC14.11: the organization switcher in the recruiter header (/api/recruiter/** in SecurityConfig)
 @RestController
@@ -23,13 +24,13 @@ public class RecruiterActingOrganizationController {
     }
 
     @GetMapping
-    public ActingOrganizationResponse viewActingOrganization(Authentication recruiter) {
+    public ActingOrganizationResponse viewActingOrganization(Principal recruiter) {
         return response(recruiter.getName());
     }
 
     @PutMapping
     public ActingOrganizationResponse switchOrganization(@RequestBody ActingOrganizationRequest request,
-                                                         Authentication recruiter) {
+                                                         Principal recruiter) {
         recruiterOrganization.switchTo(recruiter.getName(), request.organizationId());
         return response(recruiter.getName());
     }

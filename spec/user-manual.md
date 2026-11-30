@@ -363,7 +363,9 @@ one you asked to join first. A recruiter with no approved organization cannot cr
 
 **Figure 63: Memberships of a recruiter**
 
-Not yet available: attaching an offer letter and switching the organization you act for.
+If you belong to more than one organization, the name of the one you act for sits in the header. Choose another from that list to switch; every screen then shows only that organization's postings and applications, and you return to the Recruiter home. The choice is kept when you log out.
+
+Not yet available: attaching an offer letter.
 
 ### 12.5 Administrator
 

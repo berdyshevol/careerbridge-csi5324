@@ -7,6 +7,8 @@ export const ACCOUNTS = {
   recruiter: { email: "riley.chen@example.com", password: "Demo-test-1", name: "Riley Chen" },
   // Another recruiter of the same organizations, for a colleague who acts while the first has a page open
   colleague: { email: "recruiter1@example.com", password: "Demo-test-1", name: "Recruiter One" },
+  // Belongs to the same two organizations; only the organization-switching test logs in as them, because a switch is stored
+  switcher: { email: "recruiter2@example.com", password: "Demo-test-1", name: "Recruiter Two" },
   administrator: { email: "admin@careerbridge.example", password: "Demo-test-1", name: "Avery Morgan" },
 };
 

@@ -1516,6 +1516,34 @@ export async function viewMemberships(token: string): Promise<Membership[]> {
   return response.json();
 }
 
+// FR-UC14.11: the organization the recruiter acts for, and the Active ones they can switch to
+export type ActingOrganization = {
+  acting: OrganizationSummary | null;
+  organizations: OrganizationSummary[];
+};
+
+export async function viewActingOrganization(token: string): Promise<ActingOrganization> {
+  const response = await backendFetch("/api/recruiter/acting-organization", { headers: bearer(token) });
+  endedSession(response);
+  if (!response.ok) {
+    throw new Error(`Backend answered ${response.status}`);
+  }
+  return response.json();
+}
+
+export async function switchOrganization(token: string, organizationId: number): Promise<ActingOrganization> {
+  const response = await backendFetch("/api/recruiter/acting-organization", {
+    method: "PUT",
+    headers: { ...bearer(token), "Content-Type": "application/json" },
+    body: JSON.stringify({ organizationId }),
+  });
+  endedSession(response);
+  if (!response.ok) {
+    throw new Error(`Backend answered ${response.status}`);
+  }
+  return response.json();
+}
+
 // UC-09 step 5 and extension 3a: the backend's reason for each field it refused
 export class MembershipRequestRefused extends Error {
   constructor(readonly fieldErrors: Record<string, string>) {

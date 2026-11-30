@@ -20,10 +20,10 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.util.Map;
 
-// The refusals of UC-08, UC-09 and UC-10, each written for the person on the screen
+// The refusals of UC-08, UC-09, UC-10 and the organization switch (FR-UC14.11), each written for the person on the screen
 @RestControllerAdvice(assignableTypes = {
         RecruiterRegistrationController.class, RecruiterMembershipController.class,
-        AdminMembershipRequestController.class})
+        AdminMembershipRequestController.class, RecruiterActingOrganizationController.class})
 public class MembershipExceptionHandlers {
 
     // Field by field, so the form can put each reason next to its field
