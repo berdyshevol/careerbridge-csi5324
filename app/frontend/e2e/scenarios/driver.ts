@@ -412,6 +412,21 @@ export async function uploadPdfResume(page: Page) {
   await expectResumeOnFile(page);
 }
 
+export const DOCX_RESUME_NAME = "Pat_Kim_Resume.docx";
+
+export async function uploadDocxResume(page: Page, folder: string) {
+  mkdirSync(folder, { recursive: true });
+  const file = path.join(folder, DOCX_RESUME_NAME);
+  writeFileSync(file, "PK\u0003\u0004 a resume");
+  await openProfile(page);
+  await page.getByLabel("Choose a file").setInputFiles(file);
+}
+
+export async function expectDocxResumeOnFile(page: Page) {
+  await expect(page.getByText(DOCX_RESUME_NAME, { exact: true })).toBeVisible();
+  await expect(page.getByText(RESUME_NAME, { exact: true })).toBeHidden();
+}
+
 export async function uploadPlainTextResume(page: Page, folder: string) {
   mkdirSync(folder, { recursive: true });
   const file = path.join(folder, "notes.txt");
@@ -430,7 +445,7 @@ export async function expectResumeOnFile(page: Page, uploadedToday = false) {
 
 export async function expectPlainTextResumeRefused(page: Page) {
   await expect(refusal(page)).toContainText("notes.txt was not uploaded.");
-  await expect(refusal(page)).toContainText("Use a PDF or DOCX file of 5 MB or less.");
+  await expect(refusal(page)).toContainText("Choose a PDF or DOCX file of at most 5 MB.");
 }
 
 export async function search(page: Page, keyword: string) {

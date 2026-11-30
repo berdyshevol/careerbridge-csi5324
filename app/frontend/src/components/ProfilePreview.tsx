@@ -52,6 +52,7 @@ export default function ProfilePreview({
   const [saving, setSaving] = useState(false);
   const [resume, setResume] = useState(onFile.resume);
   const [refusedFile, setRefusedFile] = useState("");
+  const [refusalReason, setRefusalReason] = useState("");
   const [uploading, setUploading] = useState(false);
   // Extension *a, each shown beside the action that failed, so a phone shows it where the applicant is
   const [failure, setFailure] = useState("");
@@ -94,6 +95,7 @@ export default function ProfilePreview({
     } catch (err) {
       if (err instanceof ResumeRefused) {
         setRefusedFile(file.name);
+        setRefusalReason(err.message);
         document.getElementById("resume-file")?.focus();
       } else if (err instanceof SessionEnded) {
         endSession();
@@ -275,7 +277,7 @@ export default function ProfilePreview({
               className="alert alert-soft alert-error scroll-mb-24"
             >
               <span>
-                <b>{refusedFile} was not uploaded.</b> Use a PDF or DOCX file of 5 MB or less.
+                <b>{refusedFile} was not uploaded.</b> {refusalReason}
                 {resume && " Your current resume is still on file."}
               </span>
             </div>

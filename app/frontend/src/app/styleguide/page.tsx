@@ -360,7 +360,7 @@ export default function StyleguidePage() {
             </div>
             <div role="alert" className="alert alert-soft alert-error">
               <span>
-                <b>photo.png was not uploaded.</b> Use a PDF or DOCX file of 5 MB or less.
+                <b>photo.png was not uploaded.</b> The file is not a PDF or DOCX. Choose a PDF or DOCX file of at most 5 MB.
               </span>
             </div>
           </div>

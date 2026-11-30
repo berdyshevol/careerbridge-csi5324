@@ -90,7 +90,7 @@ test("given an applicant with a resume, when they choose a text file, then it is
   });
 
   const refusal =
-    "notes.txt was not uploaded. Use a PDF or DOCX file of 5 MB or less. Your current resume is still on file.";
+    "notes.txt was not uploaded. The file is not a PDF or DOCX. Choose a PDF or DOCX file of at most 5 MB. Your current resume is still on file.";
   await expect(page.getByText("notes.txt was not uploaded.")).toBeVisible();
   await expect(page.getByLabel("Choose a file")).toHaveAccessibleDescription(
     `PDF or DOCX, up to 5 MB. It replaces the one above. ${refusal}`,
