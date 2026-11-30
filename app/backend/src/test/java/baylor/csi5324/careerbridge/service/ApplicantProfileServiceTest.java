@@ -151,6 +151,8 @@ class ApplicantProfileServiceTest {
     void refusesANameLongerThanItsColumn() {
         assertRefused(details("J".repeat(256), "Lee", null),
                 Map.of("firstName", "Enter at most 255 characters."));
+        assertRefused(details("Jordan", "L".repeat(256), null),
+                Map.of("lastName", "Enter at most 255 characters."));
     }
 
     @Test

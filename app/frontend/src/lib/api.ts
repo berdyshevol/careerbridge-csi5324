@@ -813,7 +813,7 @@ export async function updateProfile(token: string, details: ProfileDetails): Pro
   return response.json();
 }
 
-// UC-03 extension 6a; its message is the backend's reason, which states the accepted types and size
+// UC-03 extension 6a; its message is the backend's reason
 export class ResumeRefused extends Error {}
 
 // A 5 MB file on a slow connection takes longer than a call without one
@@ -835,10 +835,17 @@ export async function uploadResume(token: string, file: File): Promise<Resume> {
   return response.json();
 }
 
+// UC-03 extension 7a; its message is the backend's reason
+export class ResumeNotFound extends Error {}
+
 // UC-03 step 7: fetched with the token, as a plain link cannot carry it
 export async function downloadResume(token: string): Promise<Blob> {
   const response = await backendFetch("/api/applicant/resume", { headers: bearer(token) });
   endedSession(response);
+  const reason = await refusal(response, [404]);
+  if (reason !== null) {
+    throw new ResumeNotFound(reason);
+  }
   if (!response.ok) {
     throw new Error(`Backend answered ${response.status}`);
   }

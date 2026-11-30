@@ -7,5 +7,8 @@ public enum AuditAction {
     ADVANCE,
     REJECT,
     RECORD_INTERVIEW,
-    RECORD_OUTCOME
+    RECORD_OUTCOME,
+    START_OFFER,
+    EXTEND_OFFER,
+    REVISE_OFFER
 }
