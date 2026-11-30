@@ -4,13 +4,11 @@
 
 ## 1. Introduction
 
-This document is the Iteration 1 analysis documentation for the Recruiting and Application Management System that team CareerBridge is building for CSI 5324. It records what the system must do: its requirements, use cases, system sequence diagrams, operation contracts, domain model and first userinterface drafts. Design and implementation in later iterations start from this agreed description of the problem.
+CareerBridge is a web-based recruiting and application management system: a multi-organization job board, similar in spirit to LinkedIn job listings. Many organizations publish job postings in one place, and job seekers browse them and apply to any organization with a single account and a single resume (BR-1).
 
-The system is a multi-organization job board, similar in spirit to LinkedIn job listings. Many organizations publish job postings in one place, and job seekers browse them and apply to any organization with a single account and a single resume (BR-1).
+Without a shared board, each organization runs its own hiring process: applicants re-enter the same details, lose track of where their applications stand and rarely learn why they were turned down. CareerBridge gives every organization the same fixed hiring pipeline, shows applicants every stage their application reaches and the reason for a rejection, closes postings when they fill or expire, and keeps each organization's applications private from every other organization.
 
-Its users are applicants looking for work, recruiters who hire for one or more organizations, and a platform Administrator who approves recruiters, organizations and postings before they go public. Visitors who have not signed in can browse open postings.
-
-Without a shared board, each organization runs its own hiring process: applicants re-enter the same details, lose track of where their applications stand and rarely learn why they were turned down. CareerBridge gives every organization the same fixed hiring pipeline, keeps applicants informed at every stage, closes postings automatically when they fill or expire, and keeps each organization's applications private from every other organization.
+It serves four roles. A Visitor searches the open postings and registers. An Applicant keeps a profile and a resume, applies, follows each application, withdraws it and answers offers. A Recruiter, who may belong to several organizations, writes job postings, reviews the applicants, moves them through the pipeline, records interviews, and extends offers or rejects. The Administrator approves recruiters, organizations and postings before they go public, and manages recruiter accounts.
 
 ## 2. Project Overview
 
@@ -28,7 +26,7 @@ Seen from outside, CareerBridge offers the following capabilities. The use cases
 
 - Screening applications through a fixed pipeline, recording interviews, and extending and revising offers (UC-14, UC-15).
 
-The following are outside the scope of Iteration 1:
+The following are outside the scope of CareerBridge:
 
 - Proposing interview times or collecting the applicant's confirmation; CareerBridge only records interviews already arranged (BR-12).
 
@@ -38,7 +36,7 @@ The following are outside the scope of Iteration 1:
 
 - Limiting a recruiter to particular postings; every active recruiter of an organization works on all of its postings (A10).
 
-- Suspending, reinstating or removing recruiter accounts, memberships or organizations after approval; a recruiter leaving an organization.
+- Suspending or removing memberships or organizations after approval; a recruiter leaving an organization.
 
 - Expiring unanswered offers automatically; a recruiter rejects them instead (UC-14).
 
