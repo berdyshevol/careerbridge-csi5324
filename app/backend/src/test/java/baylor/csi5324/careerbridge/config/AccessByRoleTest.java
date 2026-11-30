@@ -156,4 +156,22 @@ class AccessByRoleTest {
         mockMvc.perform(get("/api/recruiter/postings").with(as("ADMINISTRATOR"))).andExpect(status().isForbidden());
         mockMvc.perform(get("/api/recruiter/postings").with(as("RECRUITER"))).andExpect(status().isOk());
     }
+
+    @Test
+    void onlyARecruiterStartsExtendsOrRevisesAnOffer() throws Exception {
+        String offer = "/api/recruiter/applications/1/offer";
+        String terms = "{}";
+        mockMvc.perform(get(offer)).andExpect(status().isUnauthorized());
+        mockMvc.perform(post(offer).contentType(MediaType.APPLICATION_JSON).content(terms))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(put(offer).contentType(MediaType.APPLICATION_JSON).content(terms))
+                .andExpect(status().isUnauthorized());
+        for (String role : new String[]{"APPLICANT", "ADMINISTRATOR"}) {
+            mockMvc.perform(get(offer).with(as(role))).andExpect(status().isForbidden());
+            mockMvc.perform(post(offer).with(as(role)).contentType(MediaType.APPLICATION_JSON).content(terms))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(put(offer).with(as(role)).contentType(MediaType.APPLICATION_JSON).content(terms))
+                    .andExpect(status().isForbidden());
+        }
+    }
 }
