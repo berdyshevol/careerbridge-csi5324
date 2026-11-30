@@ -92,6 +92,10 @@ class AccessByRoleTest {
         mockMvc.perform(multipart("/api/applicant/resume").file(new MockMultipartFile("file", "cv.pdf", "application/pdf", new byte[1]))
                         .with(as("RECRUITER")))
                 .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/applicant/resume")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/applicant/resume").with(as("RECRUITER"))).andExpect(status().isForbidden());
+        // Not even the Administrator reads an applicant's resume on file (BR-15)
+        mockMvc.perform(get("/api/applicant/resume").with(as("ADMINISTRATOR"))).andExpect(status().isForbidden());
         mockMvc.perform(get("/api/applicant/profile").with(as("APPLICANT")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value("jordan.lee@example.com"));

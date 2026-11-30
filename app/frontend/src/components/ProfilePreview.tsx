@@ -6,6 +6,7 @@ import FileDrop from "@/components/FileDrop";
 import FormField, { TextAreaField } from "@/components/FormField";
 import PageTitle from "@/components/PageTitle";
 import {
+  downloadResume,
   formatUtcDay,
   PROFILE_FIELDS,
   PROFILE_MAX_LENGTH,
@@ -18,19 +19,22 @@ import {
   type ProfileDetails,
   type ProfileField,
 } from "@/lib/api";
+import { saveFile } from "@/lib/saveFile";
 import { readSession, sameSitePath, saveSession } from "@/lib/session";
 import { useEndSession } from "@/lib/useEndSession";
 
 const FAILURE =
   "Something went wrong. Details saved before the error are kept, and your previous resume is still on file.";
 const UPLOAD_FAILURE = "Something went wrong. Your previous resume is still on file.";
+const DOWNLOAD_FAILURE = "The resume could not be downloaded. Try again in a moment.";
 
 function detailsOf(profile: Profile): ProfileDetails {
   return Object.fromEntries(PROFILE_FIELDS.map((field) => [field, profile[field] ?? ""])) as ProfileDetails;
 }
 
 // UC-03 for the logged-in Applicant: the details and resume on file come from the backend (CO-03.1),
-// the details are saved there (CO-03.2) and a new resume replaces the one on file (CO-03.3)
+// the details are saved there (CO-03.2), a new resume replaces the one on file (CO-03.3), and the
+// resume on file can be downloaded (step 7)
 export default function ProfilePreview({
   profile: onFile,
   token,
@@ -52,6 +56,7 @@ export default function ProfilePreview({
   // Extension *a, each shown beside the action that failed, so a phone shows it where the applicant is
   const [failure, setFailure] = useState("");
   const [uploadFailure, setUploadFailure] = useState("");
+  const [downloadFailure, setDownloadFailure] = useState("");
   const resumeAlert = useRef<HTMLDivElement>(null);
 
   // A screen reader hears the first reason: focus moves to the first field the backend refused
@@ -66,7 +71,7 @@ export default function ProfilePreview({
   // its scroll-mb-24 is the dock clearance of pb-24 in layout.tsx and keeps it above the dock
   useEffect(() => {
     resumeAlert.current?.scrollIntoView({ block: "nearest" });
-  }, [refusedFile, uploadFailure]);
+  }, [refusedFile, uploadFailure, downloadFailure]);
 
   // Choosing a file uploads it at once. The backend checks the type and size (extension 6a); the
   // screen names the refused file and states the accepted types and size, as the mockup words it.
@@ -75,6 +80,7 @@ export default function ProfilePreview({
     setRefusedFile("");
     setFailure("");
     setUploadFailure("");
+    setDownloadFailure("");
     setSaved(false);
     setUploading(true);
     try {
@@ -97,6 +103,22 @@ export default function ProfilePreview({
       }
     } finally {
       setUploading(false);
+    }
+  }
+
+  async function handleDownload(fileName: string) {
+    setRefusedFile("");
+    setUploadFailure("");
+    setDownloadFailure("");
+    try {
+      saveFile(await downloadResume(token), fileName);
+    } catch (err) {
+      if (err instanceof SessionEnded) {
+        endSession();
+        setDownloadFailure("Your session has ended. Log in again to download your resume.");
+      } else {
+        setDownloadFailure(DOWNLOAD_FAILURE);
+      }
     }
   }
 
@@ -210,6 +232,13 @@ export default function ProfilePreview({
                   <div className="rounded-xl border border-base-300 px-4 py-3">
                     <p className="break-words text-sm font-semibold">{resume.fileName}</p>
                     <p className="text-xs text-muted">Uploaded {formatUtcDay(resume.uploadDate)}</p>
+                    <button
+                      type="button"
+                      onClick={() => handleDownload(resume.fileName)}
+                      className="link link-primary break-words text-left text-sm font-semibold"
+                    >
+                      Download {resume.fileName}
+                    </button>
                   </div>
                 ) : (
                   // UC-02 step 3: a new applicant lands here and is asked for a resume
@@ -253,6 +282,11 @@ export default function ProfilePreview({
           {uploadFailure && (
             <div ref={resumeAlert} role="alert" className="alert alert-soft alert-error scroll-mb-24">
               <span>{uploadFailure}</span>
+            </div>
+          )}
+          {downloadFailure && (
+            <div ref={resumeAlert} role="alert" className="alert alert-soft alert-error scroll-mb-24">
+              <span>{downloadFailure}</span>
             </div>
           )}
         </aside>

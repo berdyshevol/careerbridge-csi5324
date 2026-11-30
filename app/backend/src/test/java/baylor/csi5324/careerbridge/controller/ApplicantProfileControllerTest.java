@@ -15,6 +15,9 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.time.LocalDateTime;
 import java.util.Map;
 
+import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.startsWith;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -23,6 +26,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -131,5 +135,50 @@ class ApplicantProfileControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_PLAIN))
                 .andExpect(content().string("The file is not a PDF or DOCX. Choose a PDF or DOCX file of at most 5 MB."));
+    }
+
+    @Test
+    void downloadsTheResumeOnFileAsAnAttachment() throws Exception {
+        when(applicantProfileService.downloadResume("jordan.lee@example.com")).thenReturn(new Resume(
+                "Jordan_Lee_CV.pdf", "application/pdf", 3L, new byte[]{1, 2, 3}, LocalDateTime.of(2026, 10, 1, 9, 30)));
+
+        mockMvc.perform(get("/api/applicant/resume").principal(() -> "jordan.lee@example.com"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("application/pdf"))
+                .andExpect(header().string("Content-Disposition", allOf(
+                        startsWith("attachment;"),
+                        containsString("Jordan_Lee_CV.pdf"))))
+                .andExpect(content().bytes(new byte[]{1, 2, 3}));
+    }
+
+    @Test
+    void keepsAFileNameWithLettersOutsideAscii() throws Exception {
+        when(applicantProfileService.downloadResume("jordan.lee@example.com")).thenReturn(new Resume(
+                "Résumé Jordan.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", 3L,
+                new byte[]{1, 2, 3}, LocalDateTime.of(2026, 10, 1, 9, 30)));
+
+        mockMvc.perform(get("/api/applicant/resume").principal(() -> "jordan.lee@example.com"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition",
+                        containsString("filename*=UTF-8''R%C3%A9sum%C3%A9%20Jordan.docx")));
+    }
+
+    @Test
+    void noResumeOnFileIsA404() throws Exception {
+        when(applicantProfileService.downloadResume("jordan.lee@example.com")).thenReturn(null);
+
+        mockMvc.perform(get("/api/applicant/resume").principal(() -> "jordan.lee@example.com"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void aResumeWithNoFileIsA404() throws Exception {
+        Resume beforeUploads = new Resume();
+        beforeUploads.setFileName("old.pdf");
+        beforeUploads.setFileType("application/pdf");
+        when(applicantProfileService.downloadResume("jordan.lee@example.com")).thenReturn(beforeUploads);
+
+        mockMvc.perform(get("/api/applicant/resume").principal(() -> "jordan.lee@example.com"))
+                .andExpect(status().isNotFound());
     }
 }

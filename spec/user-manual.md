@@ -115,6 +115,8 @@ history, withdraw an application, accept or decline an offer.
    details**; the page says **Profile saved.**
 3. Under **Resume on file**, choose a file or drop it on the box. It uploads at once and the
    card shows its name and upload date. A refused file is named with the reason.
+4. To get a copy of the resume on file, select **Download** followed by its file name, for
+   example **Download Jordan_Lee_Resume.pdf**, under the file name and date.
 
 **Workflow: apply for a job.**
 

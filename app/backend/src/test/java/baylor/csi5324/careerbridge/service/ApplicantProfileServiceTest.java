@@ -229,6 +229,30 @@ class ApplicantProfileServiceTest {
     }
 
     @Test
+    void downloadsTheLoggedInApplicantsOwnResumeOnFile() {
+        Upload file = pdf("Jordan_Lee_CV.pdf", 2048);
+        upload(JORDAN, file);
+        entityManager.flush();
+        entityManager.clear();
+
+        Resume downloaded = applicantProfileService.downloadResume("Jordan.Lee@Example.com");
+
+        assertEquals("Jordan_Lee_CV.pdf", downloaded.getFileName());
+        assertEquals(PDF, downloaded.getFileType());
+        assertArrayEquals(file.content(), downloaded.getContent());
+    }
+
+    @Test
+    void anApplicantWithoutAResumeHasNoneToDownload() {
+        assertNull(applicantProfileService.downloadResume("sam.rivera@example.com"));
+    }
+
+    @Test
+    void anAccountThatNoLongerExistsCannotDownload() {
+        assertThrows(AccountGoneException.class, () -> applicantProfileService.downloadResume("gone@example.com"));
+    }
+
+    @Test
     void anUploadReplacesThePreviousResume() {
         Resume first = upload(JORDAN, pdf("first.pdf", 100));
         entityManager.flush();

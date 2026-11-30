@@ -2,11 +2,16 @@ package baylor.csi5324.careerbridge.controller;
 
 import baylor.csi5324.careerbridge.controller.dto.ProfileResponse;
 import baylor.csi5324.careerbridge.controller.dto.ResumeResponse;
+import baylor.csi5324.careerbridge.model.Resume;
 import baylor.csi5324.careerbridge.service.ApplicantProfileService;
 import baylor.csi5324.careerbridge.service.ProfileDetails;
 import baylor.csi5324.careerbridge.service.ProfileRefusedException;
 import baylor.csi5324.careerbridge.service.ResumeRefusedException;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -20,6 +25,7 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.security.Principal;
 import java.util.Map;
 
@@ -49,6 +55,22 @@ public class ApplicantProfileController {
             throws IOException {
         return ResumeResponse.from(applicantProfileService.uploadResume(
                 applicant.getName(), file.getOriginalFilename(), file.getContentType(), file.getBytes()));
+    }
+
+    // Only the applicant's own resume on file; a recruiter downloads the copy on an application (BR-15, A6)
+    @GetMapping("/resume")
+    public ResponseEntity<byte[]> downloadResume(Principal applicant) {
+        Resume resume = applicantProfileService.downloadResume(applicant.getName());
+        // Rows saved before uploads existed have a name but no file
+        if (resume == null || resume.getContent() == null) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(resume.getFileType()))
+                // The applicant's own file name may hold any letter, which a plain filename= cannot carry
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                        .filename(resume.getFileName(), StandardCharsets.UTF_8).build().toString())
+                .body(resume.getContent());
     }
 
     // Field by field, so the form can put each reason next to its field (UC-03 extension 4a)

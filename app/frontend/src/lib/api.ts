@@ -835,6 +835,16 @@ export async function uploadResume(token: string, file: File): Promise<Resume> {
   return response.json();
 }
 
+// UC-03 step 7: fetched with the token, as a plain link cannot carry it
+export async function downloadResume(token: string): Promise<Blob> {
+  const response = await backendFetch("/api/applicant/resume", { headers: bearer(token) });
+  endedSession(response);
+  if (!response.ok) {
+    throw new Error(`Backend answered ${response.status}`);
+  }
+  return response.blob();
+}
+
 // UC-12: the queue of postings waiting for an administrator
 export async function openPostingApprovalQueue(token: string): Promise<JobPosting[]> {
   const response = await backendFetch("/api/admin/postings/pending", { headers: bearer(token) });

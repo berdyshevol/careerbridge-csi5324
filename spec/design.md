@@ -161,8 +161,8 @@ sequenceDiagram
 
 ### UC-03 Update Applicant Profile
 
-Viewing and saving the profile (SD-9, CO-03.1 and CO-03.2) and uploading a resume (SD-10, CO-03.3)
-are built. The logged-in Applicant is the subject of the session token (ADR-0010); the
+Viewing and saving the profile and downloading the resume on file (SD-9, CO-03.1, CO-03.2 and the
+query downloadResume) and uploading a resume (SD-10, CO-03.3) are built. The logged-in Applicant is the subject of the session token (ADR-0010); the
 controller passes that email to the service, so an applicant can only ever read and change their own
 profile (BR-15). CO-03.2 changes First Name and Last Name, which every User has, and phone #,
 location, headline, skills, education and work experience, the profile details of step 2.
@@ -171,7 +171,11 @@ location, headline, skills, education and work experience, the profile details o
 checks the fields (a first and a last name, a well-formed phone number or none, as registration
 does not ask for one, and no field longer than its column: 255 characters for the names, location
 and headline, 2,000 for skills, 4,000 for education, 10,000 for work experience) and returns every
-invalid one with its reason (extension 4a); otherwise it changes the Applicant (CO-03.2).
+invalid one with its reason (extension 4a); otherwise it changes the Applicant (CO-03.2). A
+download (step 7) reads the same Applicant and answers its Resume's content as an attachment under
+the file's name; with no resume on file, or a row saved before uploads kept the file, the answer is
+404. No other role reaches this address, not even the Administrator (BR-15); a recruiter downloads
+only the Resume Snapshot of an application (UC-14).
 
 ```mermaid
 sequenceDiagram
@@ -202,6 +206,20 @@ sequenceDiagram
         AR-->>PS: Applicant
         PS-->>PC: Applicant
         PC-->>AP: 200 ProfileResponse
+    end
+
+    AP->>PC: GET /api/applicant/resume (bearer token)
+    PC->>PS: downloadResume(email)
+    PS->>PS: viewProfile(email)
+    PS->>AR: findByEmailIgnoreCase(email)
+    AR-->>PS: Applicant
+    PS->>A: getResume()
+    A-->>PS: Resume, or none
+    PS-->>PC: Resume, or none
+    alt no resume on file, or no file content
+        PC-->>AP: 404
+    else resume on file
+        PC-->>AP: 200 the file content as fileType,<br/>an attachment named fileName
     end
 ```
 
@@ -892,7 +910,7 @@ the DCD must contain each of them.
 | SD-1 | `JobPostingController.searchPostings`; `PublicPosting.of` | `JobPostingService.searchPostings`; `JobPosting.isOpen` | `JobPostingRepository.findWithDeadlineFrom` |
 | SD-3 | `ApplicationController.startApplication`, `submitApplication` | `ApplicationService.startApplication`, `submitApplication`; `JobPosting.isOpen`; `ResumeSnapshot.of` | `JobPostingRepository.findById`; `ApplicantRepository.findByEmailIgnoreCase`; `ApplicationRepository.findByApplicantAndApplicationStatusIn`, `existsByApplicantAndJobPosting`, `countActiveByApplicant`, `saveAndFlush` |
 | SD-8 | `RegistrationController.register`, `handleRefused`, `handleAlreadyRegistered`; `LoggedInResponse.from` | `RegistrationService.register`; `AccountRules.name`, `email`, `checkFullName`, `checkEmail`, `checkPassword`, `firstName`, `lastName`; `PasswordEncoder.encode`; `LogInService.startSession` | `UserRepository.findByEmailIgnoreCase`, `saveAndFlush` |
-| SD-9 | `ApplicantProfileController.viewProfile`, `updateProfile` | `ApplicantProfileService.viewProfile`, `updateProfile` | `ApplicantRepository.findByEmailIgnoreCase`, `save` |
+| SD-9 | `ApplicantProfileController.viewProfile`, `updateProfile`, `downloadResume` | `ApplicantProfileService.viewProfile`, `updateProfile`, `downloadResume`; `Applicant.getResume` | `ApplicantRepository.findByEmailIgnoreCase`, `save` |
 | SD-10 | `ApplicantProfileController.uploadResume` | `ApplicantProfileService.uploadResume` | `ApplicantRepository.findByEmailIgnoreCase`, `save`; `ResumeRepository.save`, `delete` |
 | SD-4 | `JobPostingController.createPosting` | `JobPostingService.createPosting` | `OrganizationRepository.findById`; `RecruiterRepository.findByEmailIgnoreCase`; `OrganizationMembershipRepository.findByRecruiterAndStatus`\*; `JobPostingRepository.save` |
 | SD-5 | `JobPostingController.submitJobPosting` | `JobPostingService.submitJobPosting`; `JobPosting.wasCreatedBy` | `JobPostingRepository.findById`, `save`; `RecruiterRepository.findByEmailIgnoreCase`; `OrganizationMembershipRepository.findByRecruiterAndStatus`\* |
