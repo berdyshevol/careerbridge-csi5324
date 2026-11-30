@@ -92,8 +92,14 @@ class PostingClosureLockOrderTest {
                 applicationRepository.findByIdForUpdate(highApp.getApplicationId()).orElseThrow();
             }));
             holderHoldsLow.await();
-            Future<?> accept = pool.submit(
-                    () -> applicationService.acceptOffer(winnerApp.getApplicationId(), winner.getEmail(), 1));
+            // With few rows the planner may reach the posting's applications through an index and return them in
+            // id order whatever the row order on disk, which hides a descending lock order. SET LOCAL reaches only
+            // this transaction, which acceptOffer joins, and forces the scan that follows the rows on disk
+            Future<?> accept = pool.submit(() -> tx.executeWithoutResult(status -> {
+                jdbc.execute("SET LOCAL enable_indexscan = off");
+                jdbc.execute("SET LOCAL enable_bitmapscan = off");
+                applicationService.acceptOffer(winnerApp.getApplicationId(), winner.getEmail(), 1);
+            }));
 
             accept.get(30, TimeUnit.SECONDS);
             holder.get(30, TimeUnit.SECONDS);
