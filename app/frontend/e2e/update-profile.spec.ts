@@ -110,14 +110,14 @@ test("given an applicant with a resume, when they choose a text file, then it is
   await expect(page.getByText("Pat_Kim_Resume.pdf", { exact: true })).toBeVisible();
 
   if (testInfo.project.name === "phone") {
-    // The whole message is on the screen and above the dock, without the applicant scrolling to it
+    // The whole message is on the screen and above the Help assistant, without the applicant scrolling to it
     const alert = page.getByRole("alert").filter({ hasText: "notes.txt was not uploaded." });
     await expect(alert).toBeInViewport({ ratio: 1 });
-    const dock = await page.getByRole("navigation", { name: "Navigation" }).boundingBox();
+    const assistant = await page.getByRole("button", { name: "Help assistant" }).boundingBox();
     await expect.poll(async () => {
       const box = await alert.boundingBox();
       return box!.y + box!.height;
-    }).toBeLessThanOrEqual(dock!.y);
+    }).toBeLessThanOrEqual(assistant!.y);
   }
 
   await page.reload();

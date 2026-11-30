@@ -68,8 +68,8 @@ export default function ProfilePreview({
     }
   }, [fieldErrors]);
 
-  // On a phone the alert under the Resume card can fall below the screen or behind the dock;
-  // its scroll-mb-24 is the dock clearance of pb-24 in layout.tsx and keeps it above the dock
+  // On a phone the alert under the Resume card can fall below the screen or behind the Help assistant,
+  // which floats above the dock; its scroll-mb-32 keeps it clear of both
   useEffect(() => {
     resumeAlert.current?.scrollIntoView({ block: "nearest" });
   }, [refused, uploadFailure, downloadFailure]);
@@ -275,7 +275,7 @@ export default function ProfilePreview({
               ref={resumeAlert}
               id="resume-file-refusal"
               role="alert"
-              className="alert alert-soft alert-error scroll-mb-24"
+              className="alert alert-soft alert-error scroll-mb-32"
             >
               <span className="wrap-anywhere">
                 <b>{refused.file} was not uploaded.</b> {refused.reason}
@@ -284,12 +284,12 @@ export default function ProfilePreview({
             </div>
           )}
           {uploadFailure && (
-            <div ref={resumeAlert} role="alert" className="alert alert-soft alert-error scroll-mb-24">
+            <div ref={resumeAlert} role="alert" className="alert alert-soft alert-error scroll-mb-32">
               <span>{uploadFailure}</span>
             </div>
           )}
           {downloadFailure && (
-            <div ref={resumeAlert} role="alert" className="alert alert-soft alert-error scroll-mb-24">
+            <div ref={resumeAlert} role="alert" className="alert alert-soft alert-error scroll-mb-32">
               <span>{downloadFailure}</span>
             </div>
           )}
