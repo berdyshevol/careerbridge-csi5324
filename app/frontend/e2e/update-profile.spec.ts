@@ -16,7 +16,7 @@ test("given a logged-in applicant, when they open their profile, then it shows t
   await expect(page.getByLabel("Email")).toHaveValue(ACCOUNTS.applicant.email);
   await expect(page.getByLabel("Phone")).toHaveValue("(254) 555-0142");
   // The demo applicant's resume on file; the tests that upload one register an applicant of their own
-  await expect(page.getByText("Jordan_Lee_Resume.pdf")).toBeVisible();
+  await expect(page.getByText("Jordan_Lee_Resume.pdf", { exact: true })).toBeVisible();
   await expect(page.getByText("No resume on file.")).toHaveCount(0);
 });
 
@@ -60,10 +60,10 @@ test("given a new applicant, when they choose a PDF resume, then it is uploaded,
 
   const fixture = path.join(__dirname, "fixtures", "Pat_Kim_Resume.pdf");
   await page.getByLabel("Choose a file").setInputFiles(fixture);
-  await expect(page.getByText("Pat_Kim_Resume.pdf")).toBeVisible();
+  await expect(page.getByText("Pat_Kim_Resume.pdf", { exact: true })).toBeVisible();
 
   await page.reload();
-  await expect(page.getByText("Pat_Kim_Resume.pdf")).toBeVisible();
+  await expect(page.getByText("Pat_Kim_Resume.pdf", { exact: true })).toBeVisible();
   // The date the backend recorded, which is today
   const today = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
   await expect(page.getByText(`Uploaded ${today}`)).toBeVisible();
@@ -81,7 +81,7 @@ test("given a new applicant, when they choose a PDF resume, then it is uploaded,
 test("given an applicant with a resume, when they choose a text file, then it is refused and the resume stays on file", async ({ page }, testInfo) => {
   await registerNewApplicant(page, "refused", testInfo.project.name);
   await page.getByLabel("Choose a file").setInputFiles(path.join(__dirname, "fixtures", "Pat_Kim_Resume.pdf"));
-  await expect(page.getByText("Pat_Kim_Resume.pdf")).toBeVisible();
+  await expect(page.getByText("Pat_Kim_Resume.pdf", { exact: true })).toBeVisible();
 
   await page.getByLabel("Choose a file").setInputFiles({
     name: "notes.txt",
@@ -95,7 +95,7 @@ test("given an applicant with a resume, when they choose a text file, then it is
   await expect(page.getByLabel("Choose a file")).toHaveAccessibleDescription(
     `PDF or DOCX, up to 5 MB. It replaces the one above. ${refusal}`,
   );
-  await expect(page.getByText("Pat_Kim_Resume.pdf")).toBeVisible();
+  await expect(page.getByText("Pat_Kim_Resume.pdf", { exact: true })).toBeVisible();
 
   if (testInfo.project.name === "phone") {
     // The whole message is on the screen and above the dock, without the applicant scrolling to it
@@ -109,5 +109,5 @@ test("given an applicant with a resume, when they choose a text file, then it is
   }
 
   await page.reload();
-  await expect(page.getByText("Pat_Kim_Resume.pdf")).toBeVisible();
+  await expect(page.getByText("Pat_Kim_Resume.pdf", { exact: true })).toBeVisible();
 });

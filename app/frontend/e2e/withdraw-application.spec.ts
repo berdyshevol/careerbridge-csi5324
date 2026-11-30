@@ -9,7 +9,7 @@ test("given an active application, when the applicant withdraws after confirming
 
   // Upload resume and apply to posting 1
   await page.getByLabel("Choose a file").setInputFiles(path.join(__dirname, "fixtures", "Pat_Kim_Resume.pdf"));
-  await expect(page.getByText("Pat_Kim_Resume.pdf")).toBeVisible();
+  await expect(page.getByText("Pat_Kim_Resume.pdf", { exact: true })).toBeVisible();
 
   await page.goto("/jobs/1/apply");
   await page.getByRole("checkbox").check();
