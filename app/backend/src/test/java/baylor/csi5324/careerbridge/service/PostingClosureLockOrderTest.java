@@ -29,11 +29,17 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import javax.sql.DataSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.fail;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 // SCRUM-287: closing a filled posting must lock the other applications in ascending id order, as every other
-// writer does; a different order deadlocks against a transaction that locks them in id order
+// writer does; a different order deadlocks against a transaction that locks them in id order.
+// PostgreSQL only: H2 neither exposes who blocks whom nor scans in the order the old query relied on
 @SpringBootTest
 class PostingClosureLockOrderTest {
 
@@ -58,21 +64,17 @@ class PostingClosureLockOrderTest {
     @Autowired
     private JdbcTemplate jdbc;
 
+    @Autowired
+    private DataSource dataSource;
+
     @Test
     @Timeout(60)
     void closingFilledPostingLocksOtherApplicationsInAscendingIdOrder() throws Exception {
+        assumeTrue(onPostgresql(), "needs pg_stat_activity and PostgreSQL's row order");
         String suffix = String.valueOf(System.nanoTime());
         Organization org = organizationRepository.save(new Organization("Lock Order Org " + suffix));
-        JobPosting posting = new JobPosting();
-        posting.setOrganization(org);
-        posting.setTitle("Lock Order Role " + suffix);
-        posting.setLocation("Remote");
-        posting.setEmploymentType("Full-time");
-        posting.setNumberOfOpenings(1);
-        posting.setDatePosted(LocalDate.now());
-        posting.setApplicationDeadline(LocalDate.now().plusDays(14));
-        posting.setPostStatus(PostStatus.PUBLISHED);
-        posting = jobPostingRepository.save(posting);
+        JobPosting posting = savePosting(org, "Lock Order Role " + suffix);
+        JobPosting otherPosting = savePosting(org, "Lock Order Other " + suffix);
 
         Applicant winner = saveApplicant("winner-" + suffix + "@example.com");
         Applicant low = saveApplicant("low-" + suffix + "@example.com");
@@ -80,24 +82,37 @@ class PostingClosureLockOrderTest {
         Application winnerApp = saveApplication(winner, posting);
         Application lowApp = saveApplication(low, posting);
         Application highApp = saveApplication(high, posting);
-        // Rewriting the lower row moves it behind the higher one in the table, so a scan without ORDER BY
-        // returns the higher id first and exposes a descending lock order
-        jdbc.update("UPDATE applications SET date_applied = date_applied WHERE application_id = ?",
-                lowApp.getApplicationId());
+        // Moving the lower row to another posting and back writes a new row version and a new index entry,
+        // both behind the higher row's, so a scan without ORDER BY returns the higher id first and exposes a
+        // descending lock order. An update that leaves the indexed columns alone does not: PostgreSQL keeps
+        // the old index entry, which still leads to the lower row first
+        jdbc.update("UPDATE applications SET job_post_id = ? WHERE application_id = ?",
+                otherPosting.getJobPostId(), lowApp.getApplicationId());
+        jdbc.update("UPDATE applications SET job_post_id = ? WHERE application_id = ?",
+                posting.getJobPostId(), lowApp.getApplicationId());
 
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try {
             CountDownLatch holderHoldsLow = new CountDownLatch(1);
+            CountDownLatch acceptIsBlocked = new CountDownLatch(1);
+            AtomicInteger holderPid = new AtomicInteger();
             TransactionTemplate tx = new TransactionTemplate(transactionManager);
             Future<?> holder = pool.submit(() -> tx.executeWithoutResult(status -> {
                 applicationRepository.findByIdForUpdate(lowApp.getApplicationId()).orElseThrow();
+                holderPid.set(jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class));
                 holderHoldsLow.countDown();
-                sleep(1500);
+                awaitUninterruptibly(acceptIsBlocked);
                 applicationRepository.findByIdForUpdate(highApp.getApplicationId()).orElseThrow();
             }));
             holderHoldsLow.await();
             Future<?> accept = pool.submit(
                     () -> applicationService.acceptOffer(winnerApp.getApplicationId(), winner.getEmail(), 1));
+
+            // Only now does the closing query hold what it is going to hold: on the fixed code nothing yet and it
+            // waits for the lower row, on the old code the higher row and it waits for the lower one. The holder
+            // then asks for the higher row: it is free on the fixed code and held on the old, a deadlock
+            awaitBlockedBy(holderPid.get(), accept);
+            acceptIsBlocked.countDown();
 
             accept.get(30, TimeUnit.SECONDS);
             holder.get(30, TimeUnit.SECONDS);
@@ -111,15 +126,52 @@ class PostingClosureLockOrderTest {
             pool.shutdownNow();
             applicationRepository.deleteAllById(List.of(
                     winnerApp.getApplicationId(), lowApp.getApplicationId(), highApp.getApplicationId()));
-            jobPostingRepository.deleteById(posting.getJobPostId());
+            jobPostingRepository.deleteAllById(List.of(posting.getJobPostId(), otherPosting.getJobPostId()));
             organizationRepository.deleteById(org.getOrganizationId());
             applicantRepository.deleteAllById(List.of(winner.getUserId(), low.getUserId(), high.getUserId()));
         }
     }
 
-    private static void sleep(long millis) {
+    private JobPosting savePosting(Organization org, String title) {
+        JobPosting posting = new JobPosting();
+        posting.setOrganization(org);
+        posting.setTitle(title);
+        posting.setLocation("Remote");
+        posting.setEmploymentType("Full-time");
+        posting.setNumberOfOpenings(1);
+        posting.setDatePosted(LocalDate.now());
+        posting.setApplicationDeadline(LocalDate.now().plusDays(14));
+        posting.setPostStatus(PostStatus.PUBLISHED);
+        return jobPostingRepository.save(posting);
+    }
+
+    private boolean onPostgresql() throws Exception {
+        try (var connection = dataSource.getConnection()) {
+            return connection.getMetaData().getDatabaseProductName().equals("PostgreSQL");
+        }
+    }
+
+    private void awaitBlockedBy(int holderPid, Future<?> accept) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+        while (System.nanoTime() < deadline) {
+            Integer blocked = jdbc.queryForObject(
+                    "SELECT count(*) FROM pg_stat_activity WHERE ? = ANY (pg_blocking_pids(pid))",
+                    Integer.class, holderPid);
+            if (blocked != null && blocked > 0) {
+                return;
+            }
+            if (accept.isDone()) {
+                accept.get();
+                fail("The accept finished without waiting for the held row");
+            }
+            Thread.sleep(20);
+        }
+        fail("The accept never waited for the row the holder keeps");
+    }
+
+    private static void awaitUninterruptibly(CountDownLatch latch) {
         try {
-            Thread.sleep(millis);
+            latch.await();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
