@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 
-// The frame of the review page's dialogs: focus moves into it when it opens, and Escape cancels unless a
+// The frame of a dialog drawn in the page: focus moves into it when it opens, and Escape cancels unless a
 // request is under way
 export default function DialogShell({
   titleId,

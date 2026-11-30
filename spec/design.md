@@ -268,8 +268,8 @@ date (UTC), stored in the database, and replaces the Applicant's previous one: a
 most one resume (BR-6). The previous Resume is deleted, as nothing else refers to it: applications
 already submitted keep their own Resume Snapshot, an embedded copy with the file's content that
 submitApplication (CO-04.1) makes from the resume on file, so replacing the resume changes none of
-them (FR-UC03.3, A6). The upload is one transaction, so a failure at any point (extension \*a)
-leaves the previous resume on file and Spring answers 500. No external malware scanner is used
+them (FR-UC03.3, A6). The upload and the deletion are each one transaction, so a failure at
+any point (extension \*a) leaves the resume that was on file there and Spring answers 500. No external malware scanner is used
 (Iteration 1 feedback). The applicant can also delete the resume on file (extension 5a): the link is
 broken first, as the Applicant's row refers to the Resume, and a row saved without its file can be
 deleted too; with none on file the answer is 404 (extension 5b). Submitted applications keep their
@@ -331,6 +331,7 @@ sequenceDiagram
 
     AP->>PC: DELETE /api/applicant/resume (bearer token)
     PC->>PS: deleteResume(email)
+    Note over PC,RR: ext. *a: any exception no handler catches rolls the transaction back,<br/>the resume stays on file, and Spring answers 500
     PS->>PS: viewProfile(email)
     PS->>AR: findByEmailIgnoreCase(email)
     AR-->>PS: Optional<Applicant> (present)

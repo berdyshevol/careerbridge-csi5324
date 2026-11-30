@@ -3,7 +3,7 @@ import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { ACCOUNTS, logIn, registerNewApplicant } from "./accounts";
 
-// UC-03 Update Applicant Profile, CO-03.1 to CO-03.3 (spec/use-cases.md), as Given / When / Then
+// UC-03 Update Applicant Profile, CO-03.1 to CO-03.4 (spec/use-cases.md), as Given / When / Then
 
 test("given a logged-in applicant, when they open their profile, then it shows their own details from the backend", async ({ page }) => {
   await logIn(page, ACCOUNTS.applicant);
