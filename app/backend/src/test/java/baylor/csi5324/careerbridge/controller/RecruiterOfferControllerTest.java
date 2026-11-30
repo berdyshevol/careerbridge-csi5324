@@ -51,7 +51,7 @@ class RecruiterOfferControllerTest {
     @Test
     void theStartOfAnExtensionShowsTheWarningsAndNoCurrentTerms() throws Exception {
         when(service.startOffer(RECRUITER, 31L)).thenReturn(new OfferStart(31L, OfferStart.Mode.EXTEND,
-                "Backend Engineer", 2, 1, 1,
+                "Backend Engineer", "Brazos Analytics", 2, 1, 1,
                 List.of(OfferStart.Warning.NO_PASSED_INTERVIEW, OfferStart.Warning.POSTING_WOULD_FILL), null,
                 LocalDate.of(2026, 12, 6)));
 
@@ -60,6 +60,7 @@ class RecruiterOfferControllerTest {
                 .andExpect(jsonPath("$.applicationId").value(31))
                 .andExpect(jsonPath("$.mode").value("EXTEND"))
                 .andExpect(jsonPath("$.jobTitle").value("Backend Engineer"))
+                .andExpect(jsonPath("$.organizationName").value("Brazos Analytics"))
                 .andExpect(jsonPath("$.openings").value(2))
                 .andExpect(jsonPath("$.acceptedOffers").value(1))
                 .andExpect(jsonPath("$.outstandingOffers").value(1))
@@ -72,7 +73,8 @@ class RecruiterOfferControllerTest {
     @Test
     void theStartOfARevisionCarriesTheCurrentTermsWithTheCompensationAsText() throws Exception {
         when(service.startOffer(RECRUITER, 31L)).thenReturn(new OfferStart(31L, OfferStart.Mode.REVISE,
-                "Backend Engineer", 2, 0, 1, List.of(), new OfferStart.CurrentTerms(LocalDate.of(2027, 1, 11),
+                "Backend Engineer", "Brazos Analytics", 2, 0, 1, List.of(),
+                new OfferStart.CurrentTerms(LocalDate.of(2027, 1, 11),
                 "95000 USD / year", "Remote", LocalDate.of(2026, 12, 6), 2), LocalDate.of(2026, 12, 6)));
 
         mockMvc.perform(get(URL).principal(() -> RECRUITER))
@@ -90,7 +92,7 @@ class RecruiterOfferControllerTest {
 
     @Test
     void aStoredCompensationInAnotherFormHasNoObjectButKeepsItsText() throws Exception {
-        when(service.startOffer(RECRUITER, 31L)).thenReturn(new OfferStart(31L, OfferStart.Mode.REVISE, "T", 1, 0, 1,
+        when(service.startOffer(RECRUITER, 31L)).thenReturn(new OfferStart(31L, OfferStart.Mode.REVISE, "T", "Org", 1, 0, 1,
                 List.of(), new OfferStart.CurrentTerms(LocalDate.of(2027, 1, 11), "$65,000 USD per year", null,
                 LocalDate.of(2026, 12, 6), 1), LocalDate.of(2026, 12, 6)));
 

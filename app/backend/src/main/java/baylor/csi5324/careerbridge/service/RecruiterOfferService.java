@@ -90,7 +90,7 @@ public class RecruiterOfferService {
         OfferStart.CurrentTerms current = revising ? new OfferStart.CurrentTerms(offer.getStartDate(),
                 offer.getSalary(), offer.getTerms(), offer.getExpirationDate(), offer.getRevision()) : null;
         return new OfferStart(applicationId, revising ? OfferStart.Mode.REVISE : OfferStart.Mode.EXTEND,
-                posting.getTitle(), posting.getNumberOfOpenings(), accepted, outstanding, List.copyOf(warnings),
+                posting.getTitle(), posting.getOrganization().getName(), posting.getNumberOfOpenings(), accepted, outstanding, List.copyOf(warnings),
                 current, today(posting.getOrganization()).plusDays(DEFAULT_DEADLINE_DAYS));
     }
 

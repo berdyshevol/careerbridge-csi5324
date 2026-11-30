@@ -10,8 +10,8 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-public record OfferStartResponse(Long applicationId, OfferStart.Mode mode, String jobTitle, int openings,
-                                 long acceptedOffers, long outstandingOffers, List<OfferStart.Warning> warnings,
+public record OfferStartResponse(Long applicationId, OfferStart.Mode mode, String jobTitle, String organizationName,
+                                 int openings, long acceptedOffers, long outstandingOffers, List<OfferStart.Warning> warnings,
                                  Terms currentTerms, LocalDate defaultResponseDeadline) {
 
     // The offer keeps its pay as text ("95000 USD / year", written by RecruiterOfferService), so the object is
@@ -38,7 +38,7 @@ public record OfferStartResponse(Long applicationId, OfferStart.Mode mode, Strin
 
     public static OfferStartResponse from(OfferStart start) {
         OfferStart.CurrentTerms current = start.currentTerms();
-        return new OfferStartResponse(start.applicationId(), start.mode(), start.jobTitle(), start.openings(),
+        return new OfferStartResponse(start.applicationId(), start.mode(), start.jobTitle(), start.organizationName(), start.openings(),
                 start.acceptedOffers(), start.outstandingOffers(), start.warnings(),
                 current == null ? null : termsOf(current.startDate(), current.compensation(), current.otherTerms(),
                         current.responseDeadline(), current.revision()),
