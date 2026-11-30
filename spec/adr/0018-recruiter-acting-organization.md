@@ -33,4 +33,4 @@ the client carries the state).
 
 - Two sessions of one recruiter share the choice: switching in one changes the other on its next request.
 - A page of the other organization that is open during a switch answers "not found" (BR-15); the switcher
-  returns to the recruiter home for that reason.
+  returns to the postings list for that reason.

@@ -55,8 +55,8 @@ export default function OrganizationSwitcher({ token }: { token: string }) {
     try {
       setState(await switchOrganization(token, organizationId));
       setFailed(false);
-      // A page of the other organization would answer "not found": start again from the home
-      router.push("/recruiter");
+      // A page of the other organization would answer "not found": start again from the postings list
+      router.push("/recruiter/postings");
       router.refresh();
     } catch {
       setFailed(true);

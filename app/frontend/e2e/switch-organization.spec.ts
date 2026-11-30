@@ -4,7 +4,9 @@ import { ACCOUNTS, logIn } from "./accounts";
 // UC-14 extension 2a, FR-UC14.11: a recruiter of several organizations switches the one they act for,
 // and then sees only that organization's postings. The switch is stored, so this test has its own account.
 
-test("a recruiter of two organizations switches the one they act for", async ({ page }) => {
+test("a recruiter of two organizations switches the one they act for", async ({ page }, testInfo) => {
+  // The projects run side by side and the switch is stored, so a second run on this account would race the first
+  test.skip(testInfo.project.name !== "laptop", "the switch is stored on the account; one project runs it");
   await logIn(page, ACCOUNTS.switcher);
   await expect(page.getByRole("button", { name: "Acting for Waco Health Partners. Switch organization" })).toBeVisible();
 

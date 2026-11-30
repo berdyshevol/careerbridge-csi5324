@@ -56,7 +56,7 @@ describe("OrganizationSwitcher", () => {
     expect(screen.getByRole("menuitemradio", { name: "Waco Analytics" })).toHaveAttribute("aria-checked", "false");
   });
 
-  it("switches, then returns to the recruiter home so no page of the other organization stays open", async () => {
+  it("switches, then returns to the postings so no page of the other organization stays open", async () => {
     const fetchMock = answerWith(
       { acting: brazos, organizations: [brazos, waco] },
       { acting: waco, organizations: [brazos, waco] },
@@ -71,7 +71,7 @@ describe("OrganizationSwitcher", () => {
     expect(String(url)).toMatch(/\/api\/recruiter\/acting-organization$/);
     expect(init.method).toBe("PUT");
     expect(JSON.parse(init.body)).toEqual({ organizationId: 2 });
-    expect(push).toHaveBeenCalledWith("/recruiter");
+    expect(push).toHaveBeenCalledWith("/recruiter/postings");
     expect(refresh).toHaveBeenCalled();
   });
 
