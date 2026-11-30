@@ -103,12 +103,23 @@ export default function RecruiterPostingApplicants({ token, postingId }: { token
       const names = new Map(posting.applicants.map((applicant) => [applicant.applicationId, applicant.name]));
       setNotMoved(results.filter((result) => !result.moved).map((result) => names.get(result.applicationId) ?? "an application"));
       setChosenIds([]);
-      setPosting(await viewPostingApplicants(token, postingId));
     } catch (err) {
       if (err instanceof SessionEnded) {
         setEnded(true);
       } else {
         setError("The applications could not be moved. Try again in a moment.");
+      }
+      setMoving(false);
+      return;
+    }
+    // Apart from the move: once it is made, a failed reload must not say it failed, or a retry finds them stale
+    try {
+      setPosting(await viewPostingApplicants(token, postingId));
+    } catch (err) {
+      if (err instanceof SessionEnded) {
+        setEnded(true);
+      } else {
+        setError("The applications were moved, but the list could not be refreshed. Reload the page.");
       }
     } finally {
       setMoving(false);

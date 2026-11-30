@@ -212,6 +212,20 @@ describe("RecruiterPostingApplicants", () => {
     expect(screen.getByRole("checkbox", { name: "Choose Chris Alvarez" })).toBeChecked();
   });
 
+  it("says the applications were moved when only the refreshed list could not be loaded", async () => {
+    fetchMock.mockResolvedValueOnce(reply(200, answer));
+    render(<RecruiterPostingApplicants token="t" postingId={7} />);
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Choose Chris Alvarez" }));
+    fetchMock.mockResolvedValueOnce(reply(200, { results: [{ applicationId: 31, moved: true, stage: "SCREENING" }] }));
+    fetchMock.mockResolvedValueOnce(new Response("", { status: 500 }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Move 1 to Screening" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("were moved");
+    expect(screen.getByRole("alert")).not.toHaveTextContent("could not be moved");
+    expect(screen.getByRole("checkbox", { name: "Choose Chris Alvarez" })).not.toBeChecked();
+  });
+
   it("opens the review of an applicant", async () => {
     fetchMock.mockResolvedValueOnce(reply(200, answer));
     render(<RecruiterPostingApplicants token="t" postingId={7} />);
