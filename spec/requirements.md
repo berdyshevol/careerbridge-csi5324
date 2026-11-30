@@ -24,13 +24,15 @@ The requirements below come from the use cases in section 4.2. Each functional r
 
 #### UC-03 Update Applicant Profile
 
-- **FR-UC03.1:** The system shall let an applicant view their profile details and edit their first and last name, phone, location, headline, skills, education and work experience, and shall reject the changes if the first or last name is empty or the phone number is malformed. (UC-03 steps 1–4, extension 4a)
+- **FR-UC03.1:** The system shall let an applicant view their profile details and edit their first and last name, phone, location, headline, skills, education and work experience, and shall reject the changes, giving the reason for each invalid field, if the first or last name is empty, the phone number is malformed or a field is longer than allowed. (UC-03 steps 1–4, extension 4a)
 
-- **FR-UC03.2:** The system shall let an applicant upload one resume, a PDF or DOCX file of up to 5 MB, that replaces any previous resume, and shall reject any other file. (BR-6; UC-03 steps 5–7, extension 6a)
+- **FR-UC03.2:** The system shall let an applicant upload one resume, a PDF or DOCX file of up to 5 MB, that replaces any previous resume, and shall reject any other file, an empty file, and a file whose name is longer than 255 characters, giving the reason. (BR-6; UC-03 steps 5–6, extension 6a)
 
-- **FR-UC03.3:** The system shall keep the resume copy attached to each submitted application unchanged when the applicant replaces their resume. (BR-5, A6; UC-03 step 6, Success Guarantee)
+- **FR-UC03.3:** The system shall keep the resume copy attached to each submitted application unchanged when the applicant replaces or deletes their resume. (BR-5, A6; UC-03 step 6, extension 5a, Postconditions)
 
-- **FR-UC03.4:** The system shall let an applicant download their resume on file. (UC-03 step 7)
+- **FR-UC03.4:** The system shall let an applicant download their resume on file, and shall report when there is none. (UC-03 step 7, extension 7a)
+
+- **FR-UC03.5:** The system shall let an applicant delete their resume on file after they confirm it, and shall report when there is none. (BR-6, A6; UC-03 extensions 5a, 5b)
 
 #### UC-04 Apply for Job
 
@@ -96,7 +98,7 @@ The requirements below come from the use cases in section 4.2. Each functional r
 
 - **FR-UC15.7:** The system shall let a Recruiter revise an unanswered offer's terms, response deadline or offer letter, keep the application in the Offer stage, record the revision with the date and the Recruiter, and tell the applicant what changed. (A14; UC-15 extension 1b)
 
-- **FR-UC15.8:** The system shall warn the Recruiter when no interview with the outcome Passed is recorded, and when the posting's accepted plus outstanding offers already equal its openings, and shall let the Recruiter continue or cancel. (A2, A3; UC-15 extensions 2a, 2b)
+- **FR-UC15.8:** The system shall warn the Recruiter when no interview with the outcome Passed is recorded, and when this offer would bring the posting's accepted plus outstanding offers up to its openings, and shall let the Recruiter continue or cancel. (A2, A3; UC-15 extensions 2a, 2b)
 
 - **FR-UC15.9:** If, since the Recruiter started, the application was withdrawn or rejected, the applicant answered the offer, or the posting was filled, the system shall report the current status and shall not make or revise the offer. (UC-15 extension 5b)
 
@@ -410,7 +412,7 @@ Table 2 lists the 14 clarification questions submitted in Deliverable 0, the cus
 |4|Can an applicant apply to multiple<br/>jobs at once? Is there a limit on|Yes, 5 active<br/>applications.|BR-4: An applicant may have at<br/>most 5 active applications at a time.|UC-04 to UC-<br/>07, UC-13,|
 ||active applications?|||UC-14, Close<br/>Job Posting|
 |5|Can an applicant withdraw or edit an<br/>application after submitting it?|They can withdraw but<br/>not edit it.|BR-5: An applicant may withdraw a<br/>submitted application but may not<br/>edit it.|UC-03 to UC-<br/>06|
-|6|One resume per applicant, or<br/>multiple resumes or cover letters<br/>tailored per application?|One resume.|BR-6: Each applicant has exactly<br/>one resume on file; no cover letters<br/>or per-job resumes.|UC-03, UC-04|
+|6|One resume per applicant, or<br/>multiple resumes or cover letters<br/>tailored per application?|One resume.|BR-6: Each applicant has at most<br/>one resume on file; no cover letters<br/>or per-job resumes.|UC-03, UC-04|
 |7|What should an applicant see about<br/>their application status: every<br/>internal stage, or only coarse<br/>outcomes?|All stages.|BR-7: Applicants see every pipeline<br/>stage of their own applications.|UC-05, UC-14|
 |8|What are the stages of the recruiting<br/>pipeline? Is the pipeline fixed or<br/>configurable per job?|Fixed pipeline.|BR-8: The recruiting pipeline is<br/>fixed for all postings (see diagram<br/>below).|UC-05, UC-06,<br/>UC-14, UC-15|
 |9|Do job postings need an approval<br/>step before going live, and do they<br/>expire (deadline, auto-close when<br/>filled)?|Yes, and they do expire.|BR-9: A job posting must be<br/>approved before it is published.<br/>BR-10: A posting closes<br/>automatically when its deadline<br/>passes or when it is filled (A2<br/>defines filled).|UC-01, UC-04,<br/>UC-05, UC-07,<br/>UC-11 to UC-<br/>13, Close Job<br/>Posting|
@@ -468,7 +470,7 @@ Writing the use cases raised further questions for the customer. Table 3 lists t
 
 ### 3.4 Traceability Matrix
 
-Table 4 traces each functional requirement to the use-case steps it cites, the SSD message that carries it out and that message's operation contract (section 4.3). Query messages change nothing, so they have no contract. "None" marks an extension that has no system operation in its SSD, and so no contract.
+Table 4 traces each functional requirement to the use-case steps it cites, the SSD message that carries it out and that message's operation contract. Query messages change nothing, so they have no contract. "None" marks an extension that has no system operation in its SSD, and so no contract.
 
 **Table 4: Functional requirements to use-case steps, SSD messages and operation contracts**
 
@@ -480,9 +482,10 @@ Table 4 traces each functional requirement to the use-case steps it cites, the S
 |FR-UC02.2|UC-02 step 2, extensions 2a–2c|register(fullName, email, password)|CO-02.1|
 |FR-UC02.3|UC-02 step 3|register(fullName, email, password)|CO-02.1|
 |FR-UC03.1|UC-03 steps 1–4, extension 4a|viewProfile(), updateProfile(details)|CO-03.1, CO-03.2|
-|FR-UC03.2|UC-03 steps 5–7, extensions 6a|uploadResume(file)|CO-03.3|
-|FR-UC03.3|UC-03 step 6, Success Guarantee|uploadResume(file)|CO-03.3|
-|FR-UC03.4|UC-03 step 7|downloadResume()|query (no contract)|
+|FR-UC03.2|UC-03 steps 5–6, extension 6a|uploadResume(file)|CO-03.3|
+|FR-UC03.3|UC-03 step 6, extension 5a, Postconditions|uploadResume(file), deleteResume()|CO-03.3, CO-03.4|
+|FR-UC03.4|UC-03 step 7, extension 7a|downloadResume()|query (no contract)|
+|FR-UC03.5|UC-03 extensions 5a, 5b|deleteResume()|CO-03.4|
 |FR-UC04.1|UC-04 steps 1–2|startApplication(postingId)|query (no contract)|
 |FR-UC04.2|UC-04 step 3, extension 3b|submitApplication(postingId)|CO-04.1|
 |FR-UC04.3|UC-04 step 4, extensions 1c, 4a–4c|startApplication(postingId),<br/>submitApplication(postingId)|query (no contract), CO-04.1|

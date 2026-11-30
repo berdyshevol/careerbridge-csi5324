@@ -33,6 +33,7 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
@@ -108,23 +109,38 @@ class ReadsChangeNothingTest {
         jobPostingRepository.save(recruiterPosting);
         String recruiterPostingId = String.valueOf(recruiterPosting.getJobPostId());
         String recruiterApplicationId = String.valueOf(sampleApplicationWithResumeFile(recruiterPosting).getApplicationId());
+        // The offer form is only shown for an application at Interview (UC-15 extension 1a), else the read is a 409
+        JobPosting interviewPosting = publishedPosting();
+        interviewPosting.setOrganization(recruiterPosting.getOrganization());
+        jobPostingRepository.save(interviewPosting);
+        Application atInterview = sampleApplication(interviewPosting);
+        atInterview.setApplicationStatus(ApplicationStatus.INTERVIEW);
+        String recruiterInterviewId = String.valueOf(applicationRepository.save(atInterview).getApplicationId());
+        // At Offer the same read shows the current terms for revising them (extension 1b)
+        JobPosting revisablePosting = publishedPosting();
+        revisablePosting.setOrganization(recruiterPosting.getOrganization());
+        jobPostingRepository.save(revisablePosting);
+        String recruiterOfferId = String.valueOf(sampleOfferApplication(revisablePosting).getApplicationId());
         // The same for the Administrator's view of one recruiter request (UC-10)
         String requestId = String.valueOf(pendingRequest());
-        List<String> reads = handlerMapping.getHandlerMethods().keySet().stream()
+        List<String> generated = handlerMapping.getHandlerMethods().keySet().stream()
                 // A mapping without a method answers GET too
                 .filter(info -> info.getMethodsCondition().getMethods().isEmpty()
                         || info.getMethodsCondition().getMethods().contains(RequestMethod.GET))
                 .flatMap(info -> info.getPatternValues().stream())
                 .filter(pattern -> pattern.startsWith("/api/"))
                 .map(pattern -> pattern.startsWith("/api/recruiter/")
-                        ? pattern.replace("{applicationId}", recruiterApplicationId)
+                        ? pattern.replace("{applicationId}",
+                                pattern.endsWith("/offer") ? recruiterInterviewId : recruiterApplicationId)
                                 .replaceAll("\\{[^}]+}", recruiterPostingId)
                         : pattern
                         .replace("{applicationId}", pattern.endsWith("/offer") ? offerApplicationId : applicationId)
                         .replaceAll("\\{[^}]+}", pattern.startsWith("/api/admin/requests/") ? requestId
                                 : pattern.endsWith("/edit") ? draftId : postingId))
                 .toList();
-        assertFalse(reads.isEmpty());
+        assertFalse(generated.isEmpty());
+        List<String> reads = new ArrayList<>(generated);
+        reads.add("/api/recruiter/applications/" + recruiterOfferId + "/offer");
 
         var before = everyTable();
         for (String read : reads) {

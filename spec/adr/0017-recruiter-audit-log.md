@@ -45,6 +45,8 @@ and it belongs to the applicant's view).
 - Every recruiter operation that changes data or can be refused calls `AuditLog`: UC-15's
   `extendOffer` and `reviseOffer` (FR-UC15.10, NFR-UC15.3) and the batch advance of UC-14 (extension
   5d) do the same.
+- UC-15 adds the actions START_OFFER, EXTEND_OFFER and REVISE_OFFER and the notification types OFFER and
+  OFFER_REVISED; migration V9 widens the checks of `audit_entries.action` and `notifications.type` for them.
 - A refusal holds two database connections at once, the caller's and its own, so the pool must allow
   more than one per request in flight.
 - A test of a refusal must commit its data, because the transaction that writes the row cannot see

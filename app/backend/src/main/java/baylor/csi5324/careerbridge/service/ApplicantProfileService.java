@@ -34,7 +34,7 @@ public class ApplicantProfileService {
     private static final int PHONE_MAX_DIGITS = 15;
     static final String PHONE_FORMAT = "Enter a phone number like (254) 555-0142.";
 
-    // UC-03 extension 6a: every refusal states the accepted types and the size limit
+    // UC-03 extension 6a: every refusal but a too long name states the accepted types and the size limit
     private static final String ACCEPTED = " Choose a PDF or DOCX file of at most 5 MB.";
     public static final String RESUME_TOO_LARGE = "The file is larger than 5 MB." + ACCEPTED;
     static final String RESUME_EMPTY = "The file is empty." + ACCEPTED;
@@ -170,6 +170,18 @@ public class ApplicantProfileService {
             resumeRepository.delete(previous);
         }
         return resume;
+    }
+
+    // CO-03.4: a row without its file can be deleted too; submitted applications keep their own copy (A6)
+    public void deleteResume(String email) {
+        Applicant applicant = viewProfile(email);
+        Resume resume = applicant.getResume();
+        if (resume == null) {
+            throw new ResumeNotFoundException();
+        }
+        applicant.setResume(null);
+        applicantRepository.save(applicant);
+        resumeRepository.delete(resume);
     }
 
     private static String stripped(String value) {

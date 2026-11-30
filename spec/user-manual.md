@@ -4,9 +4,10 @@
 
 ## 12. User Manual
 
-How to use CareerBridge from the point of view of each kind of user. Each section lists what the
-role can do and walks through its typical workflows. Menu entries, page titles and buttons are
-written in **bold**, exactly as the application shows them.
+How to use CareerBridge, for each kind of user: what the role can do, then its workflows step by
+step. Menu entries, page titles and buttons are written in **bold**, exactly as the application
+shows them. The screenshots come from a local copy with the demo data, so names, dates and numbers
+on the online site may differ.
 
 ### 12.1 Getting started
 
@@ -15,14 +16,15 @@ tablet or a laptop. The server sleeps when nobody uses it. On the first visit a 
 "The server is not answering yet" for a minute or more while it wakes up; it tries again by
 itself, so wait and do not reload.
 
-**Who.** CareerBridge has four kinds of users:
+**Who.** CareerBridge has four kinds of users. The header color tells the role: teal for a visitor
+or applicant, blue for a recruiter, plum for the administrator.
 
 | User | What they do |
 | --- | --- |
 | Visitor | Anyone without an account: searches open jobs and registers. |
 | Applicant | Keeps a profile and a resume, applies for jobs, follows the applications, withdraws, answers offers. |
-| Recruiter | Works for an approved organization: writes job postings, sends them for approval, closes them, joins more organizations. |
-| Administrator | Approves job postings and new recruiters and organizations, sees all users. |
+| Recruiter | Works for an approved organization: posts jobs, reviews the applicants and moves them through the pipeline. |
+| Administrator | Approves job postings, new recruiters and organizations, and manages recruiter accounts. |
 
 **Demo accounts.** Every demo account uses the password `Baylor@2026`.
 
@@ -33,275 +35,371 @@ itself, so wait and do not reload.
 | Applicant with three applications | jordan.lee@example.com |
 | Applicant with none | sam.rivera@example.com, applicant1@example.com … applicant3@example.com |
 
-**Logging in and out.** Select **Log in** in the header, enter the email and password, and
-select **Log in**. The header shows your name and role, and a navigation list for your role
-appears (a side column on a laptop, tiles on a tablet, a bar at the bottom on a phone). To log
-out, select your initials in the header, then **Log out**. Five wrong passwords within 15
-minutes lock the account for 15 minutes.
+**Workflow: log in and out.**
 
-Each role sees only its own pages. If you open another role's page, you see a notice such as
-**Administrators only** instead. The job board is open to everyone. The **About CareerBridge**
-link at the foot of every page says what the application is and links the team website.
+1. Select **Log in** in the header, enter your **Email** and **Password** and select **Log in**.
+   The header shows your name and role, and the navigation of your role appears: a side column on
+   a laptop, tiles on a tablet, a bar at the bottom on a phone.
+2. A wrong email or password is refused without saying which one is wrong. Five wrong passwords
+   within 15 minutes lock the account for 15 minutes.
+3. To log out, select your initials in the header, then **Log out**.
+
+Each role sees only its own pages. Another role's page shows a notice such as **Administrators
+only**. The job board is open to everyone. **About CareerBridge**, at the foot of every page, says
+what the application is and links the team website.
+
+**Workflow: reset a forgotten password.**
+
+1. On **Log in**, select **Forgot password?**. Enter the email you log in with and select **Send
+   reset link**.
+2. The page says **Check your email**. The answer is the same whether or not the account exists, so
+   nobody can find out who has one. The system sends no real email yet: in a demonstration set up for
+   it, such as a copy on your own computer (§11.2), the page shows **Open the reset link**.
+3. On **Choose a new password**, type one with at least 10 characters, a letter and a number, and
+   select **Save new password**. The old password no longer works.
+4. A link works once, for 30 minutes. A link that no longer works offers **Ask for a new link**.
+
+![Figure 43: Reset link sent](../demo/screenshots/F5c-link-sent.jpg)
+
+**Figure 43: Reset link sent**
 
 ### 12.2 Visitor
 
-**Key features:** search the open job postings of every organization, read a posting, register
-as an applicant, register as a recruiter with an organization.
+**Key features:** search the open postings of every organization, read a posting, register as an
+applicant, register as a recruiter with an organization.
+
+![Figure 44: Front page](../demo/screenshots/00-start.jpg)
+
+**Figure 44: Front page**
 
 **Workflow: find a job.**
 
-1. On the front page, **Find a job and apply.**, type keywords, choose a location (**On-site**,
-   **Hybrid** or **Remote**) and select **Search jobs**.
-2. The page **Open job postings** lists the matching postings, newest first. Narrow the list by
+1. On the front page, type keywords, choose a location (**On-site**, **Hybrid** or **Remote**) and
+   select **Search jobs**.
+2. **Open job postings** lists the matching postings, newest first. Narrow the list by
    **Keywords**, **Location**, **Organization** and **Employment type**, then select **Search**.
-   Every field may be left empty. "No matching postings." means nothing fits. **Clear**, shown while
-   any field is set, empties them all and lists every open posting again.
-3. Select a posting's title to read it: organization, location, employment type, number of
-   openings, **Apply by** date, description and requirements. The back link returns to the same
-   list.
-4. Select **Log in to apply**, or **Register as an applicant** under it. After logging in or
-   registering you come back to the same posting.
+   The search stays in the page's address, so you can share it. **Clear** empties every field
+   and lists all open postings again. "No matching postings." means nothing fits.
+3. Select a posting's title to read its organization, location, employment type, openings, deadline,
+   description and requirements. **Back to results** returns to the same list.
+4. To apply, select **Log in to apply**, or **Register as an applicant** under it. Afterwards you
+   come back to the same posting.
+
+![Figure 45: Job search with filters](user-manual/search.jpg)
+
+**Figure 45: Job search with filters**
 
 **Workflow: register as an applicant.**
 
 1. Select **Register** in the header. The page is **Create your account**.
-2. Enter **Full name** (first and last name), **Email** and **Password** (at least 10
-   characters, with a letter and a number), then select **Create account**.
-3. The account is ready at once: you are logged in and taken to **Profile and resume**. If the
-   email is already used, the form says so and offers **Log in instead**.
+2. Enter **Full name** (first and last name), **Email** and **Password** (at least 10 characters,
+   with a letter and a number) and select **Create account**. A field that is wrong is named with the
+   reason; if the email is already used, the form offers **Log in instead**.
+3. You are logged in at once and land on **Profile and resume**, or on the posting you came from.
+
+![Figure 46: Applicant registration](../demo/screenshots/A1a-register-form.jpg)
+
+**Figure 46: Applicant registration**
 
 **Workflow: register as a recruiter and organization.**
 
 1. On the front page, under **Hiring?**, select **Register your organization**. The page is
    **Register yourself and your organization**.
-2. Fill in **1 · You** (full name, job title, work email, optional phone, password) and
-   **2 · Your organization** (**Legal name** and **Website** are required; industry,
-   headquarters, size and a short description are optional). Select **Send for review**.
-3. The page says **Check your email**. The system sends no real email yet. When it runs on your
-   own computer with the default in-memory database (§11.2), the page also shows **Open the
-   verification link**: select it, and the page says **Your request is under review**. If the
-   link has expired, select **Send a new link**. On the online site, or with a database set in
-   `.env`, the link is not shown, so use a demo recruiter account there.
-4. Wait for an administrator to approve the request (12.5). Until then, logging in shows where
-   the request stands instead of opening the account.
+2. Fill in **1 · You** (phone is optional) and **2 · Your organization** (only **Legal name** and
+   **Website** are required), then select **Send for review**. If the organization is already
+   registered, select **Request membership** to ask to join it instead.
+3. The page says **Check your email**. The system sends no real email yet: on your own computer, with
+   the default in-memory database (§11.2), it shows **Open the verification link**. Select it, and the
+   page says **Your request is under review**. The online site shows no link, so use a demo recruiter
+   account there.
+4. The administrator decides on the request (12.5). Until then, logging in only tells you that it is
+   under review.
 
-If the organization is already registered, the form offers **Request membership** in it
-instead; the administrator approves that request too.
+![Figure 47: Recruiter registration](../demo/screenshots/F6a-recruiter-register.jpg)
+
+**Figure 47: Recruiter registration**
 
 ### 12.3 Applicant
 
-**Key features:** profile and resume, apply for a job, follow every application and its stage
-history, withdraw an application, accept or decline an offer.
+**Key features:** profile and resume, apply for a job, follow every application, withdraw, answer an
+offer, ask the help assistant.
 
-**Navigation:** **Home**, **Find jobs**, **Applications**, **Profile**. The home page,
-**Welcome**, links to the same three tasks. Above them, two cards count your **Active applications**
-(out of 5) and your **Offers to answer**; each opens **Applications**.
+**Navigation:** **Home**, **Find jobs**, **Applications**, **Profile**. The home page, **Welcome**,
+counts your **Active applications** (out of 5) and your **Offers to answer**, and links to the three
+tasks.
+
+![Figure 48: Applicant home](../demo/screenshots/A2-logged-in-home.jpg)
+
+**Figure 48: Applicant home**
 
 **Rules the screens enforce:**
 
-- A resume is a PDF or DOCX file of 5 MB or less. A new upload replaces the one on file;
-  applications already sent keep the copy they were sent with.
-- At most **5 active applications** at once. An application is active in Applied, Screening,
-  Interview or Offer. A slot frees up when you withdraw one or it reaches Hired, Rejected or
-  Offer Declined. The pages show the count, for example "3 of 5".
-- A posting can be applied to once, even after a withdrawal.
-- A submitted application cannot be edited.
+- A resume is a PDF or DOCX file of 5 MB or less. Applications already sent keep the copy they were
+  sent with.
+- At most 5 active applications at once. Applied, Screening, Interview and Offer are active; a slot
+  frees up when you withdraw or the application reaches Hired, Rejected or Offer Declined.
+- A posting can be applied to once, even after a withdrawal. A submitted application cannot be edited.
 
-**Workflow: prepare the profile.**
+**Workflow: prepare the profile and resume.**
 
-1. Open **Profile**. The page is **Profile and resume**.
-2. Under **Details**, fill in first and last name, phone, location, headline, skills, education
-   and work experience. The email is your log-in and cannot be changed here. Select **Save
-   details**; the page says **Profile saved.**
-3. Under **Resume on file**, choose a file or drop it on the box. It uploads at once and the
-   card shows its name and upload date. A refused file is named with the reason.
-4. To get a copy of the resume on file, select **Download** followed by its file name, for
-   example **Download Jordan_Lee_Resume.pdf**, under the file name and date.
+1. Open **Profile**. Under **Details**, fill in your name, phone, location, headline, skills,
+   education and work experience, and select **Save details**. The page says **Profile saved.** A
+   wrong phone number is named with the reason. The email cannot be changed here.
+2. Under **Resume on file**, select **Choose a file** or drop the file on the box. It uploads at once
+   and shows its name and date. Another file replaces it. A refused file is named with the reason.
+3. To get a copy, select **Download** with the file name. To remove the resume, select **Delete**,
+   then **Delete resume**; you cannot apply until you upload another.
+
+![Figure 49: Profile and resume](user-manual/profile-resume.jpg)
+
+**Figure 49: Profile and resume**
 
 **Workflow: apply for a job.**
 
 1. In **Find jobs**, open a posting and select **Apply**.
-2. The application page shows the posting, **Your details**, the **Resume on file** and the
-   active applications in use. If something blocks the application, a message says why and
-   links to the fix: no resume yet (**Upload one in Profile & resume**, which brings you back
-   here after the upload), already applied, 5 active applications, or the posting closed.
-3. Tick the box "I understand that a submitted application cannot be edited…" and select
-   **Submit application**. **Cancel** saves nothing.
-4. The page **Application submitted** shows the new count. Select **Track application status**.
+2. Check **Your details**, the **Resume on file** and the **Application slots** in use. If something
+   blocks the application, a message says why and links to the next step: no resume yet, already
+   applied, 5 active applications, or a posting that no longer accepts applications.
+3. Tick "I understand that a submitted application cannot be edited." **Submit application** becomes
+   available; select it. **Cancel** sends nothing.
+4. **Application submitted** shows the new count, for example "1 of 5 active applications". Select
+   **Track application status** to follow it.
 
-**Workflow: track, withdraw, answer an offer.**
+![Figure 50: Applying for a job](../demo/screenshots/A6a-apply-page.jpg)
 
-1. Open **Applications**. Every application is listed with its organization, dates and stage.
-   The filters **All**, **Active** and **Closed** narrow the list.
-2. Select **View** (or **Review offer** for an offer) to open one application. It shows the
-   current stage and the **Stage history** with dates and any scheduled interviews. A rejected
-   application shows the date, the stage and the reason.
-3. To withdraw (only in Applied, Screening or Interview), select **Withdraw application**,
-   optionally choose a reason and add a comment, then select **Withdraw, final**. **Go back**
-   changes nothing. The page confirms the new count of active applications.
-4. At the Offer stage the page shows the offer: start date, compensation, other terms and the
-   date to respond by. Select **Accept offer**, then **Accept, final**: the application moves to
-   Hired. Or select **Decline**, optionally give a reason, then **Decline, final**: it moves to
-   Offer Declined and frees a slot. Both answers are final. After the response deadline the
-   offer can no longer be accepted.
+**Figure 50: Applying for a job**
 
-**Help assistant.** On any applicant page, select **Help assistant** in the bottom-right corner to
-open the read-only assistant drawer. You can tap a quick prompt or type a question about your
-active application slots, scheduled interviews, withdrawal rules, or open offers, and follow the
-returned links straight to the relevant page. Press `Escape` or select **Close** to dismiss it.
+**Workflow: follow your applications.**
+
+1. Open **Applications**. Every application shows its organization, dates and stage. **All**,
+   **Active** and **Closed** narrow the list.
+2. Select **View** to see one application: its stage, the **Stage history** with dates, and any
+   scheduled interviews. A rejected application shows the reason.
+
+![Figure 51: Applications, with an offer to answer](../demo/screenshots/F6b-applications-limit-and-offer.jpg)
+
+**Figure 51: Applications, with an offer to answer**
+
+**Workflow: withdraw an application.**
+
+1. Open the application and select **Withdraw application**. It is offered in Applied, Screening and
+   Interview.
+2. Choose a reason and add a comment if you wish, then select **Withdraw, final**, or **Go back**. The
+   page confirms the new count of active applications.
+
+![Figure 52: Withdrawing an application](../demo/screenshots/A9a-withdraw-confirm.jpg)
+
+**Figure 52: Withdrawing an application**
+
+**Workflow: answer an offer.**
+
+1. On **Applications**, select **Review offer**. The page shows the terms, the date to respond by
+   and the stage history. After that date the offer can no longer be accepted.
+2. Select **Accept offer**, then **Accept, final**: the application moves to Hired. Or select
+   **Decline**, give a reason if you wish, then **Decline, final**: it moves to Offer Declined and
+   frees a slot. **Go back** changes nothing; both answers are final.
+
+![Figure 53: An offer to answer](../demo/screenshots/F6c-offer-accept-decline.jpg)
+
+**Figure 53: An offer to answer**
+
+**Workflow: ask the help assistant.**
+
+1. On any applicant page, select **Help assistant** in the bottom-right corner.
+2. Choose a ready question, such as **Summarize my applications**, or type your own. It answers from
+   your own applications and links to the right pages. It never changes anything.
+3. Select **Close**, or press `Escape`, to leave it.
+
+![Figure 54: Help assistant](../demo/screenshots/AI1-help-assistant.jpg)
+
+**Figure 54: Help assistant**
 
 ### 12.4 Recruiter
 
-**Key features:** create a job posting, save it as a draft, submit it for approval, revise a
-returned posting, close a published posting, see the postings of the organization, see a posting's
-applicants by stage and review one application, join another organization.
+**Key features:** create a posting and send it for approval, revise a returned one, close a published
+one, see a posting's applicants by stage, move an application forward, record interviews, extend and
+revise offers, reject, join another organization.
 
-**Navigation:** **Postings**, **Organizations**. After logging in, a recruiter lands on
-**Create job posting**.
+**Navigation:** **Postings**, **Organizations**. The **CareerBridge** link in the header opens the home
+page, where three cards count your organization's postings, **Published**, **Pending approval** and
+**Returned**; each opens **Postings**.
 
-A recruiter acts for one approved organization at a time. If you belong to several, the pages
-use the one you asked to join first. A recruiter with no approved organization cannot create a posting.
+A recruiter acts for one approved organization at a time. If you belong to several, the pages use the
+one you asked to join first. A recruiter with no approved organization cannot create a posting.
 
 **Workflow: create and submit a posting.**
 
-1. Select **New posting** on **Postings** (or log in). The page is **Create job posting** and
-   names the organization.
-2. Fill in **Title**, **Location**, **Employment type**, **Salary range, optional**,
-   **Application deadline** (between 1 and 90 days from today), **Openings** (1 or more),
-   **Description** and **Requirements**. Select **Save draft**. A missing or wrong field is named
-   with the reason.
-3. The page confirms the saved draft. Select **Submit for approval**, or **Edit draft** to keep
-   working on it. A submitted posting waits for the administrator and is not on the job board
-   yet.
+1. On **Postings**, select **New posting**. The page is **Create job posting** and names the
+   organization.
+2. Fill in **Title**, **Location**, **Employment type**, **Salary range, optional**, **Application
+   deadline**, **Openings**, **Description** and **Requirements**, and select **Save draft**. The page
+   says "Job posting saved successfully!".
+3. Select **Submit for approval**, or **Edit draft** to keep working on it. The deadline must be
+   between 1 and 90 days away; otherwise the page says so and the posting stays a draft.
+4. A submitted posting waits for the administrator and is not on the job board yet.
 
-**Workflow: follow and revise postings.**
+![Figure 55: Draft saved](../demo/screenshots/R2b-draft-saved.jpg)
 
-1. Open **Postings**. Every posting of the organization is listed with its status: **Draft**,
-   **Pending approval**, **Returned**, **Published**, **Rejected**, **Expired** or **Closed**.
-   Published and closed postings show how many applications are at each stage.
-2. A returned posting shows **Revise** (a draft shows **Continue**). The edit page shows the
-   administrator's comment. Change the posting and select **Submit for approval**, or **Save
-   draft** to finish later. A rejected posting cannot be sent again.
-3. A published posting leaves the job board by itself when its application deadline passes.
+**Figure 55: Draft saved**
 
-Only the recruiter who created a posting sees **Revise**, **Continue** and **Close** on it. Every
-recruiter of the organization sees **Applicants** on a published posting, and on a closed one that still
-has applications in progress.
+**Workflow: follow and change postings.**
 
-**Workflow: review an application.**
+1. **Postings** lists every posting of the organization with its status: **Draft**, **Pending
+   approval**, **Returned**, **Published**, **Rejected**, **Expired** or **Closed**. Published and
+   closed postings count their applications by stage.
+2. Select **Continue** on a draft or **Revise** on a returned posting, which shows the administrator's
+   comment. Change it, then **Save draft** or **Submit for approval**. A rejected posting cannot be sent
+   again.
+3. Only the recruiter who created a posting sees **Continue**, **Revise** and **Close** on it.
 
-1. On **Postings**, select **Applicants** next to a posting. The page names the posting and shows
-   how many applications are at **Applied**, **Screening**, **Interview** and **Offer**. Select a
-   stage to list the applicants at it. A posting with no applications says **No applications.**
-2. Select **Open** next to an applicant. The page shows the resume sent with that application, with
-   a link to download it, the applicant's email, phone, location and headline, and this application's
-   stage history. It shows nothing about the applicant's other applications.
-3. Select the link above the name to go back to the posting.
-4. An application that is not of your organization, or does not exist, is reported as not found.
+![Figure 56: Postings of the organization](user-manual/postings.jpg)
 
-**Workflow: move an application to the next stage.**
+**Figure 56: Postings of the organization**
 
-1. On the application's page, an application at **Applied** or **Screening** shows **Move to
-   Screening** or **Move to Interview**. Select it.
-2. A dialog asks for an internal note, which is optional. Only recruiters of your organization see
-   it; the applicant is told the new stage, not the note. Select **Move to Screening** (or
-   **Interview**) to confirm, or **Cancel**.
-3. The stage history gains the new stage with the date, your name and the note. The applicant is
-   notified of the new stage.
-4. The pipeline is fixed and its changes are final: an application moves one stage at a time and
-   never back. At **Interview** no move is offered, because the next step is an offer or a
-   rejection. If a colleague moved the application since you opened it, the page says so and shows
-   the stage it is at now.
+![Figure 57: A posting returned with the administrator's comment](../demo/screenshots/F6e-returned-with-comments.jpg)
 
-**Workflow: record an interview and its outcome.**
-
-1. On an application at **Interview**, select **Record interview**. A dialog asks for the date and
-   time, the format (for example Video call), the location or meeting link, and, if you wish, the interviewers.
-   Select **Record interview** to save, or **Cancel**.
-2. The applicant is sent the date, time, format and location. The interviewers are not sent. An
-   application has at most two rounds; the second time you record one, it is round 2.
-3. After the interview has taken place, select **Record outcome**, choose Passed, Not passed or
-   No-show, and add notes if you wish. The outcome and the notes are for your organization only; the
-   applicant never sees them, and an outcome cannot be changed once it is recorded.
-4. If the application is no longer at **Interview**, the page says so and shows the stage it is at now.
-
-**Workflow: reject an application.**
-
-1. On the application, select **Reject**. It is offered at every active stage.
-2. A dialog asks for a **Reason**: Does not meet the requirements, Another candidate was selected,
-   Interview outcome, Position no longer available, or Other. You may add a comment for the applicant
-   (up to 1000 characters). At **Offer** the dialog first warns that rejecting rescinds the offer.
-3. Select **Reject application** to confirm, or **Cancel**. The stage history gains Rejected with the
-   date, your name and the comment, and the applicant is sent the reason and the comment.
-4. A rejection is final. If a colleague moved the application since you opened it, the page says so
-   and shows the stage it is at now; nothing is rejected.
+**Figure 57: A posting returned with the administrator's comment**
 
 **Workflow: close a posting.**
 
-1. On **Postings**, select **Close** next to a published posting.
-2. The dialog explains that the posting leaves the job board and takes no new applications,
-   that applications in progress continue, and that it cannot be opened again. Select **Close
-   posting, final**, or **Go back**. The status becomes **Closed · by recruiter**.
+1. On **Postings**, select **Close** next to a published posting, then **Close posting, final**, or
+   **Go back**. It leaves the job board, takes no new applications and cannot be opened again;
+   applications in progress continue. The status becomes **Closed · by recruiter**.
+2. A published posting also closes by itself after its application deadline.
+
+**Workflow: review an application.**
+
+1. On **Postings**, select **Applicants** next to a published posting, or a closed one that still has
+   applications in progress. Every recruiter of the organization sees it.
+2. The page counts the applications at **Applied**, **Screening**, **Interview** and **Offer**. Select
+   a stage to list its applicants, then **Open** next to one.
+3. The page shows the resume sent with this application, with a link to download it, the applicant's
+   contact details and headline, and the **Stage history**. It shows nothing about the applicant's other
+   applications.
+
+![Figure 58: Applicants by stage](../demo/screenshots/J1-applicants-by-stage.jpg)
+
+**Figure 58: Applicants by stage**
+
+![Figure 59: Reviewing an application](user-manual/application-review.jpg)
+
+**Figure 59: Reviewing an application**
+
+**Workflow: move an application to the next stage.**
+
+1. Open the application. At **Applied** and **Screening**, the button under **Next step** moves it to
+   Screening or Interview.
+2. Add an internal note if you wish; only recruiters of your organization see it. Confirm, or
+   **Cancel**.
+3. The **Stage history** shows the new stage, the date, your name and the note. The applicant sees the
+   new stage only. An application moves one stage at a time and never back.
+4. If a colleague changed the application since you opened it, the page says so and shows its stage now.
+
+**Workflow: record an interview and its outcome.**
+
+1. On an application at Interview, select **Record interview**. Enter **Date and time**, **Format** and
+   **Location or meeting link**, add interviewers if you wish, and select **Record interview**. The
+   applicant sees the date, time, format and location, but not the interviewers.
+2. After the interview, select **Record outcome**, choose **Passed**, **Not passed** or **No-show**,
+   add notes if you wish, and select **Record outcome**. The applicant never sees the outcome or the
+   notes, and an outcome cannot be changed.
+3. An application has at most two rounds; recording a second interview makes round 2.
+
+![Figure 60: An interview recorded](user-manual/interview-recorded.jpg)
+
+**Figure 60: An interview recorded**
+
+**Workflow: extend or revise an offer.**
+
+1. On an application at Interview, select **Extend offer**. If no interview was passed, or the offer would
+   fill the openings, the page warns you; select **Continue** or **Cancel**.
+2. Enter **Start date**, **Respond by** (7 days from today unless you change it), **Amount**,
+   **Currency**, **Period** and, if you wish, **Other terms**. The start date must come after the date to
+   respond by. The preview shows what the applicant will see.
+3. Select **Send offer**, and **Send offer** again to confirm. The application moves to Offer, and the
+   applicant is told at once.
+4. Until the applicant answers, **Revise offer** opens the same form with the current terms. Change them,
+   select **Revise offer**, then **Send revised offer**.
+
+![Figure 61: An offer and its preview](user-manual/offer.jpg)
+
+**Figure 61: An offer and its preview**
+
+**Workflow: reject an application.**
+
+1. On an active application, select **Reject**.
+2. Choose a **Reason**: Does not meet the requirements, Another candidate was selected, Interview
+   outcome, Position no longer available, or Other. Add a comment for the applicant if you wish. At
+   Offer, the page warns that rejecting rescinds the offer.
+3. Select **Reject application**, or **Cancel**. A rejection is final, and the applicant is sent the
+   reason and the comment.
+
+![Figure 62: Rejecting an application](user-manual/reject.jpg)
+
+**Figure 62: Rejecting an application**
 
 **Workflow: join another organization.**
 
 1. Open **Organizations**. **Your memberships** lists each organization with its status.
-2. Under **Join another organization**, search by name or website and select an organization.
-   Enter **Your role at …** and **Why you recruit for them**, then select **Send request**.
-3. If the organization is not listed, select **Register a new organization**, fill in its
-   details and the same two fields, and select **Send request**.
-4. The request waits for the administrator. While it waits you can **Cancel request**.
+2. Under **Join another organization**, search by name or website and select an organization. Enter
+   **Your role at …** and **Why you recruit for them**, then select **Send request**.
+3. If it is not listed, select **Register a new organization**, fill in its details and the same two
+   fields, and select **Send request**.
+4. The request waits for the administrator. Until it is decided you can **Cancel request**.
 
-After you log in, the start page shows three cards for the organization you act for, **Published**,
-**Pending approval** and **Returned**, each opening **Postings**, and below them the postings open
-now. Not yet available: a recruiter home page of its own, moving applications through the stages,
-rejecting applications and recording interviews (UC-14), extending offers (UC-15), and switching the
-organization you act for.
+![Figure 63: Memberships of a recruiter](../demo/screenshots/F6d-organizations-memberships.jpg)
+
+**Figure 63: Memberships of a recruiter**
+
+Not yet available: attaching an offer letter and switching the organization you act for.
 
 ### 12.5 Administrator
 
-**Key features:** approve, return or reject submitted postings; approve, question or deny
-recruiter and organization requests; see all users; deactivate and reactivate recruiter accounts.
+**Key features:** approve, return or reject submitted postings; approve, question or deny recruiter
+and organization requests; see all users; deactivate and reactivate recruiters.
 
-**Navigation:** **Posting approvals**, **Recruiter requests**, **Users**. After logging in, the
-administrator lands on **Job posting approvals**.
+**Navigation:** **Posting approvals**, **Recruiter requests**, **Users**. The **CareerBridge** link in
+the header opens the home page, where three cards, **Postings to review**, **Recruiter requests** and **Users**, each open their list.
 
 **Workflow: review a posting.**
 
-1. Open **Posting approvals**. Each submitted posting is shown in full with its organization.
-   **Refresh postings** reloads the list; "All caught up!" means nothing is waiting.
-2. To publish it, select **Approve & publish**. It appears on the job board at once.
-3. To send it back, write the reason in **Administrator review comment** and select **Return for
-   corrections**. The recruiter sees the comment and can revise it.
-4. To refuse it for good, write the reason and select **Reject**, then confirm. A rejected
-   posting cannot be resubmitted.
+1. Open **Posting approvals**. Each submitted posting is shown in full. **Refresh postings** reloads
+   the list; "All caught up!" means nothing is waiting.
+2. Select **Approve & publish** to put it on the job board at once.
+3. Or write the reason in **Administrator review comment** and select **Return for corrections** (the
+   recruiter can revise it and send it again) or **Reject**, then confirm (the posting cannot be sent
+   again). Without a reason, neither is done.
+
+![Figure 64: Reviewing a posting](../demo/screenshots/Dx-approve-posting.jpg)
+
+**Figure 64: Reviewing a posting**
 
 **Workflow: review a recruiter request.**
 
-1. Open **Recruiter requests**. The requests are listed oldest first, each with the requester,
-   the request type, the organization and the date. **Flagged** marks a work email that does
+1. Open **Recruiter requests**. They are listed oldest first. **Flagged** marks a work email that does
    not match the organization's website.
-2. Select a request to see the **Requester**, the organization and, for a membership request,
-   the **Justification**.
-3. Under **Your decision**, select **Approve**. Or write a **Message to …** and select **Ask for
-   information** (the request waits, marked "Information requested") or **Deny** (the message
-   is the reason the requester receives). If the organization duplicates one already
-   registered, the button approves membership in the existing one instead.
+2. Select a request to see the **Requester**, the organization and, for another organization, the
+   **Justification**.
+3. Select **Approve**. Or write a **Message to …** and select **Ask for information** (the request
+   stays, marked "Information requested") or **Deny** (the message is the reason the requester
+   receives). If the organization duplicates one already registered, you approve membership in the
+   existing one instead.
 
-**Workflow: see the users.** Open **Users**. The page counts the users of each role and lists
-everyone with name, role, email and account status: Active, Pending verification, Pending
-approval (a recruiter request not yet decided), Inactive (a denied request) or Deactivated.
+![Figure 65: A recruiter request](../demo/screenshots/D3b-request-detail.jpg)
 
-**Workflow: deactivate or reactivate a recruiter.**
+**Figure 65: A recruiter request**
 
-1. Open **Users** and find the recruiter. **Deactivate** appears next to an active recruiter.
-2. Select **Deactivate**. The status changes to "Deactivated". The recruiter can no longer log
-   in; the log-in page tells them "This account was deactivated by the administrator", and a
-   recruiter already logged in can no longer work with postings. Their postings stay as they are.
-3. To undo it, select **Reactivate** next to the recruiter. They can log in again at once.
+**Workflow: see users and manage recruiters.**
+
+1. Open **Users**. The page counts the users of each role and lists everyone with name, role, email
+   and status: Active, Pending verification, Pending approval, Inactive (a denied request) or
+   Deactivated.
+2. Select **Deactivate** next to an active recruiter. The recruiter can no longer log in, and the
+   log-in page says why; the recruiter's postings stay as they are.
+3. Select **Reactivate** to let the recruiter log in again at once.
 
 Pending and denied recruiters have no button here: they are decided under **Recruiter requests**.
 
-After you log in, the start page shows three cards, **Postings to review**, **Recruiter requests**
-and **Users**, each opening its list, and below them the postings open now. Not yet available: an
-administrator home page of its own.
+![Figure 66: Users, with a deactivated recruiter](../demo/screenshots/D3d-recruiter-deactivated.jpg)
+
+**Figure 66: Users, with a deactivated recruiter**

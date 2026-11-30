@@ -17,7 +17,7 @@ public class ResumeSnapshot {
     @Column(name = "resume_file_size", nullable = false)
     private long fileSize;
 
-    // A copy of the file, since a replaced Resume is deleted (A6). The same mapping as Resume.content;
+    // A copy of the file, since a Resume is deleted with its file (A6). The same mapping as Resume.content;
     // nullable, as snapshots taken before uploads existed have no content.
     @Column(name = "resume_content", length = Resume.MAX_FILE_SIZE)
     @JdbcTypeCode(SqlTypes.VARBINARY)

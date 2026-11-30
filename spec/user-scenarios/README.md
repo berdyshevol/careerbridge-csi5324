@@ -99,12 +99,13 @@ Feature: UC-02 Register as Applicant
 | [Five failed log-ins lock the account, even against the right password](applicant-2-log-in-locked.feature) | Log In: five failed attempts in 15 minutes lock the account for 15 minutes (A15); minimum scope Applicant 2 |
 | [An applicant cannot review job postings, which only an administrator does](applicant-2-log-in-other-roles-pages.feature) | Log In: the role decides what the user can reach; minimum scope Applicant 2, permissions by role |
 | [An applicant's changed profile details are kept](applicant-3-view-and-update-profile.feature) | UC-03 main success scenario, steps 1-4; minimum scope Applicant 3 |
-| [A malformed phone number is refused and the saved profile is kept](applicant-3-update-profile-phone-wrong.feature) | UC-03 extension 4a; minimum scope Applicant 3, input validation |
+| [A malformed phone number is refused, the saved profile is kept, and the corrected number is saved](applicant-3-update-profile-phone-wrong.feature) | UC-03 extension 4a; minimum scope Applicant 3, input validation |
 | [A visitor finds the open postings that match a keyword](applicant-4-search-jobs.feature) | UC-01 main success scenario, steps 1-2; minimum scope Applicant 4 |
 | [A search that matches nothing says no posting matches](applicant-4-search-jobs-no-match.feature) | UC-01 extension 2b; minimum scope Applicant 4, meaningful errors |
 | [A visitor views an open posting's details without logging in](applicant-5-view-job-details.feature) | UC-01 step 2, the details of a posting, shown on its own page (UC-04 step 1); minimum scope Applicant 5 |
-| [An applicant with no resume puts one on file](applicant-7-upload-resume.feature) | UC-03 steps 5-7; minimum scope Applicant 7 (UC-04 sends a copy of this resume with each application) |
-| [A resume that is not a PDF or DOCX is refused and the current resume is kept](applicant-7-upload-resume-wrong-file.feature) | UC-03 extension 6a; minimum scope Applicant 7, input validation |
+| [An applicant with no resume puts one on file](applicant-7-upload-resume.feature) | UC-03 main success scenario, steps 5-6; minimum scope Applicant 7 (UC-04 sends a copy of this resume with each application) |
+| [A resume that is not a PDF or DOCX is refused, the current resume is kept, and another file replaces it](applicant-7-upload-resume-wrong-file.feature) | UC-03 extension 6a; minimum scope Applicant 7, input validation |
+| [An applicant deletes the resume on file and then cannot apply without one](applicant-7-delete-resume.feature) | UC-03 extension 5a |
 | [An applicant applies to an open posting with the resume on file and is told how many applications are active](applicant-6-apply.feature) | UC-04 main success scenario, steps 1-7; minimum scope Applicant 6 |
 | [A visitor who asks to apply is asked to log in first, and after logging in comes back to the same posting](applicant-6-apply-not-logged-in.feature) | UC-04 extension 1a; minimum scope Applicant 6, authentication |
 | [A recruiter who asks to apply is told that only applicants apply, and the system takes no application from them](applicant-6-apply-recruiter.feature) | UC-04 extension 1b; minimum scope Applicant 6, permissions by role |
@@ -187,7 +188,11 @@ up on its own, except:
 | UC-02 | 2a: a missing field, a malformed email | Shown by "no last name", the same refusal of the same request. |
 | UC-01 | 2a: no posting is open at all | Other postings are always open on a shared database. |
 | UC-01 | A closed posting is not returned | A scenario cannot close a posting yet: only the deadline does (UC-13). |
-| UC-01, UC-02, UC-03 | \*a: the system fails | Needs the backend to fail in the middle of a request. |
+| UC-01, UC-02, UC-03 | \*a: the system fails | Needs the backend to fail in the middle of a request. JUnit makes a repository or service fail instead: `SearchFailureTest`, `RegistrationFailureTest`, `ApplicantProfileFailureTest`. |
+| UC-03 | 4a: the other invalid fields; 6a: a file that is too large, empty or has too long a name | Other inputs to the same refusals; `ApplicantProfileServiceTest` and `ResumeUploadLimitTest` check each one. |
+| UC-03 | step 7: the download | Checked in the browser by `update-profile.spec.ts`. |
+| UC-03 | 5b: no resume on file to delete | The profile offers no Delete without a resume; `ApplicantProfileServiceTest` and `ApplicantProfileControllerTest` check the refusal. |
+| UC-03 | 7a: no resume file to download | The profile offers no download without a resume, and no scenario can set up a resume without its file; `ApplicantProfileServiceTest` and `ApplicantProfileControllerTest` check the refusal. |
 | UC-01 | No applicant or application data on public pages (special requirement) | A check that something is absent from a page proves little; left to review. |
 | UC-04 | 3a: update the resume first | Shown by 2a, the same return from the profile to the application. |
 | UC-04 | 4c: a withdrawn application to the posting | The backend refuses it as it refuses an active one, which its tests check. The screen does not report its stage, only that "that application has ended": a gap against 4c, left for UC-04's owner. |
