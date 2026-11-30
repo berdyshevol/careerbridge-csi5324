@@ -39,7 +39,8 @@ or applicant, blue for a recruiter, plum for the administrator.
 
 1. Select **Log in** in the header, enter your **Email** and **Password** and select **Log in**.
    The header shows your name and role, and the navigation of your role appears: a side column on
-   a laptop, tiles on a tablet, a bar at the bottom on a phone.
+   a laptop, tiles on a tablet, a bar at the bottom on a phone. You return to the page where you selected
+   **Log in**.
 2. A wrong email or password is refused without saying which one is wrong. Five wrong passwords
    within 15 minutes lock the account for 15 minutes.
 3. To log out, select your initials in the header, then **Log out**.
@@ -217,11 +218,10 @@ tasks.
 ### 12.4 Recruiter
 
 **Key features:** create a posting and send it for approval, revise a returned one, close a published
-one, see a posting's applicants by stage, move an application forward, record interviews, reject, join
-another organization.
+one, see a posting's applicants by stage, move an application forward, record interviews, extend and
+revise offers, reject, join another organization.
 
-**Navigation:** **Postings**, **Organizations**. After logging in you land on **Create job posting**.
-The **CareerBridge** link in the header opens the home page, where three cards count your
+**Navigation:** **Postings**, **Organizations**. The **CareerBridge** link in the header opens the home page, where three cards count your
 organization's postings, **Published**, **Pending approval** and **Returned**; each opens **Postings**.
 
 A recruiter acts for one approved organization at a time. If you belong to several, the pages use the
@@ -309,6 +309,22 @@ one you asked to join first. A recruiter with no approved organization cannot cr
 
 **Figure 60: An interview recorded**
 
+**Workflow: extend or revise an offer.**
+
+1. On an application at Interview, select **Extend offer**. If no interview was passed, or the offer would
+   fill the openings, the page warns you; select **Continue** or **Cancel**.
+2. Enter **Start date**, **Respond by** (7 days from today unless you change it), **Amount**,
+   **Currency**, **Period** and, if you wish, **Other terms**. The start date must come after the date to
+   respond by. The preview shows what the applicant will see.
+3. Select **Send offer**, and **Send offer** again to confirm. The application moves to Offer, and the
+   applicant is told at once.
+4. Until the applicant answers, **Revise offer** opens the same form with the current terms. Change them,
+   select **Revise offer**, then **Send revised offer**.
+
+![Figure 61: An offer and its preview](user-manual/offer.jpg)
+
+**Figure 61: An offer and its preview**
+
 **Workflow: reject an application.**
 
 1. On an active application, select **Reject**.
@@ -318,9 +334,9 @@ one you asked to join first. A recruiter with no approved organization cannot cr
 3. Select **Reject application**, or **Cancel**. A rejection is final, and the applicant is sent the
    reason and the comment.
 
-![Figure 61: Rejecting an application](user-manual/reject.jpg)
+![Figure 62: Rejecting an application](user-manual/reject.jpg)
 
-**Figure 61: Rejecting an application**
+**Figure 62: Rejecting an application**
 
 **Workflow: join another organization.**
 
@@ -331,19 +347,19 @@ one you asked to join first. A recruiter with no approved organization cannot cr
    fields, and select **Send request**.
 4. The request waits for the administrator. Until it is decided you can **Cancel request**.
 
-![Figure 62: Memberships of a recruiter](../demo/screenshots/F6d-organizations-memberships.jpg)
+![Figure 63: Memberships of a recruiter](../demo/screenshots/F6d-organizations-memberships.jpg)
 
-**Figure 62: Memberships of a recruiter**
+**Figure 63: Memberships of a recruiter**
 
-Not yet available: extending an offer (UC-15) and switching the organization you act for.
+Not yet available: attaching an offer letter and switching the organization you act for.
 
 ### 12.5 Administrator
 
 **Key features:** approve, return or reject submitted postings; approve, question or deny recruiter
 and organization requests; see all users; deactivate and reactivate recruiters.
 
-**Navigation:** **Posting approvals**, **Recruiter requests**, **Users**. After logging in you land on
-**Job posting approvals**. The **CareerBridge** link in the header opens the home page, where three
+**Navigation:** **Posting approvals**, **Recruiter requests**, **Users**. 
+The **CareerBridge** link in the header opens the home page, where three
 cards, **Postings to review**, **Recruiter requests** and **Users**, each open their list.
 
 **Workflow: review a posting.**
@@ -355,9 +371,9 @@ cards, **Postings to review**, **Recruiter requests** and **Users**, each open t
    recruiter can revise it and send it again) or **Reject**, then confirm (the posting cannot be sent
    again). Without a reason, neither is done.
 
-![Figure 63: Reviewing a posting](../demo/screenshots/Dx-approve-posting.jpg)
+![Figure 64: Reviewing a posting](../demo/screenshots/Dx-approve-posting.jpg)
 
-**Figure 63: Reviewing a posting**
+**Figure 64: Reviewing a posting**
 
 **Workflow: review a recruiter request.**
 
@@ -370,9 +386,9 @@ cards, **Postings to review**, **Recruiter requests** and **Users**, each open t
    receives). If the organization duplicates one already registered, you approve membership in the
    existing one instead.
 
-![Figure 64: A recruiter request](../demo/screenshots/D3b-request-detail.jpg)
+![Figure 65: A recruiter request](../demo/screenshots/D3b-request-detail.jpg)
 
-**Figure 64: A recruiter request**
+**Figure 65: A recruiter request**
 
 **Workflow: see users and manage recruiters.**
 
@@ -385,6 +401,6 @@ cards, **Postings to review**, **Recruiter requests** and **Users**, each open t
 
 Pending and denied recruiters have no button here: they are decided under **Recruiter requests**.
 
-![Figure 65: Users, with a deactivated recruiter](../demo/screenshots/D3d-recruiter-deactivated.jpg)
+![Figure 66: Users, with a deactivated recruiter](../demo/screenshots/D3d-recruiter-deactivated.jpg)
 
-**Figure 65: Users, with a deactivated recruiter**
+**Figure 66: Users, with a deactivated recruiter**
