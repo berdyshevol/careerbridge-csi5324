@@ -78,6 +78,18 @@ test("given a new applicant, when they choose a PDF resume, then it is uploaded,
   expect(readFileSync(await saved.path())).toEqual(readFileSync(fixture));
 });
 
+test("given an applicant, when they choose a file whose name is too long, then they are told to rename it and the page does not overflow", async ({ page }, testInfo) => {
+  await registerNewApplicant(page, "longname", testInfo.project.name);
+  await page.getByLabel("Choose a file").setInputFiles({
+    name: `${"a".repeat(252)}.pdf`,
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4"),
+  });
+
+  await expect(page.getByText("The file name is longer than 255 characters. Rename the file and upload it again.")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+});
+
 test("given an applicant with a resume, when they choose a text file, then it is refused and the resume stays on file", async ({ page }, testInfo) => {
   await registerNewApplicant(page, "refused", testInfo.project.name);
   await page.getByLabel("Choose a file").setInputFiles(path.join(__dirname, "fixtures", "Pat_Kim_Resume.pdf"));
@@ -90,7 +102,7 @@ test("given an applicant with a resume, when they choose a text file, then it is
   });
 
   const refusal =
-    "notes.txt was not uploaded. Use a PDF or DOCX file of 5 MB or less. Your current resume is still on file.";
+    "notes.txt was not uploaded. The file is not a PDF or DOCX. Choose a PDF or DOCX file of at most 5 MB. Your current resume is still on file.";
   await expect(page.getByText("notes.txt was not uploaded.")).toBeVisible();
   await expect(page.getByLabel("Choose a file")).toHaveAccessibleDescription(
     `PDF or DOCX, up to 5 MB. It replaces the one above. ${refusal}`,
@@ -98,14 +110,14 @@ test("given an applicant with a resume, when they choose a text file, then it is
   await expect(page.getByText("Pat_Kim_Resume.pdf", { exact: true })).toBeVisible();
 
   if (testInfo.project.name === "phone") {
-    // The whole message is on the screen and above the dock, without the applicant scrolling to it
+    // The whole message is on the screen and above the Help assistant, without the applicant scrolling to it
     const alert = page.getByRole("alert").filter({ hasText: "notes.txt was not uploaded." });
     await expect(alert).toBeInViewport({ ratio: 1 });
-    const dock = await page.getByRole("navigation", { name: "Navigation" }).boundingBox();
+    const assistant = await page.getByRole("button", { name: "Help assistant" }).boundingBox();
     await expect.poll(async () => {
       const box = await alert.boundingBox();
       return box!.y + box!.height;
-    }).toBeLessThanOrEqual(dock!.y);
+    }).toBeLessThanOrEqual(assistant!.y);
   }
 
   await page.reload();

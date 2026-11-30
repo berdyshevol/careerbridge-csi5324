@@ -1,5 +1,5 @@
-# UC-03 steps 5-7; minimum scope Applicant 7 (UC-04 sends a copy of this resume with each application)
-@UC-03 @steps-5-7 @scope-applicant-7
+# UC-03 main success scenario, steps 5-6; minimum scope Applicant 7 (UC-04 sends a copy of this resume with each application)
+@UC-03 @main-success-scenario @steps-5-6 @scope-applicant-7
 Feature: UC-03 Update Applicant Profile
 
   Scenario: An applicant with no resume puts one on file

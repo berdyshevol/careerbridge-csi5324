@@ -291,12 +291,16 @@ Then("the profile of {string} has the phone number {string}", async ({ request, 
   expect((await system.profileOf(request, cast, cast.person(alias))).phone).toBe(phone);
 });
 
-When(/^"(.*)" (?:uploads|has uploaded) a PDF resume$/, async ({ page }, _alias: string) => {
+When("{string} uploads a PDF resume", async ({ page }, _alias: string) => {
   await system.uploadPdfResume(page);
 });
 
+When("{string} uploads a DOCX resume", async ({ page }, _alias: string) => {
+  await system.uploadDocxResume(page);
+});
+
 When("{string} uploads a plain-text file as the resume", async ({ page }, _alias: string) => {
-  await system.uploadPlainTextResume(page, test.info().outputDir);
+  await system.uploadPlainTextResume(page);
 });
 
 Then("the resume is on file with its file name and today's date", async ({ page }) => {
@@ -313,7 +317,13 @@ Then("the file is refused because only a PDF or DOCX of at most 5 MB is accepted
 });
 
 Then("the PDF resume is still on file", async ({ page }) => {
+  await system.openProfile(page);
   await system.expectResumeOnFile(page);
+});
+
+Then("the DOCX resume is the one resume on file of {string}", async ({ page, request, cast }, alias: string) => {
+  await system.expectDocxResumeOnFile(page);
+  expect((await system.profileOf(request, cast, cast.person(alias))).resume.fileName).toBe(system.DOCX_RESUME_NAME);
 });
 
 // UC-01 Search Job Postings

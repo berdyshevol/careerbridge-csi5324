@@ -24,13 +24,13 @@ The requirements below come from the use cases in section 4.2. Each functional r
 
 #### UC-03 Update Applicant Profile
 
-- **FR-UC03.1:** The system shall let an applicant view their profile details and edit their first and last name, phone, location, headline, skills, education and work experience, and shall reject the changes if the first or last name is empty or the phone number is malformed. (UC-03 steps 1–4, extension 4a)
+- **FR-UC03.1:** The system shall let an applicant view their profile details and edit their first and last name, phone, location, headline, skills, education and work experience, and shall reject the changes, giving the reason for each invalid field, if the first or last name is empty, the phone number is malformed or a field is longer than allowed. (UC-03 steps 1–4, extension 4a)
 
-- **FR-UC03.2:** The system shall let an applicant upload one resume, a PDF or DOCX file of up to 5 MB, that replaces any previous resume, and shall reject any other file. (BR-6; UC-03 steps 5–7, extension 6a)
+- **FR-UC03.2:** The system shall let an applicant upload one resume, a PDF or DOCX file of up to 5 MB, that replaces any previous resume, and shall reject any other file, an empty file, and a file whose name is longer than 255 characters, giving the reason. (BR-6; UC-03 steps 5–6, extension 6a)
 
-- **FR-UC03.3:** The system shall keep the resume copy attached to each submitted application unchanged when the applicant replaces their resume. (BR-5, A6; UC-03 step 6, Success Guarantee)
+- **FR-UC03.3:** The system shall keep the resume copy attached to each submitted application unchanged when the applicant replaces their resume. (BR-5, A6; UC-03 step 6, Postconditions)
 
-- **FR-UC03.4:** The system shall let an applicant download their resume on file. (UC-03 step 7)
+- **FR-UC03.4:** The system shall let an applicant download their resume on file, and shall report when there is none. (UC-03 step 7, extension 7a)
 
 #### UC-04 Apply for Job
 
@@ -480,9 +480,9 @@ Table 4 traces each functional requirement to the use-case steps it cites, the S
 |FR-UC02.2|UC-02 step 2, extensions 2a–2c|register(fullName, email, password)|CO-02.1|
 |FR-UC02.3|UC-02 step 3|register(fullName, email, password)|CO-02.1|
 |FR-UC03.1|UC-03 steps 1–4, extension 4a|viewProfile(), updateProfile(details)|CO-03.1, CO-03.2|
-|FR-UC03.2|UC-03 steps 5–7, extensions 6a|uploadResume(file)|CO-03.3|
-|FR-UC03.3|UC-03 step 6, Success Guarantee|uploadResume(file)|CO-03.3|
-|FR-UC03.4|UC-03 step 7|downloadResume()|query (no contract)|
+|FR-UC03.2|UC-03 steps 5–6, extension 6a|uploadResume(file)|CO-03.3|
+|FR-UC03.3|UC-03 step 6, Postconditions|uploadResume(file)|CO-03.3|
+|FR-UC03.4|UC-03 step 7, extension 7a|downloadResume()|query (no contract)|
 |FR-UC04.1|UC-04 steps 1–2|startApplication(postingId)|query (no contract)|
 |FR-UC04.2|UC-04 step 3, extension 3b|submitApplication(postingId)|CO-04.1|
 |FR-UC04.3|UC-04 step 4, extensions 1c, 4a–4c|startApplication(postingId),<br/>submitApplication(postingId)|query (no contract), CO-04.1|
