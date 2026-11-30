@@ -36,7 +36,7 @@ function warningText(warning: OfferWarning) {
     </span>
   ) : (
     <span>
-      <b>Accepted plus outstanding offers already equal the openings.</b> If the posting fills, the remaining offers
+      <b>This offer would bring accepted plus outstanding offers up to the openings.</b> If the posting fills, the remaining offers
       will be rejected automatically with the reason &quot;Posting closed&quot;. You can still send the offer.
     </span>
   );

@@ -108,7 +108,7 @@ describe("RecruiterOfferForm", () => {
     render(<RecruiterOfferForm token="t" applicationId={31} />);
 
     expect(await screen.findByText(/No interview with the outcome Passed/)).toBeInTheDocument();
-    expect(screen.getByText(/Accepted plus outstanding offers already equal the openings/)).toBeInTheDocument();
+    expect(screen.getByText(/This offer would bring accepted plus outstanding offers up to the openings/)).toBeInTheDocument();
     expect(screen.queryByLabelText("Start date")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Cancel" })).toHaveAttribute("href", "/recruiter/applications/31");
     await user.click(screen.getByRole("button", { name: "Continue" }));

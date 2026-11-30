@@ -20,7 +20,7 @@ test("a recruiter makes an offer at the Interview stage and then revises it", as
   await logIn(page, ACCOUNTS.recruiter, "/recruiter/postings");
   await page.getByRole("link", { name: `Applicants of ${posting.title}` }).click();
   await page.getByRole("link", { name: `Open ${applicant.fullName}` }).click();
-  await page.getByRole("link", { name: "Make offer" }).click();
+  await page.getByRole("link", { name: "Extend offer" }).click();
 
   // No interview round is recorded, so warning 2a holds the form back until the recruiter goes on
   await expect(page.getByText(/No interview with the outcome Passed/)).toBeVisible();
