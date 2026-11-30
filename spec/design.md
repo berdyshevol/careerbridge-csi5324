@@ -184,6 +184,7 @@ sequenceDiagram
     participant PS as ApplicantProfile<br/>Service
     participant AR as Applicant<br/>Repository
     participant A as :Applicant
+    participant R as :Resume
 
     AP->>PC: GET /api/applicant/profile (bearer token)
     PC->>PS: viewProfile(email)
@@ -215,10 +216,17 @@ sequenceDiagram
     AR-->>PS: Applicant
     PS->>A: getResume()
     A-->>PS: Resume, or none
-    PS-->>PC: Resume, or none
+    opt resume on file
+        PS->>R: getContent()
+        R-->>PS: content, or none
+    end
     alt no resume on file, or no file content
-        PC-->>AP: 404
+        PS-->>PC: ResumeNotFoundException
+        PC-->>AP: 404 reason
     else resume on file
+        PS-->>PC: Resume
+        PC->>R: getFileType(), getFileName(), getContent()
+        R-->>PC: fileType, fileName, content
         PC-->>AP: 200 the file content as fileType,<br/>an attachment named fileName
     end
 ```
@@ -910,7 +918,7 @@ the DCD must contain each of them.
 | SD-1 | `JobPostingController.searchPostings`; `PublicPosting.of` | `JobPostingService.searchPostings`; `JobPosting.isOpen` | `JobPostingRepository.findWithDeadlineFrom` |
 | SD-3 | `ApplicationController.startApplication`, `submitApplication` | `ApplicationService.startApplication`, `submitApplication`; `JobPosting.isOpen`; `ResumeSnapshot.of` | `JobPostingRepository.findById`; `ApplicantRepository.findByEmailIgnoreCase`; `ApplicationRepository.findByApplicantAndApplicationStatusIn`, `existsByApplicantAndJobPosting`, `countActiveByApplicant`, `saveAndFlush` |
 | SD-8 | `RegistrationController.register`, `handleRefused`, `handleAlreadyRegistered`; `LoggedInResponse.from` | `RegistrationService.register`; `AccountRules.name`, `email`, `checkFullName`, `checkEmail`, `checkPassword`, `firstName`, `lastName`; `PasswordEncoder.encode`; `LogInService.startSession` | `UserRepository.findByEmailIgnoreCase`, `saveAndFlush` |
-| SD-9 | `ApplicantProfileController.viewProfile`, `updateProfile`, `downloadResume` | `ApplicantProfileService.viewProfile`, `updateProfile`, `downloadResume`; `Applicant.getResume` | `ApplicantRepository.findByEmailIgnoreCase`, `save` |
+| SD-9 | `ApplicantProfileController.viewProfile`, `updateProfile`, `downloadResume` | `ApplicantProfileService.viewProfile`, `updateProfile`, `downloadResume`; `Applicant.getResume`; `Resume.getContent` | `ApplicantRepository.findByEmailIgnoreCase`, `save` |
 | SD-10 | `ApplicantProfileController.uploadResume` | `ApplicantProfileService.uploadResume` | `ApplicantRepository.findByEmailIgnoreCase`, `save`; `ResumeRepository.save`, `delete` |
 | SD-4 | `JobPostingController.createPosting` | `JobPostingService.createPosting` | `OrganizationRepository.findById`; `RecruiterRepository.findByEmailIgnoreCase`; `OrganizationMembershipRepository.findByRecruiterAndStatus`\*; `JobPostingRepository.save` |
 | SD-5 | `JobPostingController.submitJobPosting` | `JobPostingService.submitJobPosting`; `JobPosting.wasCreatedBy` | `JobPostingRepository.findById`, `save`; `RecruiterRepository.findByEmailIgnoreCase`; `OrganizationMembershipRepository.findByRecruiterAndStatus`\* |

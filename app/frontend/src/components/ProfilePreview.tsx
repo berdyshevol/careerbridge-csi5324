@@ -129,6 +129,7 @@ export default function ProfilePreview({
     setFailure("");
     setRefusedFile("");
     setUploadFailure("");
+    setDownloadFailure("");
     setSaving(true);
     try {
       const profile = await updateProfile(token, details);

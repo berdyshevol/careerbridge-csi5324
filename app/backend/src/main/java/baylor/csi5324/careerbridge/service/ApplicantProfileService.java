@@ -84,10 +84,15 @@ public class ApplicantProfileService {
                 .orElseThrow(() -> new AccountGoneException(email));
     }
 
-    // UC-03 step 7: the resume on file, or null when there is none
+    // UC-03 step 7
     @Transactional(readOnly = true)
     public Resume downloadResume(String email) {
-        return viewProfile(email).getResume();
+        Resume resume = viewProfile(email).getResume();
+        // Rows saved before uploads existed have a name but no file
+        if (resume == null || resume.getContent() == null) {
+            throw new ResumeNotFoundException();
+        }
+        return resume;
     }
 
     // CO-03.2: every detail changes, or none does (extension 4a)

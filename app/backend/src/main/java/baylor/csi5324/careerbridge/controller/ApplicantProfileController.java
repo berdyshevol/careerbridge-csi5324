@@ -6,6 +6,7 @@ import baylor.csi5324.careerbridge.model.Resume;
 import baylor.csi5324.careerbridge.service.ApplicantProfileService;
 import baylor.csi5324.careerbridge.service.ProfileDetails;
 import baylor.csi5324.careerbridge.service.ProfileRefusedException;
+import baylor.csi5324.careerbridge.service.ResumeNotFoundException;
 import baylor.csi5324.careerbridge.service.ResumeRefusedException;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -61,10 +62,6 @@ public class ApplicantProfileController {
     @GetMapping("/resume")
     public ResponseEntity<byte[]> downloadResume(Principal applicant) {
         Resume resume = applicantProfileService.downloadResume(applicant.getName());
-        // Rows saved before uploads existed have a name but no file
-        if (resume == null || resume.getContent() == null) {
-            return ResponseEntity.notFound().build();
-        }
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(resume.getFileType()))
                 // The applicant's own file name may hold any letter, which a plain filename= cannot carry
@@ -84,6 +81,12 @@ public class ApplicantProfileController {
     @ExceptionHandler(ResumeRefusedException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public String handleRefused(ResumeRefusedException ex) {
+        return ex.getMessage();
+    }
+
+    @ExceptionHandler(ResumeNotFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public String handleNotFound(ResumeNotFoundException ex) {
         return ex.getMessage();
     }
 

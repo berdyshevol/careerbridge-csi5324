@@ -244,7 +244,18 @@ class ApplicantProfileServiceTest {
 
     @Test
     void anApplicantWithoutAResumeHasNoneToDownload() {
-        assertNull(applicantProfileService.downloadResume("sam.rivera@example.com"));
+        assertThrows(ResumeNotFoundException.class,
+                () -> applicantProfileService.downloadResume("sam.rivera@example.com"));
+    }
+
+    @Test
+    void aResumeSavedWithoutItsFileCannotBeDownloaded() {
+        Applicant jordan = applicantRepository.findByEmailIgnoreCase(JORDAN).orElseThrow();
+        jordan.setResume(resumeRepository.save(new Resume("old.pdf", PDF, 10L, null,
+                LocalDateTime.of(2026, 10, 1, 9, 30))));
+        applicantRepository.saveAndFlush(jordan);
+
+        assertThrows(ResumeNotFoundException.class, () -> applicantProfileService.downloadResume(JORDAN));
     }
 
     @Test

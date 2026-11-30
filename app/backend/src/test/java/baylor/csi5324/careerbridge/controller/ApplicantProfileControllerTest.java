@@ -5,6 +5,7 @@ import baylor.csi5324.careerbridge.model.Resume;
 import baylor.csi5324.careerbridge.service.ApplicantProfileService;
 import baylor.csi5324.careerbridge.service.ProfileDetails;
 import baylor.csi5324.careerbridge.service.ProfileRefusedException;
+import baylor.csi5324.careerbridge.service.ResumeNotFoundException;
 import baylor.csi5324.careerbridge.service.ResumeRefusedException;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -164,21 +165,11 @@ class ApplicantProfileControllerTest {
     }
 
     @Test
-    void noResumeOnFileIsA404() throws Exception {
-        when(applicantProfileService.downloadResume("jordan.lee@example.com")).thenReturn(null);
+    void noResumeToDownloadIsA404WithTheReasonInPlainText() throws Exception {
+        when(applicantProfileService.downloadResume("jordan.lee@example.com")).thenThrow(new ResumeNotFoundException());
 
         mockMvc.perform(get("/api/applicant/resume").principal(() -> "jordan.lee@example.com"))
-                .andExpect(status().isNotFound());
-    }
-
-    @Test
-    void aResumeWithNoFileIsA404() throws Exception {
-        Resume beforeUploads = new Resume();
-        beforeUploads.setFileName("old.pdf");
-        beforeUploads.setFileType("application/pdf");
-        when(applicantProfileService.downloadResume("jordan.lee@example.com")).thenReturn(beforeUploads);
-
-        mockMvc.perform(get("/api/applicant/resume").principal(() -> "jordan.lee@example.com"))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isNotFound())
+                .andExpect(content().string("No resume file is on file."));
     }
 }
