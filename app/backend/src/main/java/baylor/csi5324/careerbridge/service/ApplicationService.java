@@ -200,18 +200,17 @@ public class ApplicationService {
     }
 
     // Close Job Posting subfunction for UC-07 extension 6c (FR-UC07.7, A2, A3, BR-10, BR-11)
-    // The caller already holds the posting lock; the applications are locked after it, by ascending id (SCRUM-287)
     private void closeFilledPosting(JobPosting posting, LocalDate closedDate, Instant now) {
         if (posting.getPostStatus() == PostStatus.CLOSED) {
             return;
         }
-        List<Application> remainingActive = applicationRepository
-                .findByJobPostingAndApplicationStatusInForUpdate(posting, ApplicationStatus.ACTIVE);
         posting.setPostStatus(PostStatus.CLOSED);
         posting.setClosingReason("Filled");
         posting.setClosedAt(now);
         jobPostingRepository.save(posting);
 
+        List<Application> remainingActive = applicationRepository
+                .findByJobPostingAndApplicationStatusIn(posting, ApplicationStatus.ACTIVE);
         for (Application other : remainingActive) {
             other.setApplicationStatus(ApplicationStatus.REJECTED);
             other.setRejectionReason("Posting closed");
