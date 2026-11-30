@@ -5,7 +5,7 @@
 ## 6. Sequence Diagrams (Design)
 
 Design sequence diagrams of the implemented use cases, which draw their system operations (closely
-related operations share a diagram), and the design of use cases not built yet. Each shows how the
+related operations share a diagram). Each shows how the
 objects of [architecture.md](architecture.md) realize the operations of
 [ssd-and-contracts.md](ssd-and-contracts.md):
 
@@ -663,7 +663,7 @@ request (SD-5, CO-11.1). Only a logged-in Recruiter can make either request.
 Both requests check that the Recruiter is an Active member of the posting's organization
 (extension \*a, BR-14), and refuse with 403 if not. The posting is linked to the Recruiter who
 created it, and only that Recruiter can submit it. The memberships are the Organization Membership
-entity of UC-08 to UC-10, read through `RecruiterOrganization` (SCRUM-220, SCRUM-198).
+entity of UC-08 to UC-10, read through `RecruiterOrganization`.
 
 Invalid fields are refused with 400 and a reason for the recruiter (extensions 5a, 5b).
 
@@ -982,14 +982,34 @@ sequenceDiagram
 
 ## 7. Design Class Diagram (DCD)
 
-The design class diagram, consistent with the sequence diagrams above and with the
-[domain model](domain-model.md). Section 7.2 holds the job-posting side; the other views are not
-written here yet.
+The design class diagram, drawn from the code and consistent with the [domain model](domain-model.md);
+section 7.1 relates it to the sequence diagrams above. Sections 7.2 to 7.6 each hold the view of one
+group of use cases; a view too large for one page is drawn as several figures. In every figure:
+
+- Solid lines are associations between entities, with the role name at the middle of the line and the
+  multiplicities of the [domain model](domain-model.md) (section 5.3). An entity refers to the other by
+  the attribute of that name; only Application with its interviews and its offer refer to each other.
+  A filled diamond means the part is saved and deleted with the whole. A hollow triangle is
+  inheritance (dashed: an interface's implementation).
+- A solid arrow from an entity to an enumeration is the type of one of its attributes.
+- Dashed arrows are dependencies and have no multiplicity: a class calls another, most often through
+  an object that Spring passes to its constructor.
+- An entity has the same attributes wherever it is drawn. An enumeration is drawn once, in the view
+  that sets its values. Other classes show only the operations the view uses; underlined ones are
+  static.
+- Operations show parameter and return types, without exceptions and without the type arguments of
+  `Map`, `Collection` and `ResponseEntity`. Repository methods are shown by name, `(..)` standing for
+  their parameters; `findById`, `findAll`, `save`, `saveAndFlush`, `flush` and `delete` are inherited
+  from Spring Data's `JpaRepository`.
+- Left out: getters and setters, constructors, constants, request and response objects (DTOs),
+  exceptions and their handlers, the clock and token classes, `Role`, the version, configuration and
+  demo-data classes, and the arrows from a service to the entities it creates and changes.
 
 ### 7.1 Consistency with the sequence diagrams
 
-Every system operation in a sequence diagram above, and the classes and methods that realize it;
-the DCD must contain each of them.
+Every system operation in a sequence diagram above, and the classes and methods that realize it in
+the code. The DCD contains each of them, except what the list above leaves out and the private
+`ResumeFormat` inside `ApplicantProfileService`.
 
 | Diagram | Controller method | Service method | Repository calls |
 | --- | --- | --- | --- |
@@ -998,86 +1018,94 @@ the DCD must contain each of them.
 | SD-8 | `RegistrationController.register`, `handleRefused`, `handleAlreadyRegistered`; `LoggedInResponse.from` | `RegistrationService.register`; `AccountRules.name`, `email`, `checkFullName`, `checkEmail`, `checkPassword`, `firstName`, `lastName`; `PasswordEncoder.encode`; `LogInService.startSession` | `UserRepository.findByEmailIgnoreCase`, `saveAndFlush` |
 | SD-9 | `ApplicantProfileController.viewProfile`, `updateProfile`, `downloadResume`, `handleRefused`, `handleNotFound`; `ProfileResponse.from`, `ResumeResponse.from` | `ApplicantProfileService.viewProfile`, `updateProfile`, `downloadResume`; `Applicant.getResume`; `Resume.getFileType`, `getFileName`, `getContent` | `ApplicantRepository.findByEmailIgnoreCase`, `save` |
 | SD-10 | `ApplicantProfileController.uploadResume`, `deleteResume`, `handleRefused`, `handleTooLarge`, `handleNotFound`; `ResumeResponse.from` | `ApplicantProfileService.uploadResume`, `deleteResume`, `viewProfile`; `ResumeFormat.matches`; `Applicant.getResume`, `setResume` | `ApplicantRepository.findByEmailIgnoreCase`, `save`; `ResumeRepository.save`, `delete` |
-| SD-4 | `JobPostingController.createPosting` | `JobPostingService.createPosting` | `OrganizationRepository.findById`; `RecruiterRepository.findByEmailIgnoreCase`; `OrganizationMembershipRepository.findByRecruiterAndStatus`\*; `JobPostingRepository.save` |
-| SD-5 | `JobPostingController.submitJobPosting` | `JobPostingService.submitJobPosting`; `JobPosting.wasCreatedBy` | `JobPostingRepository.findById`, `save`; `RecruiterRepository.findByEmailIgnoreCase`; `OrganizationMembershipRepository.findByRecruiterAndStatus`\* |
-| SD-5b | `JobPostingController.openPostingForEdit`, `updatePosting` | `JobPostingService.openPostingForEdit`, `updatePosting`; `JobPosting.wasCreatedBy` | `JobPostingRepository.findById`, `save` |
+| SD-4 | `JobPostingController.createPosting` | `JobPostingService.createPosting`; `RecruiterOrganization.isActiveMember` | `OrganizationRepository.findById`; `RecruiterRepository.findByEmailIgnoreCase`; `OrganizationMembershipRepository.findByRecruiterOrderByRequestedAtAscMembershipIdAsc`; `JobPostingRepository.save` |
+| SD-5 | `JobPostingController.submitJobPosting` | `JobPostingService.submitJobPosting`; `JobPosting.wasCreatedBy`; `RecruiterOrganization.isActiveMember` | `JobPostingRepository.findById`, `save`; `RecruiterRepository.findByEmailIgnoreCase`; `OrganizationMembershipRepository.findByRecruiterOrderByRequestedAtAscMembershipIdAsc` |
+| SD-5b | `JobPostingController.openPostingForEdit`, `updatePosting` | `JobPostingService.openPostingForEdit`, `updatePosting`; `JobPosting.wasCreatedBy`; `RecruiterOrganization.isActiveMember` | `JobPostingRepository.findById`, `save`; `RecruiterRepository.findByEmailIgnoreCase`; `OrganizationMembershipRepository.findByRecruiterOrderByRequestedAtAscMembershipIdAsc` |
 | SD-6 | `AdminJobPostingController.openPostingApprovalQueue` | `JobPostingService.openPostingApprovalQueue` | `JobPostingRepository.findByPostStatusOrderByDatePostedAscJobPostIdAsc` |
-| SD-7 | `AdminJobPostingController.approveJobPosting`, `returnJobPosting`, `rejectJobPosting` | `JobPostingService.approveJobPosting`, `returnJobPosting`, `rejectJobPosting`; `JobPosting.isPastDeadline` | `JobPostingRepository.findById`, `save`; `OrganizationMembershipRepository.findByRecruiterAndStatus`\* |
+| SD-7 | `AdminJobPostingController.approveJobPosting`, `returnJobPosting`, `rejectJobPosting` | `JobPostingService.approveJobPosting`, `returnJobPosting`, `rejectJobPosting`; `JobPosting.isPastDeadline`; `Organization.isRegistered`; `RecruiterOrganization.isActiveMember` | `JobPostingRepository.findById`, `save`; `RecruiterRepository.findByEmailIgnoreCase`; `OrganizationMembershipRepository.findByRecruiterOrderByRequestedAtAscMembershipIdAsc` |
 | SD-11 | none: `JobPostingExpirationScheduler.runScheduledExpiration` | `JobPostingExpirationService.runExpirationJob`; `JobPostingExpirationProcessor.expirePosting`; `JobPosting.isPastDeadline`, `close` | `JobPostingRepository.findByPostStatusInAndApplicationDeadlineLessThanEqual`, `findById`, `saveAndFlush` |
-| SD-11b | `JobPostingController.closePosting` | `JobPostingService.closePosting`; `JobPosting.wasCreatedBy`, `isPastDeadline`, `close` | `JobPostingRepository.findById`, `save` |
-| SD-12 | `RecruiterRegistrationController.submitRecruiterRegistration` | `RecruiterRegistrationService.submitRecruiterRegistration`; `OrganizationRules.rejectDuplicate`; `NotificationService.notify` | `UserRepository.findByEmailIgnoreCase`; `RecruiterRepository.saveAndFlush`; `OrganizationRepository.findAll`, `findByName`, `save`; `OrganizationMembershipRepository.save` |
-| SD-13 | `RecruiterRegistrationController.verifyRecruiterEmail` | `RecruiterRegistrationService.verifyRecruiterEmail`; `NotificationService.notifyAdministrators` | `RecruiterRepository.findByVerificationTokenHash`; `OrganizationMembershipRepository.findByRecruiterAndStatus` |
-| SD-14 | `RecruiterMembershipController.submitMembershipRequest` | `MembershipService.submitMembershipRequest`; `NotificationService.notify`, `notifyAdministrators` | `RecruiterRepository.lockByEmail`; `OrganizationRepository.findById`; `OrganizationMembershipRepository.findByRecruiterAndStatus`, `findByRecruiterOrderByRequestedAtAscMembershipIdAsc`, `save` |
-| SD-15 | `AdminMembershipRequestController.approveRequest` | `MembershipApprovalService.approveRequest`; `NotificationService.notify` | `OrganizationMembershipRepository.lockById`, `findByOrganization`; `OrganizationRepository.findAll`, `delete` |
-
-\* Designed, not yet in the code on `main`: it needs the Organization Membership entity of UC-08 to
-UC-10.
+| SD-11b | `JobPostingController.closePosting` | `JobPostingService.closePosting`; `JobPosting.wasCreatedBy`, `isPastDeadline`, `close`; `RecruiterOrganization.isActiveMember` | `JobPostingRepository.findById`, `save`; `RecruiterRepository.findByEmailIgnoreCase`; `OrganizationMembershipRepository.findByRecruiterOrderByRequestedAtAscMembershipIdAsc` |
+| SD-12 | `RecruiterRegistrationController.submitRecruiterRegistration` | `RecruiterRegistrationService.submitRecruiterRegistration`; `AccountRules`; `OrganizationRules.newOrganization`, `rejectDuplicate`, `reviewFlag`; `PasswordEncoder.encode`; `Recruiter.startVerification`; `NotificationService.notify` | `UserRepository.findByEmailIgnoreCase`; `RecruiterRepository.saveAndFlush`; `OrganizationRepository.findAll`, `findById`, `findByName`, `save`; `OrganizationMembershipRepository.save` |
+| SD-13 | `RecruiterRegistrationController.verifyRecruiterEmail` | `RecruiterRegistrationService.verifyRecruiterEmail`; `Recruiter.markEmailVerified`; `NotificationService.notifyAdministrators` | `RecruiterRepository.findByVerificationTokenHash`; `OrganizationMembershipRepository.findByRecruiterAndStatus` |
+| SD-14 | `RecruiterMembershipController.submitMembershipRequest` | `MembershipService.submitMembershipRequest`; `AccountRules.required`; `NotificationService.notify`, `notifyAdministrators` | `RecruiterRepository.lockByEmail`; `OrganizationRepository.findById`; `OrganizationMembershipRepository.findByRecruiterAndStatus`, `findByRecruiterOrderByRequestedAtAscMembershipIdAsc`, `save` |
+| SD-15 | `AdminMembershipRequestController.approveRequest` | `MembershipApprovalService.approveRequest`; `OrganizationRules.registeredDuplicate`; `OrganizationMembership.approve`; `NotificationService.notify` | `OrganizationMembershipRepository.lockById`, `findByOrganization`; `OrganizationRepository.findAll`, `delete` |
 
 ### 7.2 Job-posting side: UC-11, UC-12 and UC-13
 
-Figure 38 shows the classes behind SD-4 to SD-7, SD-5b, SD-11 and SD-11b. JobPostingService holds
-creating, changing, submitting, closing and the three decisions. The expiry job has three classes,
-so one failing posting does not undo the others.
-
-Associations between entities use the multiplicities of the [domain model](domain-model.md)
-(section 5.3), written as `1` and `*` in every view. Dashed arrows are dependencies and have no
-multiplicity. Items marked «designed» are not in the code yet. Getters and setters are left out.
+Figure 38 shows creating, changing and submitting a posting, and the Administrator's decisions
+(SD-4 to SD-7, SD-5b). `RecruiterOrganization` checks that the recruiter is an active member of the
+posting's organization.
 
 ```mermaid
+%%{init: {"fontSize": 18, "class": {"padding": 8}, "state": {"nodeSpacing": 30, "rankSpacing": 50}}}%%
 classDiagram
     direction TB
 
-    class JobPostingController {
-        +createPosting(CreateJobPostingRequest, Principal) JobPosting
-        +submitJobPosting(Long postingId, Principal) JobPosting
-        +closePosting(Long postingId, Principal) JobPosting
-        +openPostingForEdit(Long postingId, Principal) JobPosting
-        +updatePosting(Long postingId, CreateJobPostingRequest, Principal) JobPosting
-    }
-    class AdminJobPostingController {
-        +openPostingApprovalQueue() List~JobPosting~
-        +approveJobPosting(Long postingId, DecisionRequest, Authentication) JobPosting
-        +returnJobPosting(Long postingId, DecisionRequest, Authentication) JobPosting
-        +rejectJobPosting(Long postingId, DecisionRequest, Authentication) JobPosting
+    class RecruiterRepository {
+        <<interface>>
+        +findByEmailIgnoreCase(..)
     }
     class JobPostingService {
-        +createPosting(CreateJobPostingRequest, String recruiterEmail) JobPosting
-        +submitJobPosting(Long postingId, String recruiterEmail) JobPosting
-        +closePosting(Long postingId, String recruiterEmail) JobPosting
-        +openPostingForEdit(Long postingId, String recruiterEmail) JobPosting
-        +updatePosting(Long postingId, CreateJobPostingRequest, String recruiterEmail) JobPosting
+        +createPosting(CreateJobPostingRequest, String) JobPosting
+        +submitJobPosting(Long, String) JobPosting
+        +openPostingForEdit(Long, String) JobPosting
+        +updatePosting(Long, CreateJobPostingRequest, String) JobPosting
         +openPostingApprovalQueue() List~JobPosting~
-        +approveJobPosting(Long postingId, String administrator, String comment) JobPosting
-        +returnJobPosting(Long postingId, String administrator, String comment) JobPosting
-        +rejectJobPosting(Long postingId, String administrator, String comment) JobPosting
-    }
-    class JobPostingExpirationScheduler {
-        +runScheduledExpiration() void
-    }
-    class JobPostingExpirationService {
-        +runExpirationJob() int
-    }
-    class JobPostingExpirationProcessor {
-        +expirePosting(Long postingId, Instant now) boolean
+        +approveJobPosting(Long, String, String) JobPosting
+        +returnJobPosting(Long, String, String) JobPosting
+        +rejectJobPosting(Long, String, String) JobPosting
     }
     class JobPostingRepository {
         <<interface>>
-        +findById(Long) Optional~JobPosting~
-        +save(JobPosting) JobPosting
-        +findByPostStatusOrderByDatePostedAscJobPostIdAsc(PostStatus) List~JobPosting~
-        +findByPostStatusInAndApplicationDeadlineLessThanEqual(List~PostStatus~, LocalDate) List~JobPosting~
+        +findById(..)
+        +save(..)
+        +findByPostStatusOrderByDatePostedAscJobPostIdAsc(..)
+    }
+    class JobPostingController {
+        +createPosting(CreateJobPostingRequest, Principal) PostingResponse
+        +submitJobPosting(Long, Principal) PostingResponse
+        +openPostingForEdit(Long, Principal) PostingResponse
+        +updatePosting(Long, CreateJobPostingRequest, Principal) PostingResponse
+    }
+    class AdminJobPostingController {
+        +openPostingApprovalQueue() List~PostingResponse~
+        +approveJobPosting(Long, DecisionRequest, Authentication) PostingResponse
+        +returnJobPosting(Long, DecisionRequest, Authentication) PostingResponse
+        +rejectJobPosting(Long, DecisionRequest, Authentication) PostingResponse
+    }
+    class RecruiterOrganization {
+        +isActiveMember(String, Organization) boolean
     }
     class OrganizationRepository {
         <<interface>>
-        +findById(Long) Optional~Organization~
-    }
-    class RecruiterRepository {
-        <<interface>>
-        +findByEmailIgnoreCase(String) Optional~Recruiter~
+        +findById(..)
     }
     class OrganizationMembershipRepository {
         <<interface>>
-        «designed» +findByRecruiterAndStatus(Recruiter, MembershipStatus) List~OrganizationMembership~
+        +findByRecruiterOrderByRequestedAtAscMembershipIdAsc(..)
+    }
+    class OrganizationMembership {
+        -Long membershipId
+        -MembershipStatus status
+        -MembershipRequestType requestType
+        -Instant requestedAt
+        -Instant approvedAt
+        -String role
+        -String justification
+        -String reviewFlag
+        -String decidedBy
+        -Instant decidedAt
+        -String decisionNote
+        +approve(String, Instant) void
+        +recordDecision(MembershipStatus, String, Instant, String) void
+    }
+    class Recruiter {
+        -String jobTitle
+        -Boolean emailVerified
+        -String verificationTokenHash
+        -Instant verificationExpiresAt
+        +startVerification(String, Instant) void
+        +markEmailVerified() void
     }
     class JobPosting {
         -Long jobPostId
@@ -1097,26 +1125,79 @@ classDiagram
         -String closingReason
         -Instant closedAt
         +closesAt() Instant
-        +isPastDeadline(Instant now) boolean
-        +isOpen(Instant now) boolean
+        +isPastDeadline(Instant) boolean
+        +isOpen(Instant) boolean
         +wasPublished() boolean
-        +wasCreatedBy(String recruiterEmail) boolean
-        +close(String reason, Instant now) void
+        +wasCreatedBy(String) boolean
+        +close(String, Instant) void
     }
     class Organization {
         -Long organizationId
         -String name
-        -String organizationStatus
+        -OrganizationStatus organizationStatus
+        -String website
+        -String description
+        -String industry
+        -String headquarters
+        -String size
         -String timeZone
+        +isRegistered() boolean
         +getZoneId() ZoneId
     }
-    class Recruiter
-    class OrganizationMembership {
-        <<designed>>
-        -Long membershipId
-        -MembershipStatus status
-        -Instant requestedAt
-        -Instant approvedAt
+
+    OrganizationMembershipRepository ..> OrganizationMembership
+    JobPostingService ..> RecruiterOrganization
+    AdminJobPostingController ..> JobPostingService
+    JobPostingService ..> JobPostingRepository
+    JobPostingRepository ..> JobPosting
+    JobPostingService ..> OrganizationRepository
+    OrganizationRepository ..> Organization
+    RecruiterOrganization ..> RecruiterRepository
+    RecruiterOrganization ..> OrganizationMembershipRepository
+    JobPostingService ..> RecruiterRepository
+    RecruiterRepository ..> Recruiter
+    JobPostingController ..> JobPostingService
+
+    Recruiter "1" -- "*" OrganizationMembership : recruiter
+    OrganizationMembership "*" -- "1" Organization : organization
+    Recruiter "1" -- "*" JobPosting : recruiter
+    Organization "1" -- "*" JobPosting : organization
+```
+
+**Figure 38: DCD, create and approve a job posting (UC-11, UC-12)**
+
+Figure 67 shows how a posting closes: the expiry job (SD-11), whose three classes keep one failing
+posting from undoing the others, and the recruiter closing it early (SD-11b).
+
+```mermaid
+%%{init: {"fontSize": 18, "class": {"padding": 8}, "state": {"nodeSpacing": 30, "rankSpacing": 60}}}%%
+classDiagram
+    direction TB
+
+    class JobPostingExpirationScheduler {
+        +runScheduledExpiration() void
+    }
+    class RecruiterOrganization {
+        +isActiveMember(String, Organization) boolean
+    }
+    class JobPostingRepository {
+        <<interface>>
+        +findById(..)
+        +save(..)
+        +saveAndFlush(..)
+        +findByPostStatusInAndApplicationDeadlineLessThanEqual(..)
+    }
+    class JobPostingController {
+        +closePosting(Long, Principal) PostingResponse
+    }
+    class JobPostingService {
+        +closePosting(Long, String) JobPosting
+    }
+    class JobPostingExpirationService {
+        +runExpirationJob() int
+    }
+    class JobPostingExpirationProcessor {
+        +expirePosting(Long, Instant) boolean
     }
     class PostStatus {
         <<enumeration>>
@@ -1128,23 +1209,1554 @@ classDiagram
         REJECTED
         EXPIRED
     }
+    class Organization {
+        -Long organizationId
+        -String name
+        -OrganizationStatus organizationStatus
+        -String website
+        -String description
+        -String industry
+        -String headquarters
+        -String size
+        -String timeZone
+        +isRegistered() boolean
+        +getZoneId() ZoneId
+    }
+    class JobPosting {
+        -Long jobPostId
+        -String title
+        -String description
+        -String jobRequirements
+        -String location
+        -String employmentType
+        -String salaryRange
+        -int numberOfOpenings
+        -LocalDate datePosted
+        -LocalDate applicationDeadline
+        -PostStatus postStatus
+        -String approvedBy
+        -LocalDateTime approvedAt
+        -String reviewComment
+        -String closingReason
+        -Instant closedAt
+        +closesAt() Instant
+        +isPastDeadline(Instant) boolean
+        +isOpen(Instant) boolean
+        +wasPublished() boolean
+        +wasCreatedBy(String) boolean
+        +close(String, Instant) void
+    }
 
-    JobPostingController ..> JobPostingService
-    AdminJobPostingController ..> JobPostingService
-    JobPostingExpirationScheduler ..> JobPostingExpirationService
-    JobPostingExpirationService ..> JobPostingExpirationProcessor
-    JobPostingExpirationService ..> JobPostingRepository
+    JobPostingService ..> RecruiterOrganization
     JobPostingExpirationProcessor ..> JobPostingRepository
+    JobPostingRepository ..> JobPosting
+    JobPostingController ..> JobPostingService
+    JobPostingExpirationScheduler ..> JobPostingExpirationService
     JobPostingService ..> JobPostingRepository
-    JobPostingService ..> OrganizationRepository
-    JobPostingService ..> RecruiterRepository
-    JobPostingService ..> OrganizationMembershipRepository
+    JobPostingExpirationService ..> JobPostingRepository
+    JobPostingExpirationService ..> JobPostingExpirationProcessor
 
     Organization "1" -- "*" JobPosting : organization
-    Recruiter "1" -- "*" JobPosting : recruiter
-    Recruiter "1" -- "*" OrganizationMembership
-    OrganizationMembership "*" -- "1" Organization
     JobPosting --> PostStatus
 ```
 
-**Figure 38: DCD, job-posting side (UC-11 to UC-13)**
+**Figure 67: DCD, expire and close a job posting (UC-13)**
+
+### 7.3 Search, registration, profile and log-in: UC-01, UC-02, UC-03, Log In
+
+Figure 68 shows the search of open postings (SD-1) and the applicant's profile and resume (SD-9,
+SD-10).
+
+```mermaid
+%%{init: {"fontSize": 18, "class": {"padding": 8}, "state": {"nodeSpacing": 30, "rankSpacing": 50}}}%%
+classDiagram
+    direction TB
+
+    class JobPostingController {
+        +searchPostings(PostingSearchCriteria) List~PublicPosting~
+        +viewPosting(Long) PublicPosting
+    }
+    class JobPostingService {
+        +searchPostings(PostingSearchCriteria) List~JobPosting~
+        +viewPosting(Long) JobPosting
+    }
+    class JobPostingRepository {
+        <<interface>>
+        +findWithDeadlineFrom(..)
+        +findById(..)
+    }
+    class ApplicantProfileController {
+        +viewProfile(Principal) ProfileResponse
+        +updateProfile(Principal, ProfileDetails) ProfileResponse
+        +uploadResume(Principal, MultipartFile) ResumeResponse
+        +downloadResume(Principal) ResponseEntity~byte[]~
+        +deleteResume(Principal) void
+    }
+    class ApplicantProfileService {
+        +viewProfile(String) Applicant
+        +updateProfile(String, ProfileDetails) Applicant
+        +uploadResume(String, String, String, byte[]) Resume
+        +downloadResume(String) Resume
+        +deleteResume(String) void
+    }
+    class ApplicantRepository {
+        <<interface>>
+        +findByEmailIgnoreCase(..)
+        +save(..)
+    }
+    class ResumeRepository {
+        <<interface>>
+        +save(..)
+        +delete(..)
+    }
+    class Organization {
+        -Long organizationId
+        -String name
+        -OrganizationStatus organizationStatus
+        -String website
+        -String description
+        -String industry
+        -String headquarters
+        -String size
+        -String timeZone
+        +isRegistered() boolean
+        +getZoneId() ZoneId
+    }
+    class JobPosting {
+        -Long jobPostId
+        -String title
+        -String description
+        -String jobRequirements
+        -String location
+        -String employmentType
+        -String salaryRange
+        -int numberOfOpenings
+        -LocalDate datePosted
+        -LocalDate applicationDeadline
+        -PostStatus postStatus
+        -String approvedBy
+        -LocalDateTime approvedAt
+        -String reviewComment
+        -String closingReason
+        -Instant closedAt
+        +closesAt() Instant
+        +isPastDeadline(Instant) boolean
+        +isOpen(Instant) boolean
+        +wasPublished() boolean
+        +wasCreatedBy(String) boolean
+        +close(String, Instant) void
+    }
+    class Applicant {
+        -String location
+        -String headline
+        -String skills
+        -String education
+        -String workExperience
+    }
+    class Resume {
+        -Long resumeId
+        -String fileName
+        -String fileType
+        -Long fileSize
+        -LocalDateTime uploadDate
+        -byte[] content
+    }
+
+    JobPostingController ..> JobPostingService
+    JobPostingService ..> JobPostingRepository
+    ApplicantProfileController ..> ApplicantProfileService
+    ApplicantProfileService ..> ApplicantRepository
+    ApplicantProfileService ..> ResumeRepository
+    JobPostingRepository ..> JobPosting
+    ApplicantRepository ..> Applicant
+    ResumeRepository ..> Resume
+
+    Organization "1" -- "*" JobPosting : organization
+    Applicant "1" -- "0..1" Resume : resume
+```
+
+**Figure 68: DCD, search job postings and update the applicant profile (UC-01, UC-03)**
+
+Figure 69 shows registration as an applicant (SD-8) and Log In, with the three kinds of User.
+`PasswordEncoder` is Spring Security's interface. Log In reads a recruiter's memberships to say why
+they cannot act yet.
+
+```mermaid
+%%{init: {"fontSize": 18, "class": {"padding": 8}, "state": {"nodeSpacing": 30, "rankSpacing": 50}}}%%
+classDiagram
+    direction TB
+
+    class RegistrationService {
+        +register(String, String, String) LoggedIn
+    }
+    class RegistrationController {
+        +register(RegisterRequest) LoggedInResponse
+    }
+    class UserRepository {
+        <<interface>>
+        +findByEmailIgnoreCase(..)
+        +lockByEmail(..)
+        +saveAndFlush(..)
+    }
+    class AccountRules {
+        ~name(String)$ String
+        ~email(String)$ String
+        ~firstName(String)$ String
+        ~lastName(String)$ String
+        ~checkFullName(String, Map)$ void
+        ~checkEmail(String, Map)$ void
+        ~checkPassword(String, Map)$ void
+        ~required(String, String, String, int, Map)$ String
+        ~limited(String, String, String, int, Map)$ String
+    }
+    class LogInService {
+        +logIn(String, String) LoggedIn
+        +startSession(User) LoggedIn
+        +currentUser(String) User
+    }
+    class LogInController {
+        +logIn(LogInRequest) LoggedInResponse
+        +currentUser(Authentication) UserResponse
+    }
+    class OrganizationMembershipRepository {
+        <<interface>>
+        +findByRecruiterOrderByRequestedAtAscMembershipIdAsc(..)
+    }
+    class PasswordEncoder {
+        <<interface>>
+        +encode(CharSequence) String
+        +matches(CharSequence, String) boolean
+    }
+    class Administrator
+    class OrganizationMembership {
+        -Long membershipId
+        -MembershipStatus status
+        -MembershipRequestType requestType
+        -Instant requestedAt
+        -Instant approvedAt
+        -String role
+        -String justification
+        -String reviewFlag
+        -String decidedBy
+        -Instant decidedAt
+        -String decisionNote
+        +approve(String, Instant) void
+        +recordDecision(MembershipStatus, String, Instant, String) void
+    }
+    class Applicant {
+        -String location
+        -String headline
+        -String skills
+        -String education
+        -String workExperience
+    }
+    class Recruiter {
+        -String jobTitle
+        -Boolean emailVerified
+        -String verificationTokenHash
+        -Instant verificationExpiresAt
+        +startVerification(String, Instant) void
+        +markEmailVerified() void
+    }
+    class User {
+        -Long userId
+        -String firstName
+        -String lastName
+        -String email
+        -String phone
+        -AccountStatus accountStatus
+        -String passwordHash
+        -Integer failedLogIns
+        -Instant firstFailedLogInAt
+        -Instant lockedUntil
+        -String passwordResetTokenHash
+        -Instant passwordResetExpiresAt
+        +isLockedAt(Instant) boolean
+        +recordFailedLogIn(Instant) void
+        +recordLogIn() void
+        +startPasswordReset(String, Instant) void
+        +resetPassword(String) void
+    }
+    class AccountStatus {
+        <<enumeration>>
+        PENDING_VERIFICATION
+        PENDING_APPROVAL
+        ACTIVE
+        INACTIVE
+    }
+
+    LogInController ..> LogInService
+    RegistrationService ..> LogInService
+    RegistrationController ..> RegistrationService
+    RegistrationService ..> PasswordEncoder
+    UserRepository ..> User
+    RegistrationService ..> AccountRules
+    RegistrationService ..> UserRepository
+    LogInService ..> PasswordEncoder
+    OrganizationMembershipRepository ..> OrganizationMembership
+    LogInService ..> OrganizationMembershipRepository
+    LogInService ..> UserRepository
+    User <|-- Applicant
+    User <|-- Recruiter
+    User <|-- Administrator
+
+    Recruiter "1" -- "*" OrganizationMembership : recruiter
+    User --> AccountStatus
+```
+
+**Figure 69: DCD, register as applicant and log in (UC-02, Log In)**
+
+Figure 70 shows the password reset and the Administrator's list of users, where a recruiter's account
+can be deactivated and reactivated.
+
+```mermaid
+%%{init: {"fontSize": 18, "class": {"padding": 8}, "state": {"nodeSpacing": 30, "rankSpacing": 50}}}%%
+classDiagram
+    direction TB
+
+    class AdminUserController {
+        +viewUsers() UsersResponse
+        +deactivateRecruiter(Long) UserRow
+        +reactivateRecruiter(Long) UserRow
+    }
+    class NotificationRepository {
+        <<interface>>
+        +save(..)
+    }
+    class PasswordEncoder {
+        <<interface>>
+        +encode(CharSequence) String
+    }
+    class UserRepository {
+        <<interface>>
+        +findByEmailIgnoreCase(..)
+        +findByPasswordResetTokenHash(..)
+        +findAll()
+        +findById(..)
+    }
+    class NotificationService {
+        +notify(User, NotificationType, String) Notification
+    }
+    class OrganizationMembershipRepository {
+        <<interface>>
+        +findByRecruiterOrderByRequestedAtAscMembershipIdAsc(..)
+    }
+    class UserDirectoryService {
+        +viewUsers() UserDirectory
+        +deactivateRecruiter(Long) User
+        +reactivateRecruiter(Long) User
+        +isDeactivated(Recruiter) boolean
+    }
+    class PasswordResetController {
+        +requestPasswordReset(EmailRequest) Map~String, String~
+        +resetPassword(NewPasswordRequest) void
+    }
+    class PasswordResetService {
+        +requestPasswordReset(String) Optional~String~
+        +resetPassword(String, String) void
+    }
+    class OrganizationMembership {
+        -Long membershipId
+        -MembershipStatus status
+        -MembershipRequestType requestType
+        -Instant requestedAt
+        -Instant approvedAt
+        -String role
+        -String justification
+        -String reviewFlag
+        -String decidedBy
+        -Instant decidedAt
+        -String decisionNote
+        +approve(String, Instant) void
+        +recordDecision(MembershipStatus, String, Instant, String) void
+    }
+    class User {
+        -Long userId
+        -String firstName
+        -String lastName
+        -String email
+        -String phone
+        -AccountStatus accountStatus
+        -String passwordHash
+        -Integer failedLogIns
+        -Instant firstFailedLogInAt
+        -Instant lockedUntil
+        -String passwordResetTokenHash
+        -Instant passwordResetExpiresAt
+        +isLockedAt(Instant) boolean
+        +recordFailedLogIn(Instant) void
+        +recordLogIn() void
+        +startPasswordReset(String, Instant) void
+        +resetPassword(String) void
+    }
+    class Notification {
+        -Long notificationId
+        -NotificationType type
+        -String message
+        -Instant sentAt
+        -NotificationStatus status
+    }
+    class Recruiter {
+        -String jobTitle
+        -Boolean emailVerified
+        -String verificationTokenHash
+        -Instant verificationExpiresAt
+        +startVerification(String, Instant) void
+        +markEmailVerified() void
+    }
+
+    UserDirectoryService ..> OrganizationMembershipRepository
+    PasswordResetService ..> UserRepository
+    PasswordResetService ..> PasswordEncoder
+    NotificationRepository ..> Notification
+    NotificationService ..> NotificationRepository
+    UserRepository ..> User
+    UserDirectoryService ..> UserRepository
+    AdminUserController ..> UserDirectoryService
+    OrganizationMembershipRepository ..> OrganizationMembership
+    PasswordResetService ..> NotificationService
+    PasswordResetController ..> PasswordResetService
+    User <|-- Recruiter
+
+    Recruiter "1" -- "*" OrganizationMembership : recruiter
+    Notification "*" -- "1" User : recipient
+```
+
+**Figure 70: DCD, password reset and the Administrator’s users**
+
+### 7.4 Applications: UC-04 to UC-07
+
+Figure 71 shows applying (SD-3), tracking and withdrawing applications, and answering an offer.
+`Interview` and `Offer` are created in 7.6.
+
+```mermaid
+%%{init: {"fontSize": 18, "class": {"padding": 8}, "state": {"nodeSpacing": 30, "rankSpacing": 50}}}%%
+classDiagram
+    direction TB
+
+    class ApplicationController {
+        +startApplication(Long, Principal) ApplicationStartResponse
+        +submitApplication(Long, Principal) ResponseEntity
+    }
+    class ApplicantApplicationsController {
+        +viewApplications(Principal) ApplicantApplicationsResponse
+        +viewApplication(Long, Principal) ApplicationDetailResponse
+        +requestWithdrawal(Long, Principal) ResponseEntity
+        +withdrawApplication(Long, WithdrawApplicationRequest, Principal) ResponseEntity
+        +viewOffer(Long, Principal) ResponseEntity
+        +acceptOffer(Long, AcceptOfferRequest, Principal) ResponseEntity
+        +declineOffer(Long, DeclineOfferRequest, Principal) ResponseEntity
+    }
+    class ApplicationService {
+        +startApplication(Long, String) ApplicationStart
+        +submitApplication(Long, String) SubmittedApplication
+        +viewApplications(String) ApplicantApplications
+        +viewApplication(Long, String) Application
+        +requestWithdrawal(Long, String) WithdrawalPrompt
+        +withdrawApplication(Long, String, String) WithdrawnApplication
+        +viewOffer(Long, String) Application
+        +acceptOffer(Long, String, Integer) OfferResponseResult
+        +declineOffer(Long, String, String, Integer) OfferResponseResult
+    }
+    class JobPostingRepository {
+        <<interface>>
+        +findById(..)
+        +findByIdForUpdate(..)
+        +save(..)
+    }
+    class ApplicantRepository {
+        <<interface>>
+        +findByEmailIgnoreCase(..)
+    }
+    class ApplicationRepository {
+        <<interface>>
+        +findByApplicant(..)
+        +findByApplicantAndApplicationStatusIn(..)
+        +countActiveByApplicant(..)
+        +countByJobPostingAndApplicationStatus(..)
+        +existsByApplicantAndJobPosting(..)
+        +findWithDetailsByApplicationId(..)
+        +withInterviews(..)
+        +findJobPostIdByApplicationId(..)
+        +findByIdForUpdate(..)
+        +findByJobPostingAndApplicationStatusInForUpdate(..)
+        +save(..)
+        +saveAndFlush(..)
+        +flush()
+    }
+    class JobPosting {
+        -Long jobPostId
+        -String title
+        -String description
+        -String jobRequirements
+        -String location
+        -String employmentType
+        -String salaryRange
+        -int numberOfOpenings
+        -LocalDate datePosted
+        -LocalDate applicationDeadline
+        -PostStatus postStatus
+        -String approvedBy
+        -LocalDateTime approvedAt
+        -String reviewComment
+        -String closingReason
+        -Instant closedAt
+        +closesAt() Instant
+        +isPastDeadline(Instant) boolean
+        +isOpen(Instant) boolean
+        +wasPublished() boolean
+        +wasCreatedBy(String) boolean
+        +close(String, Instant) void
+    }
+    class Applicant {
+        -String location
+        -String headline
+        -String skills
+        -String education
+        -String workExperience
+    }
+    class Application {
+        -Long applicationId
+        -LocalDate dateApplied
+        -ApplicationStatus applicationStatus
+        -String rejectionReason
+        -Instant withdrawnAt
+        +isActive() boolean
+        +isWithdrawable() boolean
+        +availableActions(Instant) List~String~
+    }
+    class ResumeSnapshot {
+        -String fileName
+        -String fileType
+        -long fileSize
+        -byte[] content
+        +of(Resume)$ ResumeSnapshot
+    }
+    class StatusHistoryEntry {
+        -ApplicationStatus status
+        -LocalDate date
+        -String reason
+        -String note
+        +advancedBy(ApplicationStatus, LocalDate, Recruiter, String)$ StatusHistoryEntry
+    }
+    class Interview {
+        -Long interviewId
+        -int roundNumber
+        -LocalDateTime scheduledTime
+        -String format
+        -String location
+        -String interviewers
+        -InterviewOutcome outcome
+        -String notes
+    }
+    class Offer {
+        -Long offerId
+        -LocalDate dateExtended
+        -LocalDate startDate
+        -String salary
+        -String terms
+        -LocalDate expirationDate
+        -String offerLetterFileName
+        -OfferStatus status
+        -LocalDate responseDate
+        -int revision
+        +isExpired(Instant, ZoneId) boolean
+        +canRespond(Instant, ZoneId) boolean
+    }
+    class ApplicationStatus {
+        <<enumeration>>
+        APPLIED
+        SCREENING
+        INTERVIEW
+        OFFER
+        HIRED
+        REJECTED
+        WITHDRAWN
+        OFFER_DECLINED
+    }
+    class OfferStatus {
+        <<enumeration>>
+        PENDING
+        ACCEPTED
+        DECLINED
+        EXPIRED
+        RESCINDED
+    }
+
+    ApplicationController ..> ApplicationService
+    ApplicantApplicationsController ..> ApplicationService
+    ApplicationService ..> JobPostingRepository
+    ApplicationService ..> ApplicantRepository
+    ApplicationService ..> ApplicationRepository
+    JobPostingRepository ..> JobPosting
+    ApplicantRepository ..> Applicant
+    ApplicationRepository ..> Application
+
+    Applicant "1" -- "*" Application : applicant
+    JobPosting "1" -- "*" Application : jobPosting
+    Application "1" *-- "1" ResumeSnapshot : resumeSnapshot
+    Application "1" *-- "1..*" StatusHistoryEntry : statusHistory
+    Application "1" *-- "*" Interview : interviews
+    Application "1" *-- "0..1" Offer : offer
+    Application --> ApplicationStatus
+    StatusHistoryEntry --> ApplicationStatus
+    Offer --> OfferStatus
+```
+
+**Figure 71: DCD, applications (UC-04 to UC-07)**
+
+Figure 72 shows the applicant's help assistant, which answers from the applicant's own applications,
+through the Gemini service when it is configured.
+
+```mermaid
+%%{init: {"fontSize": 18, "class": {"padding": 8}, "state": {"nodeSpacing": 30, "rankSpacing": 75}}}%%
+classDiagram
+    direction TB
+
+    class ApplicantAssistantController {
+        +chat(AssistantChatRequest, Principal) ResponseEntity
+    }
+    class ApplicationRepository {
+        <<interface>>
+        +findByApplicant(..)
+        +withInterviews(..)
+    }
+    class ApplicantRepository {
+        <<interface>>
+        +findByEmailIgnoreCase(..)
+    }
+    class ApplicantAssistantService {
+        +chat(String, String, List~Turn~) AssistantReply
+    }
+    class ApplicationService {
+        +viewApplications(String) ApplicantApplications
+    }
+    class RestGeminiChatClient
+    class GeminiChatClient {
+        <<interface>>
+        +isConfigured() boolean
+        +generateReply(String, List~Turn~, String) Optional~String~
+    }
+    class Applicant {
+        -String location
+        -String headline
+        -String skills
+        -String education
+        -String workExperience
+    }
+    class Application {
+        -Long applicationId
+        -LocalDate dateApplied
+        -ApplicationStatus applicationStatus
+        -String rejectionReason
+        -Instant withdrawnAt
+        +isActive() boolean
+        +isWithdrawable() boolean
+        +availableActions(Instant) List~String~
+    }
+
+    ApplicantAssistantService ..> ApplicantRepository
+    ApplicantAssistantService ..> ApplicationRepository
+    ApplicantAssistantService ..> ApplicationService
+    ApplicationRepository ..> Application
+    ApplicantAssistantService ..> GeminiChatClient
+    ApplicantAssistantController ..> GeminiChatClient
+    ApplicationService ..> ApplicantRepository
+    ApplicantAssistantController ..> ApplicantAssistantService
+    ApplicationService ..> ApplicationRepository
+    GeminiChatClient <|.. RestGeminiChatClient
+    ApplicantRepository ..> Applicant
+
+    Applicant "1" -- "*" Application : applicant
+```
+
+**Figure 72: DCD, the applicant’s help assistant**
+
+### 7.5 Recruiters and organizations: UC-08 to UC-10
+
+Figure 73 shows recruiter registration and email verification (SD-12, SD-13). `AccountRules` of
+Figure 69 checks the fields here and in Figures 70, 74 and 75, and `PasswordEncoder` of Figure 69
+hashes the password.
+
+```mermaid
+%%{init: {"fontSize": 18, "class": {"padding": 8}, "state": {"nodeSpacing": 40, "rankSpacing": 50}}}%%
+classDiagram
+    direction TB
+
+    class RecruiterRegistrationController {
+        +submitRecruiterRegistration(RecruiterRegistrationRequest) RecruiterRegistrationResponse
+        +verifyRecruiterEmail(TokenRequest) Map~String, String~
+        +requestNewVerificationLink(TokenRequest) Map~String, String~
+    }
+    class RecruiterRepository {
+        <<interface>>
+        +findByVerificationTokenHash(..)
+        +saveAndFlush(..)
+    }
+    class OrganizationRepository {
+        <<interface>>
+        +findAll()
+        +findById(..)
+        +findByName(..)
+        +save(..)
+    }
+    class NotificationService {
+        +notify(User, NotificationType, String) Notification
+        +notifyAdministrators(NotificationType, String) void
+    }
+    class OrganizationMembershipRepository {
+        <<interface>>
+        +findByRecruiterAndStatus(..)
+        +save(..)
+    }
+    class RecruiterRegistrationService {
+        +submitRecruiterRegistration(RecruiterData, OrganizationData, Long) RecruiterRegistration
+        +verifyRecruiterEmail(String) Recruiter
+        +requestNewVerificationLink(String) Optional~String~
+    }
+    class UserRepository {
+        <<interface>>
+        +findByEmailIgnoreCase(..)
+    }
+    class OrganizationRules {
+        ~newOrganization(OrganizationData, Map)$ Organization
+        ~rejectDuplicate(Organization, OrganizationRepository)$ void
+        ~reviewFlag(String, Organization)$ String
+    }
+    class AdministratorRepository {
+        <<interface>>
+        +findAll()
+    }
+    class NotificationRepository {
+        <<interface>>
+        +save(..)
+    }
+    class OrganizationMembership {
+        -Long membershipId
+        -MembershipStatus status
+        -MembershipRequestType requestType
+        -Instant requestedAt
+        -Instant approvedAt
+        -String role
+        -String justification
+        -String reviewFlag
+        -String decidedBy
+        -Instant decidedAt
+        -String decisionNote
+        +approve(String, Instant) void
+        +recordDecision(MembershipStatus, String, Instant, String) void
+    }
+    class OrganizationStatus {
+        <<enumeration>>
+        PENDING_APPROVAL
+        ACTIVE
+        INACTIVE
+    }
+    class Recruiter {
+        -String jobTitle
+        -Boolean emailVerified
+        -String verificationTokenHash
+        -Instant verificationExpiresAt
+        +startVerification(String, Instant) void
+        +markEmailVerified() void
+    }
+    class Organization {
+        -Long organizationId
+        -String name
+        -OrganizationStatus organizationStatus
+        -String website
+        -String description
+        -String industry
+        -String headquarters
+        -String size
+        -String timeZone
+        +isRegistered() boolean
+        +getZoneId() ZoneId
+    }
+    class MembershipStatus {
+        <<enumeration>>
+        AWAITING_VERIFICATION
+        PENDING
+        INFORMATION_REQUESTED
+        ACTIVE
+        DENIED
+        CANCELLED
+    }
+    class MembershipRequestType {
+        <<enumeration>>
+        NEW_RECRUITER_NEW_ORGANIZATION
+        NEW_RECRUITER_EXISTING_ORGANIZATION
+        ADDITIONAL_ORGANIZATION
+        ADDITIONAL_NEW_ORGANIZATION
+    }
+
+    RecruiterRepository ..> Recruiter
+    RecruiterRegistrationService ..> OrganizationRules
+    RecruiterRegistrationService ..> OrganizationMembershipRepository
+    NotificationService ..> AdministratorRepository
+    OrganizationRepository ..> Organization
+    RecruiterRegistrationService ..> UserRepository
+    OrganizationRules ..> OrganizationRepository
+    NotificationService ..> NotificationRepository
+    RecruiterRegistrationService ..> RecruiterRepository
+    RecruiterRegistrationController ..> RecruiterRegistrationService
+    RecruiterRegistrationService ..> NotificationService
+    RecruiterRegistrationService ..> OrganizationRepository
+    OrganizationMembershipRepository ..> OrganizationMembership
+
+    Recruiter "1" -- "*" OrganizationMembership : recruiter
+    OrganizationMembership "*" -- "1" Organization : organization
+    OrganizationMembership --> MembershipRequestType
+    OrganizationMembership --> MembershipStatus
+    Organization --> OrganizationStatus
+```
+
+**Figure 73: DCD, register recruiter and organization (UC-08)**
+
+Figure 74 shows asking to join another organization (SD-14).
+
+```mermaid
+%%{init: {"fontSize": 18, "class": {"padding": 8}, "state": {"nodeSpacing": 30, "rankSpacing": 75}}}%%
+classDiagram
+    direction TB
+
+    class RecruiterMembershipController {
+        +viewMemberships(Authentication) List~MembershipResponse~
+        +submitMembershipRequest(MembershipRequestBody, Authentication) MembershipResponse
+        +cancelMembershipRequest(Long, Authentication) MembershipResponse
+    }
+    class MembershipService {
+        +searchOrganizations(String) List~Organization~
+        +viewMemberships(String) List~OrganizationMembership~
+        +submitMembershipRequest(String, Long, String, String) OrganizationMembership
+        +submitMembershipRequest(String, OrganizationData, String, String) OrganizationMembership
+        +cancelMembershipRequest(String, Long) OrganizationMembership
+    }
+    class RecruiterRepository {
+        <<interface>>
+        +findByEmailIgnoreCase(..)
+        +lockByEmail(..)
+    }
+    class OrganizationRules {
+        ~newOrganization(OrganizationData, Map)$ Organization
+        ~rejectDuplicate(Organization, OrganizationRepository)$ void
+    }
+    class NotificationService {
+        +notify(User, NotificationType, String) Notification
+        +notifyAdministrators(NotificationType, String) void
+    }
+    class OrganizationRepository {
+        <<interface>>
+        +findAll()
+        +findById(..)
+        +findByName(..)
+        +save(..)
+    }
+    class OrganizationMembershipRepository {
+        <<interface>>
+        +findByRecruiterAndStatus(..)
+        +findByRecruiterOrderByRequestedAtAscMembershipIdAsc(..)
+        +lockById(..)
+        +save(..)
+    }
+    class OrganizationController {
+        +searchOrganizations(String) List~OrganizationResponse~
+    }
+    class Recruiter {
+        -String jobTitle
+        -Boolean emailVerified
+        -String verificationTokenHash
+        -Instant verificationExpiresAt
+        +startVerification(String, Instant) void
+        +markEmailVerified() void
+    }
+    class OrganizationMembership {
+        -Long membershipId
+        -MembershipStatus status
+        -MembershipRequestType requestType
+        -Instant requestedAt
+        -Instant approvedAt
+        -String role
+        -String justification
+        -String reviewFlag
+        -String decidedBy
+        -Instant decidedAt
+        -String decisionNote
+        +approve(String, Instant) void
+        +recordDecision(MembershipStatus, String, Instant, String) void
+    }
+    class Organization {
+        -Long organizationId
+        -String name
+        -OrganizationStatus organizationStatus
+        -String website
+        -String description
+        -String industry
+        -String headquarters
+        -String size
+        -String timeZone
+        +isRegistered() boolean
+        +getZoneId() ZoneId
+    }
+
+    OrganizationRules ..> OrganizationRepository
+    MembershipService ..> NotificationService
+    RecruiterMembershipController ..> MembershipService
+    MembershipService ..> OrganizationRules
+    MembershipService ..> OrganizationMembershipRepository
+    MembershipService ..> RecruiterRepository
+    MembershipService ..> OrganizationRepository
+    OrganizationRepository ..> Organization
+    OrganizationController ..> MembershipService
+    RecruiterRepository ..> Recruiter
+    OrganizationMembershipRepository ..> OrganizationMembership
+
+    Recruiter "1" -- "*" OrganizationMembership : recruiter
+    OrganizationMembership "*" -- "1" Organization : organization
+```
+
+**Figure 74: DCD, join additional organization (UC-09)**
+
+Figure 75 shows the Administrator's decision on a request (SD-15) and the notification it sends.
+
+```mermaid
+%%{init: {"fontSize": 18, "class": {"padding": 8}, "state": {"nodeSpacing": 30, "rankSpacing": 50}}}%%
+classDiagram
+    direction TB
+
+    class AdminMembershipRequestController {
+        +openApprovalQueue() List~ApprovalQueueEntry~
+        +selectRequest(Long) RequestDetailsResponse
+        +approveRequest(Long, Authentication) MembershipResponse
+        +denyRequest(Long, NoteRequest, Authentication) MembershipResponse
+        +requestInformation(Long, NoteRequest, Authentication) MembershipResponse
+    }
+    class MembershipApprovalService {
+        +openApprovalQueue() List~OrganizationMembership~
+        +selectRequest(Long) MembershipRequestDetails
+        +approveRequest(Long, String) OrganizationMembership
+        +denyRequest(Long, String, String) OrganizationMembership
+        +requestInformation(Long, String, String) OrganizationMembership
+    }
+    class OrganizationRules {
+        ~registeredDuplicate(Organization, Collection)$ Optional~Organization~
+    }
+    class NotificationService {
+        +notify(User, NotificationType, String) Notification
+    }
+    class OrganizationRepository {
+        <<interface>>
+        +findAll()
+        +delete(..)
+    }
+    class OrganizationMembershipRepository {
+        <<interface>>
+        +findById(..)
+        +findByRecruiterOrderByRequestedAtAscMembershipIdAsc(..)
+        +findByOrganization(..)
+        +findByStatusInOrderByRequestedAtAscMembershipIdAsc(..)
+        +lockById(..)
+    }
+    class NotificationRepository {
+        <<interface>>
+        +save(..)
+    }
+    class Recruiter {
+        -String jobTitle
+        -Boolean emailVerified
+        -String verificationTokenHash
+        -Instant verificationExpiresAt
+        +startVerification(String, Instant) void
+        +markEmailVerified() void
+    }
+    class OrganizationMembership {
+        -Long membershipId
+        -MembershipStatus status
+        -MembershipRequestType requestType
+        -Instant requestedAt
+        -Instant approvedAt
+        -String role
+        -String justification
+        -String reviewFlag
+        -String decidedBy
+        -Instant decidedAt
+        -String decisionNote
+        +approve(String, Instant) void
+        +recordDecision(MembershipStatus, String, Instant, String) void
+    }
+    class Organization {
+        -Long organizationId
+        -String name
+        -OrganizationStatus organizationStatus
+        -String website
+        -String description
+        -String industry
+        -String headquarters
+        -String size
+        -String timeZone
+        +isRegistered() boolean
+        +getZoneId() ZoneId
+    }
+    class User {
+        -Long userId
+        -String firstName
+        -String lastName
+        -String email
+        -String phone
+        -AccountStatus accountStatus
+        -String passwordHash
+        -Integer failedLogIns
+        -Instant firstFailedLogInAt
+        -Instant lockedUntil
+        -String passwordResetTokenHash
+        -Instant passwordResetExpiresAt
+        +isLockedAt(Instant) boolean
+        +recordFailedLogIn(Instant) void
+        +recordLogIn() void
+        +startPasswordReset(String, Instant) void
+        +resetPassword(String) void
+    }
+    class Notification {
+        -Long notificationId
+        -NotificationType type
+        -String message
+        -Instant sentAt
+        -NotificationStatus status
+    }
+    class NotificationStatus {
+        <<enumeration>>
+        PENDING
+        SENT
+    }
+    class NotificationType {
+        <<enumeration>>
+        EMAIL_VERIFICATION
+        PASSWORD_RESET
+        NEW_RECRUITER_REQUEST
+        MEMBERSHIP_REQUEST
+        REQUEST_CONFIRMATION
+        REQUEST_APPROVED
+        REQUEST_DENIED
+        INFORMATION_REQUESTED
+        STAGE_CHANGE
+        REJECTION
+        INTERVIEW_DETAILS
+        OFFER
+        OFFER_REVISED
+    }
+
+    NotificationService ..> NotificationRepository
+    AdminMembershipRequestController ..> MembershipApprovalService
+    MembershipApprovalService ..> OrganizationRules
+    MembershipApprovalService ..> NotificationService
+    MembershipApprovalService ..> OrganizationRepository
+    MembershipApprovalService ..> OrganizationMembershipRepository
+    OrganizationRules ..> Organization
+    OrganizationRepository ..> Organization
+    OrganizationMembershipRepository ..> OrganizationMembership
+    NotificationRepository ..> Notification
+    User <|-- Recruiter
+
+    Recruiter "1" -- "*" OrganizationMembership : recruiter
+    OrganizationMembership "*" -- "1" Organization : organization
+    Notification "*" -- "1" User : recipient
+    Notification --> NotificationStatus
+    Notification --> NotificationType
+```
+
+**Figure 75: DCD, approve recruiter or organization request (UC-10)**
+
+### 7.6 Screening and offers: UC-14 and UC-15
+
+Figure 76 shows the recruiter's list of their organization's postings.
+
+```mermaid
+%%{init: {"fontSize": 18, "class": {"padding": 8}, "state": {"nodeSpacing": 40, "rankSpacing": 50}}}%%
+classDiagram
+    direction TB
+
+    class RecruiterPostingsService {
+        +listPostings(String) RecruiterPostings
+    }
+    class RecruiterRepository {
+        <<interface>>
+        +findByEmailIgnoreCase(..)
+    }
+    class RecruiterOrganization {
+        +activeOrganizationOf(String) Optional~Organization~
+    }
+    class ApplicationRepository {
+        <<interface>>
+        +countByPostingAndStage(..)
+    }
+    class JobPostingRepository {
+        <<interface>>
+        +findByOrganizationOrderByDatePostedDescJobPostIdDesc(..)
+    }
+    class OrganizationMembershipRepository {
+        <<interface>>
+        +findByRecruiterOrderByRequestedAtAscMembershipIdAsc(..)
+    }
+    class RecruiterPostingsController {
+        +listPostings(Principal) RecruiterPostingsResponse
+    }
+    class OrganizationMembership {
+        -Long membershipId
+        -MembershipStatus status
+        -MembershipRequestType requestType
+        -Instant requestedAt
+        -Instant approvedAt
+        -String role
+        -String justification
+        -String reviewFlag
+        -String decidedBy
+        -Instant decidedAt
+        -String decisionNote
+        +approve(String, Instant) void
+        +recordDecision(MembershipStatus, String, Instant, String) void
+    }
+    class Organization {
+        -Long organizationId
+        -String name
+        -OrganizationStatus organizationStatus
+        -String website
+        -String description
+        -String industry
+        -String headquarters
+        -String size
+        -String timeZone
+        +isRegistered() boolean
+        +getZoneId() ZoneId
+    }
+    class JobPosting {
+        -Long jobPostId
+        -String title
+        -String description
+        -String jobRequirements
+        -String location
+        -String employmentType
+        -String salaryRange
+        -int numberOfOpenings
+        -LocalDate datePosted
+        -LocalDate applicationDeadline
+        -PostStatus postStatus
+        -String approvedBy
+        -LocalDateTime approvedAt
+        -String reviewComment
+        -String closingReason
+        -Instant closedAt
+        +closesAt() Instant
+        +isPastDeadline(Instant) boolean
+        +isOpen(Instant) boolean
+        +wasPublished() boolean
+        +wasCreatedBy(String) boolean
+        +close(String, Instant) void
+    }
+    class Recruiter {
+        -String jobTitle
+        -Boolean emailVerified
+        -String verificationTokenHash
+        -Instant verificationExpiresAt
+        +startVerification(String, Instant) void
+        +markEmailVerified() void
+    }
+
+    RecruiterPostingsService ..> RecruiterOrganization
+    RecruiterOrganization ..> RecruiterRepository
+    RecruiterOrganization ..> OrganizationMembershipRepository
+    OrganizationMembershipRepository ..> OrganizationMembership
+    RecruiterPostingsController ..> RecruiterPostingsService
+    RecruiterRepository ..> Recruiter
+    RecruiterPostingsService ..> JobPostingRepository
+    JobPostingRepository ..> JobPosting
+    RecruiterPostingsService ..> ApplicationRepository
+
+    Recruiter "1" -- "*" JobPosting : recruiter
+    Recruiter "1" -- "*" OrganizationMembership : recruiter
+    Organization "1" -- "*" JobPosting : organization
+    OrganizationMembership "*" -- "1" Organization : organization
+```
+
+**Figure 76: DCD, open the organization’s postings (UC-14)**
+
+Figure 77 shows reviewing, advancing and rejecting an application and recording interviews.
+`BatchAdvance` advances several applications, each in its own transaction.
+`NotificationService` is drawn with its repository in Figure 75.
+
+```mermaid
+%%{init: {"fontSize": 18, "class": {"padding": 8}, "state": {"nodeSpacing": 40, "rankSpacing": 50}}}%%
+classDiagram
+    direction TB
+
+    class JobPostingRepository {
+        <<interface>>
+        +findById(..)
+    }
+    class AuditLog {
+        +done(String, AuditAction, AuditTarget, Long, String) void
+        +refused(String, AuditAction, AuditOutcome, AuditTarget, Long, String) void
+    }
+    class NotificationService {
+        +notify(User, NotificationType, String) Notification
+    }
+    class RecruiterApplicantsController {
+        +viewPosting(Principal, Long) PostingApplicantsResponse
+        +reviewApplication(Principal, Long) ApplicationReviewResponse
+        +advanceApplication(Principal, Long, AdvanceApplicationRequest) ResponseEntity
+        +advanceApplications(Principal, AdvanceApplicationsRequest) ResponseEntity
+        +rejectApplication(Principal, Long, RejectApplicationRequest) ResponseEntity
+        +recordInterview(Principal, Long, RecordInterviewRequest) ResponseEntity
+        +recordInterviewOutcome(Principal, Long, Long, RecordInterviewOutcomeRequest) ResponseEntity
+        +downloadResume(Principal, Long) ResponseEntity~byte[]~
+    }
+    class BatchAdvance {
+        +advance(String, List~Item~) List~Result~
+    }
+    class RecruiterApplicationsService {
+        +viewPosting(String, Long) PostingApplicants
+        +reviewApplication(String, Long) ApplicationReview
+        +advanceApplication(String, Long, ApplicationStatus, String) ApplicationReview
+        +rejectApplication(String, Long, ApplicationStatus, String, String) ApplicationReview
+        +recordInterview(String, Long, InterviewDetails) ApplicationReview
+        +recordInterview(String, Long, Long, InterviewOutcome, String) ApplicationReview
+        +resumeOf(String, Long) ResumeSnapshot
+    }
+    class RecruiterOrganization {
+        +activeOrganizationOf(String) Optional~Organization~
+    }
+    class ApplicationRepository {
+        <<interface>>
+        +findByJobPostingAndApplicationStatusIn(..)
+        +findWithDetailsByApplicationId(..)
+        +findByIdForUpdate(..)
+        +withInterviews(..)
+        +withHistoryRecruiters(..)
+    }
+    class RecruiterRepository {
+        <<interface>>
+        +findByEmailIgnoreCase(..)
+    }
+    class Recruiter {
+        -String jobTitle
+        -Boolean emailVerified
+        -String verificationTokenHash
+        -Instant verificationExpiresAt
+        +startVerification(String, Instant) void
+        +markEmailVerified() void
+    }
+    class StatusHistoryEntry {
+        -ApplicationStatus status
+        -LocalDate date
+        -String reason
+        -String note
+        +advancedBy(ApplicationStatus, LocalDate, Recruiter, String)$ StatusHistoryEntry
+    }
+    class JobPosting {
+        -Long jobPostId
+        -String title
+        -String description
+        -String jobRequirements
+        -String location
+        -String employmentType
+        -String salaryRange
+        -int numberOfOpenings
+        -LocalDate datePosted
+        -LocalDate applicationDeadline
+        -PostStatus postStatus
+        -String approvedBy
+        -LocalDateTime approvedAt
+        -String reviewComment
+        -String closingReason
+        -Instant closedAt
+        +closesAt() Instant
+        +isPastDeadline(Instant) boolean
+        +isOpen(Instant) boolean
+        +wasPublished() boolean
+        +wasCreatedBy(String) boolean
+        +close(String, Instant) void
+    }
+    class InterviewOutcome {
+        <<enumeration>>
+        PASSED
+        NOT_PASSED
+        NO_SHOW
+    }
+    class Interview {
+        -Long interviewId
+        -int roundNumber
+        -LocalDateTime scheduledTime
+        -String format
+        -String location
+        -String interviewers
+        -InterviewOutcome outcome
+        -String notes
+    }
+    class Application {
+        -Long applicationId
+        -LocalDate dateApplied
+        -ApplicationStatus applicationStatus
+        -String rejectionReason
+        -Instant withdrawnAt
+        +isActive() boolean
+        +isWithdrawable() boolean
+        +availableActions(Instant) List~String~
+    }
+    class ResumeSnapshot {
+        -String fileName
+        -String fileType
+        -long fileSize
+        -byte[] content
+        +of(Resume)$ ResumeSnapshot
+    }
+
+    RecruiterOrganization ..> RecruiterRepository
+    ApplicationRepository ..> Application
+    RecruiterApplicationsService ..> ApplicationRepository
+    JobPostingRepository ..> JobPosting
+    AuditLog ..> RecruiterRepository
+    RecruiterApplicationsService ..> NotificationService
+    RecruiterApplicationsService ..> RecruiterOrganization
+    RecruiterApplicationsService ..> JobPostingRepository
+    RecruiterRepository ..> Recruiter
+    RecruiterApplicationsService ..> RecruiterRepository
+    RecruiterApplicationsService ..> AuditLog
+    AuditLog ..> RecruiterOrganization
+    RecruiterApplicantsController ..> RecruiterApplicationsService
+    RecruiterApplicantsController ..> BatchAdvance
+    BatchAdvance ..> RecruiterApplicationsService
+
+    Application "1" *-- "*" Interview : interviews
+    Application "1" *-- "1..*" StatusHistoryEntry : statusHistory
+    Application "1" *-- "1" ResumeSnapshot : resumeSnapshot
+    Recruiter "1" -- "*" JobPosting : recruiter
+    JobPosting "1" -- "*" Application : jobPosting
+    StatusHistoryEntry "*" -- "0..1" Recruiter : recruiter
+    Interview --> InterviewOutcome
+```
+
+**Figure 77: DCD, screen applications (UC-14)**
+
+Figure 78 shows extending and revising an offer.
+
+```mermaid
+%%{init: {"fontSize": 18, "class": {"padding": 8}, "state": {"nodeSpacing": 30, "rankSpacing": 75}}}%%
+classDiagram
+    direction TB
+
+    class RecruiterOfferService {
+        +startOffer(String, Long) OfferStart
+        +extendOffer(String, Long, OfferTerms) OfferedApplication
+        +reviseOffer(String, Long, OfferTerms, Integer) OfferedApplication
+    }
+    class RecruiterOrganization {
+        +activeOrganizationOf(String) Optional~Organization~
+    }
+    class JobPostingRepository {
+        <<interface>>
+        +findByIdForUpdate(..)
+    }
+    class AuditLog {
+        +done(String, AuditAction, AuditTarget, Long, String) void
+        +refused(String, AuditAction, AuditOutcome, AuditTarget, Long, String) void
+    }
+    class NotificationService {
+        +notify(User, NotificationType, String) Notification
+    }
+    class ApplicationRepository {
+        <<interface>>
+        +countByJobPostingAndApplicationStatus(..)
+        +findWithDetailsByApplicationId(..)
+        +findJobPostIdByApplicationId(..)
+        +findByIdForUpdate(..)
+        +withInterviews(..)
+        +withHistoryRecruiters(..)
+    }
+    class RecruiterRepository {
+        <<interface>>
+        +findByEmailIgnoreCase(..)
+    }
+    class RecruiterOfferController {
+        +startOffer(Principal, Long) ResponseEntity
+        +extendOffer(Principal, Long, OfferTermsRequest) ResponseEntity
+        +reviseOffer(Principal, Long, OfferTermsRequest) ResponseEntity
+    }
+    class Application {
+        -Long applicationId
+        -LocalDate dateApplied
+        -ApplicationStatus applicationStatus
+        -String rejectionReason
+        -Instant withdrawnAt
+        +isActive() boolean
+        +isWithdrawable() boolean
+        +availableActions(Instant) List~String~
+    }
+    class JobPosting {
+        -Long jobPostId
+        -String title
+        -String description
+        -String jobRequirements
+        -String location
+        -String employmentType
+        -String salaryRange
+        -int numberOfOpenings
+        -LocalDate datePosted
+        -LocalDate applicationDeadline
+        -PostStatus postStatus
+        -String approvedBy
+        -LocalDateTime approvedAt
+        -String reviewComment
+        -String closingReason
+        -Instant closedAt
+        +closesAt() Instant
+        +isPastDeadline(Instant) boolean
+        +isOpen(Instant) boolean
+        +wasPublished() boolean
+        +wasCreatedBy(String) boolean
+        +close(String, Instant) void
+    }
+    class Offer {
+        -Long offerId
+        -LocalDate dateExtended
+        -LocalDate startDate
+        -String salary
+        -String terms
+        -LocalDate expirationDate
+        -String offerLetterFileName
+        -OfferStatus status
+        -LocalDate responseDate
+        -int revision
+        +isExpired(Instant, ZoneId) boolean
+        +canRespond(Instant, ZoneId) boolean
+    }
+    class StatusHistoryEntry {
+        -ApplicationStatus status
+        -LocalDate date
+        -String reason
+        -String note
+        +advancedBy(ApplicationStatus, LocalDate, Recruiter, String)$ StatusHistoryEntry
+    }
+    class Recruiter {
+        -String jobTitle
+        -Boolean emailVerified
+        -String verificationTokenHash
+        -Instant verificationExpiresAt
+        +startVerification(String, Instant) void
+        +markEmailVerified() void
+    }
+
+    RecruiterOfferService ..> NotificationService
+    ApplicationRepository ..> Application
+    RecruiterOfferController ..> RecruiterOfferService
+    JobPostingRepository ..> JobPosting
+    RecruiterOfferService ..> JobPostingRepository
+    RecruiterOfferService ..> RecruiterOrganization
+    RecruiterOfferService ..> AuditLog
+    RecruiterOfferService ..> RecruiterRepository
+    RecruiterOfferService ..> ApplicationRepository
+    AuditLog ..> RecruiterOrganization
+    RecruiterOrganization ..> RecruiterRepository
+    RecruiterRepository ..> Recruiter
+    AuditLog ..> RecruiterRepository
+
+    JobPosting "1" -- "*" Application : jobPosting
+    Application "1" *-- "0..1" Offer : offer
+    Application "1" *-- "1..*" StatusHistoryEntry : statusHistory
+    Recruiter "1" -- "*" JobPosting : recruiter
+    StatusHistoryEntry "*" -- "0..1" Recruiter : recruiter
+```
+
+**Figure 78: DCD, extend an offer (UC-15)**
+
+Figure 79 shows the audit log both use cases write to.
+
+```mermaid
+%%{init: {"fontSize": 18, "class": {"padding": 8}, "state": {"nodeSpacing": 30, "rankSpacing": 60}}}%%
+classDiagram
+    direction TB
+
+    class RecruiterOrganization {
+        +activeOrganizationOf(String) Optional~Organization~
+    }
+    class RecruiterRepository {
+        <<interface>>
+        +findByEmailIgnoreCase(..)
+    }
+    class AuditLog {
+        +done(String, AuditAction, AuditTarget, Long, String) void
+        +refused(String, AuditAction, AuditOutcome, AuditTarget, Long, String) void
+    }
+    class AuditEntryRepository {
+        <<interface>>
+        +save(..)
+    }
+    class AuditTarget {
+        <<enumeration>>
+        POSTING
+        APPLICATION
+    }
+    class AuditOutcome {
+        <<enumeration>>
+        DONE
+        NOT_FOUND
+        STALE_STAGE
+        REFUSED
+    }
+    class AuditEntry {
+        -Long auditEntryId
+        -Instant occurredAt
+        -AuditAction action
+        -AuditOutcome outcome
+        -AuditTarget targetType
+        -Long targetId
+        -String detail
+    }
+    class AuditAction {
+        <<enumeration>>
+        VIEW_POSTING
+        REVIEW_APPLICATION
+        DOWNLOAD_RESUME
+        ADVANCE
+        REJECT
+        RECORD_INTERVIEW
+        RECORD_OUTCOME
+        START_OFFER
+        EXTEND_OFFER
+        REVISE_OFFER
+    }
+    class Organization {
+        -Long organizationId
+        -String name
+        -OrganizationStatus organizationStatus
+        -String website
+        -String description
+        -String industry
+        -String headquarters
+        -String size
+        -String timeZone
+        +isRegistered() boolean
+        +getZoneId() ZoneId
+    }
+    class Recruiter {
+        -String jobTitle
+        -Boolean emailVerified
+        -String verificationTokenHash
+        -Instant verificationExpiresAt
+        +startVerification(String, Instant) void
+        +markEmailVerified() void
+    }
+
+    AuditLog ..> AuditEntryRepository
+    AuditLog ..> RecruiterRepository
+    RecruiterRepository ..> Recruiter
+    RecruiterOrganization ..> RecruiterRepository
+    AuditLog ..> RecruiterOrganization
+    AuditEntryRepository ..> AuditEntry
+
+    AuditEntry "*" -- "0..1" Organization : organization
+    AuditEntry "*" -- "1" Recruiter : recruiter
+    AuditEntry --> AuditTarget
+    AuditEntry --> AuditAction
+    AuditEntry --> AuditOutcome
+```
+
+**Figure 79: DCD, the audit log (UC-14, UC-15)**

@@ -119,20 +119,18 @@ Two more things in the figure are not carried into the text:
 - A label "creates\ manages" floats beside the Resume box without touching a line. It is read as
   the meaning of Applicant — Resume.
 
-### 5.5 Known gaps, for later use cases
+### 5.5 Known gaps
 
-A review of the model against the whole specification found these. They do not affect UC-04 and
-are left for the iteration that implements the use cases named.
+A review of the model against the whole specification found these.
 
 | Class | Gap | Where it comes from |
 | --- | --- | --- |
 | Job Posting | approvedBy is an attribute, not an association to Administrator; approvalStatus repeats postStatus; no submission date | CO-12.1; UC-12; Close Job Posting |
-| Offer | Offer letter stores filename only until UC-15 adds PDF upload | UC-15 postconditions |
+| Offer | Offer letter stores the file name only; the file is not uploaded | UC-15 postconditions |
 | Interview | The limit of two rounds (A13) is not in the multiplicity; the service enforces it. A cancelled interview, which A13 does not count, cannot be recorded yet | FR-UC14.7; CO-14.4 |
-| Status History Entry | No link to the Recruiter who made the change | CO-14.2, CO-14.3 |
 
 Wording elsewhere in the specification that still follows the figure and should be aligned with
-5.3 when those use cases are implemented:
+5.3:
 
 - CO-14.2, CO-14.3, CO-14.4, CO-15.1 and CO-15.2 say "the Applicant who owns the Application's
   Resume"; it is the Applicant who submitted the Application.
