@@ -192,7 +192,7 @@ describe("ProfilePreview", () => {
     );
   });
 
-  describe("uploading a resume (UC-03 steps 5–7)", () => {
+  describe("uploading a resume (UC-03 steps 5–6)", () => {
     const pdf = new File(["%PDF-1.4"], "Jordan_Lee_2026.pdf", { type: "application/pdf" });
 
     function choose(file: File) {

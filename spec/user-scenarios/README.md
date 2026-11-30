@@ -103,7 +103,7 @@ Feature: UC-02 Register as Applicant
 | [A visitor finds the open postings that match a keyword](applicant-4-search-jobs.feature) | UC-01 main success scenario, steps 1-2; minimum scope Applicant 4 |
 | [A search that matches nothing says no posting matches](applicant-4-search-jobs-no-match.feature) | UC-01 extension 2b; minimum scope Applicant 4, meaningful errors |
 | [A visitor views an open posting's details without logging in](applicant-5-view-job-details.feature) | UC-01 step 2, the details of a posting, shown on its own page (UC-04 step 1); minimum scope Applicant 5 |
-| [An applicant with no resume puts one on file](applicant-7-upload-resume.feature) | UC-03 main success scenario, steps 5-7; minimum scope Applicant 7 (UC-04 sends a copy of this resume with each application) |
+| [An applicant with no resume puts one on file](applicant-7-upload-resume.feature) | UC-03 main success scenario, steps 5-6; minimum scope Applicant 7 (UC-04 sends a copy of this resume with each application) |
 | [A resume that is not a PDF or DOCX is refused, the current resume is kept, and another file replaces it](applicant-7-upload-resume-wrong-file.feature) | UC-03 extension 6a; minimum scope Applicant 7, input validation |
 | [An applicant applies to an open posting with the resume on file and is told how many applications are active](applicant-6-apply.feature) | UC-04 main success scenario, steps 1-7; minimum scope Applicant 6 |
 | [A visitor who asks to apply is asked to log in first, and after logging in comes back to the same posting](applicant-6-apply-not-logged-in.feature) | UC-04 extension 1a; minimum scope Applicant 6, authentication |
