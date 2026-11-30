@@ -30,6 +30,8 @@ The requirements below come from the use cases in section 4.2. Each functional r
 
 - **FR-UC03.3:** The system shall keep the resume copy attached to each submitted application unchanged when the applicant replaces their resume. (BR-5, A6; UC-03 step 6, Success Guarantee)
 
+- **FR-UC03.4:** The system shall let an applicant download their resume on file. (UC-03 step 7)
+
 #### UC-04 Apply for Job
 
 - **FR-UC04.1:** The system shall let a logged-in Applicant apply to an open posting and, before submission, show the posting title and organization, the Applicant's contact details, the resume on file and how many of the 5 active applications are in use. (BR-4; UC-04 steps 1–2)
@@ -280,9 +282,9 @@ These are not part of a use case; they come from the minimum scope of the final 
 
 #### UC-03 Update Applicant Profile
 
-- **NFR-UC03.1 (Performance):** The system validates and stores a 5 MB resume within 10 seconds after receiving it.
+- **NFR-UC03.1 (Performance):** The system should validate and store a 5 MB resume within 10 seconds after receiving it (team target, not yet measured).
 
-- **NFR-UC03.2 (Security/Privacy):** Resume files are encrypted at rest. Only the applicant and the Administrator can open the resume on file; a recruiter sees only the resume copy attached to an application to their organization's posting. (BR-15, A6)
+- **NFR-UC03.2 (Security/Privacy):** Resume files are stored in the PostgreSQL database on Neon, which encrypts all stored data at rest with AES-256; the application does not encrypt them itself. Only the applicant can download the resume on file; a recruiter can download only the resume copy attached to an application to their organization's posting. (BR-15, A6)
 
 #### UC-04 Apply for Job
 
@@ -480,6 +482,7 @@ Table 4 traces each functional requirement to the use-case steps it cites, the S
 |FR-UC03.1|UC-03 steps 1–4, extension 4a|viewProfile(), updateProfile(details)|CO-03.1, CO-03.2|
 |FR-UC03.2|UC-03 steps 5–7, extensions 6a|uploadResume(file)|CO-03.3|
 |FR-UC03.3|UC-03 step 6, Success Guarantee|uploadResume(file)|CO-03.3|
+|FR-UC03.4|UC-03 step 7|downloadResume()|query (no contract)|
 |FR-UC04.1|UC-04 steps 1–2|startApplication(postingId)|query (no contract)|
 |FR-UC04.2|UC-04 step 3, extension 3b|submitApplication(postingId)|CO-04.1|
 |FR-UC04.3|UC-04 step 4, extensions 1c, 4a–4c|startApplication(postingId),<br/>submitApplication(postingId)|query (no contract), CO-04.1|

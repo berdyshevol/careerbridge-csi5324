@@ -229,6 +229,41 @@ class ApplicantProfileServiceTest {
     }
 
     @Test
+    void downloadsTheLoggedInApplicantsOwnResumeOnFile() {
+        Upload file = pdf("Jordan_Lee_CV.pdf", 2048);
+        upload(JORDAN, file);
+        entityManager.flush();
+        entityManager.clear();
+
+        Resume downloaded = applicantProfileService.downloadResume("Jordan.Lee@Example.com");
+
+        assertEquals("Jordan_Lee_CV.pdf", downloaded.getFileName());
+        assertEquals(PDF, downloaded.getFileType());
+        assertArrayEquals(file.content(), downloaded.getContent());
+    }
+
+    @Test
+    void anApplicantWithoutAResumeHasNoneToDownload() {
+        assertThrows(ResumeNotFoundException.class,
+                () -> applicantProfileService.downloadResume("sam.rivera@example.com"));
+    }
+
+    @Test
+    void aResumeSavedWithoutItsFileCannotBeDownloaded() {
+        Applicant jordan = applicantRepository.findByEmailIgnoreCase(JORDAN).orElseThrow();
+        jordan.setResume(resumeRepository.save(new Resume("old.pdf", PDF, 10L, null,
+                LocalDateTime.of(2026, 10, 1, 9, 30))));
+        applicantRepository.saveAndFlush(jordan);
+
+        assertThrows(ResumeNotFoundException.class, () -> applicantProfileService.downloadResume(JORDAN));
+    }
+
+    @Test
+    void anAccountThatNoLongerExistsCannotDownload() {
+        assertThrows(AccountGoneException.class, () -> applicantProfileService.downloadResume("gone@example.com"));
+    }
+
+    @Test
     void anUploadReplacesThePreviousResume() {
         Resume first = upload(JORDAN, pdf("first.pdf", 100));
         entityManager.flush();
