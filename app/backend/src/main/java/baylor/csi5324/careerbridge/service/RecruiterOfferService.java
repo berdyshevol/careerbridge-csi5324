@@ -15,6 +15,7 @@ import baylor.csi5324.careerbridge.model.PostStatus;
 import baylor.csi5324.careerbridge.model.Recruiter;
 import baylor.csi5324.careerbridge.model.StatusHistoryEntry;
 import baylor.csi5324.careerbridge.repository.ApplicationRepository;
+import baylor.csi5324.careerbridge.repository.JobPostingRepository;
 import baylor.csi5324.careerbridge.repository.RecruiterRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,6 +40,7 @@ public class RecruiterOfferService {
 
     private final RecruiterOrganization recruiterOrganization;
     private final ApplicationRepository applicationRepository;
+    private final JobPostingRepository jobPostingRepository;
     private final RecruiterRepository recruiterRepository;
     private final NotificationService notificationService;
     private final AuditLog auditLog;
@@ -46,10 +48,11 @@ public class RecruiterOfferService {
 
     public RecruiterOfferService(RecruiterOrganization recruiterOrganization,
                                  ApplicationRepository applicationRepository,
-                                 RecruiterRepository recruiterRepository, NotificationService notificationService,
+                                 JobPostingRepository jobPostingRepository, RecruiterRepository recruiterRepository, NotificationService notificationService,
                                  AuditLog auditLog, Clock clock) {
         this.recruiterOrganization = recruiterOrganization;
         this.applicationRepository = applicationRepository;
+        this.jobPostingRepository = jobPostingRepository;
         this.recruiterRepository = recruiterRepository;
         this.notificationService = notificationService;
         this.auditLog = auditLog;
@@ -227,7 +230,14 @@ public class RecruiterOfferService {
     private record CleanTerms(LocalDate startDate, String salary, String otherTerms, LocalDate deadline) {
     }
 
+    // The posting is locked before the application, the order of ApplicationService.acceptOffer: the opening check
+    // and the posting status are then read under the lock that an acceptance or a close takes, and the two
+    // transactions cannot wait on each other. Reversing the order would deadlock.
     private Application lockOwnApplication(String recruiterEmail, Long applicationId, AuditAction action) {
+        Long postingId = applicationRepository.findJobPostIdByApplicationId(applicationId)
+                .orElseThrow(() -> notFound(recruiterEmail, action, applicationId));
+        jobPostingRepository.findByIdForUpdate(postingId)
+                .orElseThrow(() -> notFound(recruiterEmail, action, applicationId));
         return applicationRepository.findByIdForUpdate(applicationId)
                 .filter(found -> actsFor(recruiterEmail, found.getJobPosting().getOrganization()))
                 .orElseThrow(() -> notFound(recruiterEmail, action, applicationId));

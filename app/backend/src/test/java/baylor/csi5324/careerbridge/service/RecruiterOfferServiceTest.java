@@ -32,6 +32,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.mockito.InOrder;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -45,6 +47,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.inOrder;
 
 // CO-15.1 extendOffer, CO-15.2 reviseOffer and the query behind UC-15 steps 1-3: extensions 1a, 1b, 2a, 2b, 5a,
 // 5b, 7a; FR-UC15.*
@@ -56,9 +59,9 @@ class RecruiterOfferServiceTest {
 
     @Autowired
     private RecruiterOfferService service;
-    @Autowired
+    @MockitoSpyBean
     private JobPostingRepository jobPostingRepository;
-    @Autowired
+    @MockitoSpyBean
     private ApplicationRepository applicationRepository;
     @Autowired
     private OrganizationRepository organizationRepository;
@@ -366,6 +369,45 @@ class RecruiterOfferServiceTest {
         }
         assertEquals("90000 USD / year", hired.getOffer().getSalary());
         assertTrue(notificationRepository.findByRecipientOrderByNotificationIdAsc(hired.getApplicant()).isEmpty());
+    }
+
+    // A transaction-bound test cannot interleave two recruiters, so the lock is checked by its order: the posting
+    // before the application, as acceptOffer takes them, so the two never wait on each other.
+    @Test
+    void extendOfferLocksThePostingBeforeTheApplication() {
+        Application application = interviewedWithPassedRound();
+
+        service.extendOffer(RECRUITER, application.getApplicationId(), terms());
+
+        InOrder order = inOrder(jobPostingRepository, applicationRepository);
+        order.verify(jobPostingRepository).findByIdForUpdate(analyst.getJobPostId());
+        order.verify(applicationRepository).findByIdForUpdate(application.getApplicationId());
+    }
+
+    @Test
+    void reviseOfferLocksThePostingBeforeTheApplication() {
+        Application application = applicationWithOffer(OfferStatus.PENDING, 1);
+
+        service.reviseOffer(RECRUITER, application.getApplicationId(), terms(), 1);
+
+        InOrder order = inOrder(jobPostingRepository, applicationRepository);
+        order.verify(jobPostingRepository).findByIdForUpdate(analyst.getJobPostId());
+        order.verify(applicationRepository).findByIdForUpdate(application.getApplicationId());
+    }
+
+    @Test
+    void reviseOfferStillWorksWhenTheOtherOpeningsAreFilled() {
+        JobPosting single = posting(organization, 1);
+        applicationIn(single, ApplicationStatus.HIRED);
+        Application held = applicationIn(single, ApplicationStatus.OFFER);
+        Offer offer = new Offer(held, today().minusDays(1), today().plusDays(40), "90000 USD / year", "Remote",
+                today().plusDays(10), null);
+        held.setOffer(offer);
+        applicationRepository.save(held);
+
+        OfferedApplication result = service.reviseOffer(RECRUITER, held.getApplicationId(), terms(), 1);
+
+        assertEquals(2, result.offer().getRevision());
     }
 
     @Test
