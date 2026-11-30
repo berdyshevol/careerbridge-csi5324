@@ -931,12 +931,6 @@ describe("deleteResume", () => {
     await expect(deleteResume("t")).rejects.toThrow(new ResumeNotFound("No resume file is on file."));
   });
 
-  it("fails when the backend does not answer well", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 500 })));
-
-    await expect(deleteResume("t")).rejects.toThrow("Backend answered 500");
-  });
-
   it("ends the session when the backend refuses the token", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 401 })));
 

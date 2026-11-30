@@ -89,7 +89,7 @@ export default function ProfilePreview({
   // Choosing a file uploads it at once. The backend checks the type and size (extension 6a); the
   // screen names the refused file and gives the backend's reason.
   async function handleResume(file: File) {
-    if (uploading || deleting) return;
+    if (uploading) return;
     clearResumeMessages();
     setConfirmingDelete(false);
     setFailure("");
@@ -149,7 +149,7 @@ export default function ProfilePreview({
       document.getElementById("resume-file")?.focus();
     } catch (err) {
       if (err instanceof ResumeNotFound) {
-        // Extension 5b: another tab deleted it first
+        // Extension 5b
         setResume(null);
         setResumeFailure(err.message);
         document.getElementById("resume-file")?.focus();

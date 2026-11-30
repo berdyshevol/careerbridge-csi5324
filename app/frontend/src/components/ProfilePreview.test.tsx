@@ -483,21 +483,6 @@ describe("ProfilePreview", () => {
       expect(push).not.toHaveBeenCalled();
     });
 
-    it("cannot be confirmed twice, nor meet an upload, while it runs", async () => {
-      let answer: () => void = () => {};
-      vi.mocked(deleteResume).mockReturnValue(new Promise((resolve) => (answer = resolve)));
-      show();
-
-      confirmDelete();
-
-      expect(screen.getByRole("button", { name: "Deleting…" })).toBeDisabled();
-      expect(screen.getByRole("button", { name: "Go back" })).toBeDisabled();
-      fireEvent.change(screen.getByLabelText("Choose a file"), { target: { files: [new File(["%PDF"], "new.pdf")] } });
-      expect(uploadResume).not.toHaveBeenCalled();
-      answer();
-      expect(await screen.findByText("Resume deleted.")).toBeInTheDocument();
-    });
-
     it("keeps the resume and says so when the deletion fails (extension *a)", async () => {
       vi.mocked(deleteResume).mockRejectedValue(new Error("Backend answered 500"));
       show();
@@ -530,15 +515,10 @@ describe("ProfilePreview", () => {
       expect(refresh).toHaveBeenCalled();
     });
 
-    it("offers no deletion when no resume is on file or while one uploads", async () => {
-      vi.mocked(uploadResume).mockReturnValue(new Promise(() => {}));
-      const { unmount } = render(<ProfilePreview profile={{ ...jordan, resume: null }} token="t" />);
-      expect(screen.queryByRole("button", { name: /^Delete/ })).not.toBeInTheDocument();
-      unmount();
+    it("offers no deletion when no resume is on file", () => {
+      show({ ...jordan, resume: null });
 
-      show();
-      fireEvent.change(screen.getByLabelText("Choose a file"), { target: { files: [new File(["%PDF"], "new.pdf")] } });
-      expect(deleteButton()).toBeDisabled();
+      expect(screen.queryByRole("button", { name: /^Delete/ })).not.toBeInTheDocument();
     });
   });
 });

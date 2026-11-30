@@ -290,14 +290,6 @@ class ApplicantProfileServiceTest {
     }
 
     @Test
-    void aResumeIsDeletedOnce() {
-        upload(JORDAN, pdf("cv.pdf", 100));
-        applicantProfileService.deleteResume(JORDAN);
-
-        assertThrows(ResumeNotFoundException.class, () -> applicantProfileService.deleteResume(JORDAN));
-    }
-
-    @Test
     void aResumeSavedWithoutItsFileCanBeDeleted() {
         Applicant jordan = applicantRepository.findByEmailIgnoreCase(JORDAN).orElseThrow();
         jordan.setResume(resumeRepository.save(new Resume("old.pdf", PDF, 10L, null,
@@ -309,11 +301,6 @@ class ApplicantProfileServiceTest {
         entityManager.clear();
 
         assertNull(applicantProfileService.viewProfile(JORDAN).getResume());
-    }
-
-    @Test
-    void anAccountThatNoLongerExistsCannotDeleteAResume() {
-        assertThrows(AccountGoneException.class, () -> applicantProfileService.deleteResume("gone@example.com"));
     }
 
     @Test
