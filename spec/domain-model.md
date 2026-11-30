@@ -28,7 +28,8 @@ Figure 25; classes and associations that are not in the figure are listed in sec
 | Organization Membership | status, membershipId, requested at, approved at, request type, role, justification, review flag, decided by, decided at, decision note |
 | Organization | organizationId, name, organization Status, website, description, timeZone, industry, headquarters, size |
 | Job Posting | jobPostId, title, description, location, applicationDeadline, postStatus, date posted, numberOfOpenings, salaryRange, approvalStatus, approvedBy, approvedAt, reviewComment, employmentType, jobRequirements, closingReason, closedAt |
-| Offer | offerId, dateExtended, startDate, salary, terms, expirationDate, offerLetterFileName, status, responseDate, revision |
+| Offer | offerId, dateExtended, startDate, salary, terms, expirationDate, status, responseDate, revision |
+| Offer Letter | file Name, file Size, content |
 | Interview | interviewId, roundNumber, scheduledTime, format, location, interviewers, outcome, notes |
 | Notification | notificationId, type, message, sentAt, status |
 | Audit Entry | auditEntryId, occurred at, action, outcome, target type, target id, detail |
@@ -36,6 +37,11 @@ Figure 25; classes and associations that are not in the figure are listed in sec
 - **Resume Snapshot** is the copy of the resume kept with an application as it was at submission
   (A6), the file's content included, so it outlives a Resume that is replaced or deleted. The
   operation contracts call it the Application's _resumeSnapshot_.
+- **Offer Letter** is the PDF a Recruiter attaches to an offer (UC-15 step 3), at most 5 MB. An offer has
+  at most one. A revision may add, replace or remove it, and the old file is not kept. The letter stays
+  with the offer for as long as the offer exists, whatever its status. Changing the letter alone is a
+  revision of the offer, so an applicant who read the old letter cannot accept it by mistake
+  (FR-UC07.11, extension 6b).
 - **Status History Entry** is one stage an application reached, with the date and an optional
   reason. A stage a recruiter moved the application to also records that Recruiter and an optional
   internal _note_ (UC-14 step 5), which no applicant sees (NFR-UC14.3). A rejection stores the Recruiter's
@@ -85,6 +91,7 @@ Multiplicities are read as "one A is linked to … B".
 | Organization | 1 | Job Posting | * | A job posting belongs to one organization. |
 | Recruiter | 1 | Job Posting | * | A job posting is created by one recruiter. |
 | Application | 1 | Offer | 0..1 | An application has at most one offer. |
+| Offer | 1 | Offer Letter | 0..1 | An offer has at most one letter, kept for as long as the offer exists. |
 | Application | 1 | Interview | * | An application has any number of interviews. |
 | Audit Entry | * | Recruiter | 1 | An audit entry records the recruiter who acted or asked. |
 | Audit Entry | * | Organization | 0..1 | An audit entry records the organization the recruiter was acting for; none when they had no Active membership. |
@@ -106,11 +113,12 @@ places:
 | 8 | Job Posting does not record how or when it closed | Job Posting has closingReason and closedAt | UC-13 closes an overdue posting with the reason Expired and the time it closed (FR-UC13.3). |
 | 9 | Applicant has no attributes of its own | Applicant has location, headline, skills, education and work experience | UC-03 step 2 and FR-UC03.1: the applicant views and edits these profile details, so the model keeps them. |
 | 10 | Interview has no round number, format, or location | Interview has roundNumber, format, and location | UC-05 step 4, FR-UC05.3, A13, and FR-UC14.7 display and schedule each interview round's number, format, and location. |
-| 11 | Offer has no start date, other terms, offer letter, or revision | Offer has startDate, terms, offerLetterFileName, and revision | UC-07 step 2 and FR-UC07.1 show start date, terms, and optional offer letter; FR-UC07.11 (ext 6b) detects revised terms before recording a response. |
+| 11 | Offer has no start date, other terms, offer letter, or revision | Offer has startDate, terms, an optional Offer Letter (row 16), and revision | UC-07 step 2 and FR-UC07.1 show start date, terms, and optional offer letter; FR-UC07.11 (ext 6b) detects revised terms before recording a response. |
 | 12 | Recruiter has no attributes of its own; Organization has no industry, headquarters or size | Recruiter has job title and email verified; Organization has industry, headquarters and size | UC-08 step 3 asks for them, and UC-10 step 4 shows them to the Administrator. Email verified is UC-08 steps 6-7. |
 | 13 | Organization Membership has status, membershipId, requested at and approved at only | It also has request type, role, justification, review flag, decided by, decided at and decision note | CO-09.1 takes the role and the justification; UC-10 step 2 shows the request type and the review flag of A17; UC-10 records who decided, when, and why (NFR-UC10.1). |
 | 14 | Interview has no interviewers and an outcome of any text | Interview has interviewers, and its outcome is Passed, Not passed or No-show | UC-14 extension 5c and FR-UC14.7 record who interviews, and CO-14.4 limits the outcome to three values. |
 | 15 | No class for the log that NFR-UC14.4 and FR-UC14.9 require | Class Audit Entry (occurred at, action, outcome, target type, target id, detail), with the Recruiter and the Organization they acted for | The Status History Entry holds the stage changes the applicant may see, with a date and no time, and nothing for an interview or a refused request. [ADR-0017](adr/0017-recruiter-audit-log.md). |
+| 16 | Offer has the attribute offerLetterFileName | Class Offer Letter (file Name, file Size, content), Offer 1 — 0..1 Offer Letter | The letter is a PDF the applicant downloads (UC-07 step 2), so it has a size and content, like the Resume Snapshot; its type is always PDF. A separate class keeps up to 5 MB out of every read of an Offer. |
 
 Two more things in the figure are not carried into the text:
 
@@ -127,7 +135,6 @@ are left for the iteration that implements the use cases named.
 | Class | Gap | Where it comes from |
 | --- | --- | --- |
 | Job Posting | approvedBy is an attribute, not an association to Administrator; approvalStatus repeats postStatus; no submission date | CO-12.1; UC-12; Close Job Posting |
-| Offer | Offer letter stores filename only until UC-15 adds PDF upload | UC-15 postconditions |
 | Interview | The limit of two rounds (A13) is not in the multiplicity; the service enforces it. A cancelled interview, which A13 does not count, cannot be recorded yet | FR-UC14.7; CO-14.4 |
 | Status History Entry | No link to the Recruiter who made the change | CO-14.2, CO-14.3 |
 
