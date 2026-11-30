@@ -63,16 +63,8 @@ class PostingClosureLockOrderTest {
     void closingFilledPostingLocksOtherApplicationsInAscendingIdOrder() throws Exception {
         String suffix = String.valueOf(System.nanoTime());
         Organization org = organizationRepository.save(new Organization("Lock Order Org " + suffix));
-        JobPosting posting = new JobPosting();
-        posting.setOrganization(org);
-        posting.setTitle("Lock Order Role " + suffix);
-        posting.setLocation("Remote");
-        posting.setEmploymentType("Full-time");
-        posting.setNumberOfOpenings(1);
-        posting.setDatePosted(LocalDate.now());
-        posting.setApplicationDeadline(LocalDate.now().plusDays(14));
-        posting.setPostStatus(PostStatus.PUBLISHED);
-        posting = jobPostingRepository.save(posting);
+        JobPosting posting = savePosting(org, "Lock Order Role " + suffix);
+        JobPosting otherPosting = savePosting(org, "Lock Order Other " + suffix);
 
         Applicant winner = saveApplicant("winner-" + suffix + "@example.com");
         Applicant low = saveApplicant("low-" + suffix + "@example.com");
@@ -80,10 +72,14 @@ class PostingClosureLockOrderTest {
         Application winnerApp = saveApplication(winner, posting);
         Application lowApp = saveApplication(low, posting);
         Application highApp = saveApplication(high, posting);
-        // Rewriting the lower row moves it behind the higher one in the table, so a scan without ORDER BY
-        // returns the higher id first and exposes a descending lock order
-        jdbc.update("UPDATE applications SET date_applied = date_applied WHERE application_id = ?",
-                lowApp.getApplicationId());
+        // Moving the lower row to another posting and back writes a new row version and a new index entry,
+        // both behind the higher row's, so a scan without ORDER BY returns the higher id first and exposes a
+        // descending lock order. An update that leaves the indexed columns alone does not: PostgreSQL keeps
+        // the old index entry, which still leads to the lower row first
+        jdbc.update("UPDATE applications SET job_post_id = ? WHERE application_id = ?",
+                otherPosting.getJobPostId(), lowApp.getApplicationId());
+        jdbc.update("UPDATE applications SET job_post_id = ? WHERE application_id = ?",
+                posting.getJobPostId(), lowApp.getApplicationId());
 
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try {
@@ -111,10 +107,23 @@ class PostingClosureLockOrderTest {
             pool.shutdownNow();
             applicationRepository.deleteAllById(List.of(
                     winnerApp.getApplicationId(), lowApp.getApplicationId(), highApp.getApplicationId()));
-            jobPostingRepository.deleteById(posting.getJobPostId());
+            jobPostingRepository.deleteAllById(List.of(posting.getJobPostId(), otherPosting.getJobPostId()));
             organizationRepository.deleteById(org.getOrganizationId());
             applicantRepository.deleteAllById(List.of(winner.getUserId(), low.getUserId(), high.getUserId()));
         }
+    }
+
+    private JobPosting savePosting(Organization org, String title) {
+        JobPosting posting = new JobPosting();
+        posting.setOrganization(org);
+        posting.setTitle(title);
+        posting.setLocation("Remote");
+        posting.setEmploymentType("Full-time");
+        posting.setNumberOfOpenings(1);
+        posting.setDatePosted(LocalDate.now());
+        posting.setApplicationDeadline(LocalDate.now().plusDays(14));
+        posting.setPostStatus(PostStatus.PUBLISHED);
+        return jobPostingRepository.save(posting);
     }
 
     private static void sleep(long millis) {
