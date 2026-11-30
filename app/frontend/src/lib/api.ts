@@ -1100,6 +1100,84 @@ export async function recordInterviewOutcome(
   return mapReview(await recruiterRead<RawApplicationReview>(response, (answer) => answer.json()));
 }
 
+export type OfferPeriod = "YEARLY" | "MONTHLY" | "HOURLY";
+
+export const OFFER_PERIODS: [OfferPeriod, string][] = [
+  ["YEARLY", "per year"],
+  ["MONTHLY", "per month"],
+  ["HOURLY", "per hour"],
+];
+
+export const OFFER_CURRENCIES = ["USD", "EUR", "GBP", "CAD"] as const;
+
+export type OfferTerms = {
+  startDate: string;
+  compensation: { amount: number; currency: string; period: OfferPeriod };
+  otherTerms: string | null;
+  responseDeadline: string;
+};
+
+// 2a and 2b of UC-15: the recruiter may go on after either
+export type OfferWarning = "NO_PASSED_INTERVIEW" | "POSTING_WOULD_FILL";
+
+export type OfferForm = {
+  applicationId: number;
+  mode: "EXTEND" | "REVISE";
+  jobTitle: string;
+  openings: number;
+  acceptedOffers: number;
+  outstandingOffers: number;
+  warnings: OfferWarning[];
+  // The terms of the offer being revised; revision is what reviseOffer must send back
+  currentTerms: (OfferTerms & { revision: number }) | null;
+  defaultResponseDeadline: string;
+};
+
+// A missing or invalid field of an offer (400); the message is the reason, in plain text
+export class OfferInvalid extends Error {}
+
+// UC-15 steps 1-3, CO-15 startOffer: changes nothing. Refused (ApplicationActionRefused) when the application is
+// neither at Interview nor holding an unanswered offer (extension 1a).
+export async function fetchOfferForm(token: string, applicationId: number): Promise<OfferForm> {
+  const response = await backendFetch(`/api/recruiter/applications/${applicationId}/offer`, { headers: bearer(token) });
+  await throwIfActionRefused(response);
+  return recruiterRead(response, (answer) => answer.json());
+}
+
+async function sendOffer(
+  token: string,
+  applicationId: number,
+  method: "POST" | "PUT",
+  body: OfferTerms & { expectedRevision?: number },
+): Promise<ApplicationReview> {
+  const response = await backendFetch(`/api/recruiter/applications/${applicationId}/offer`, {
+    method,
+    headers: { ...bearer(token), "Content-Type": "application/json" },
+    body: JSON.stringify({ ...body, otherTerms: body.otherTerms?.trim() || null }),
+  });
+  await throwIfActionRefused(response);
+  const reason = await refusal(response);
+  if (reason !== null) {
+    throw new OfferInvalid(reason);
+  }
+  return mapReview(await recruiterRead<RawApplicationReview>(response, (answer) => answer.json()));
+}
+
+// CO-15.1: refused with ApplicationActionRefused when the application moved since the form was loaded (5b)
+export function extendOffer(token: string, applicationId: number, terms: OfferTerms): Promise<ApplicationReview> {
+  return sendOffer(token, applicationId, "POST", terms);
+}
+
+// CO-15.2: expectedRevision is the revision the form was filled from, so a revision made meanwhile is refused
+export function reviseOffer(
+  token: string,
+  applicationId: number,
+  terms: OfferTerms,
+  expectedRevision: number,
+): Promise<ApplicationReview> {
+  return sendOffer(token, applicationId, "PUT", { ...terms, expectedRevision });
+}
+
 // A link cannot carry the session token, so the file is fetched and handed to the browser as a blob
 export async function downloadApplicationResume(token: string, applicationId: number): Promise<Blob> {
   const response = await backendFetch(`/api/recruiter/applications/${applicationId}/resume`, {
