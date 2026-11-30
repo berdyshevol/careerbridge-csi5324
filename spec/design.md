@@ -5,7 +5,7 @@
 ## 6. Sequence Diagrams (Design)
 
 Design sequence diagrams of the implemented use cases, which draw their system operations (closely
-related operations share a diagram), and the design of use cases not built yet. Each shows how the
+related operations share a diagram). Each shows how the
 objects of [architecture.md](architecture.md) realize the operations of
 [ssd-and-contracts.md](ssd-and-contracts.md):
 
@@ -663,7 +663,7 @@ request (SD-5, CO-11.1). Only a logged-in Recruiter can make either request.
 Both requests check that the Recruiter is an Active member of the posting's organization
 (extension \*a, BR-14), and refuse with 403 if not. The posting is linked to the Recruiter who
 created it, and only that Recruiter can submit it. The memberships are the Organization Membership
-entity of UC-08 to UC-10, read through `RecruiterOrganization` (SCRUM-220, SCRUM-198).
+entity of UC-08 to UC-10, read through `RecruiterOrganization`.
 
 Invalid fields are refused with 400 and a reason for the recruiter (extensions 5a, 5b).
 
