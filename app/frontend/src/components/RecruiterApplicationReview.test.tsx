@@ -550,4 +550,26 @@ describe("RecruiterApplicationReview", () => {
 
     expect(await screen.findByText("Your session has ended")).toBeInTheDocument();
   });
+
+  it("links to the offer screen at Interview as Extend offer and at Offer as Revise offer", async () => {
+    fetchMock.mockResolvedValueOnce(reply(200, answer));
+    const { unmount } = render(<RecruiterApplicationReview token="t" applicationId={31} />);
+    const make = (await screen.findAllByRole("link", { name: "Extend offer" }))[0];
+    expect(make).toHaveAttribute("href", "/recruiter/applications/31/offer");
+    unmount();
+
+    fetchMock.mockResolvedValueOnce(reply(200, { ...answer, stage: "OFFER" }));
+    render(<RecruiterApplicationReview token="t" applicationId={31} />);
+    expect((await screen.findAllByRole("link", { name: "Revise offer" }))[0]).toHaveAttribute(
+      "href",
+      "/recruiter/applications/31/offer",
+    );
+  });
+
+  it("offers no offer link before the Interview stage", async () => {
+    fetchMock.mockResolvedValueOnce(reply(200, { ...answer, stage: "SCREENING" }));
+    render(<RecruiterApplicationReview token="t" applicationId={31} />);
+    await screen.findByRole("heading", { name: "Jordan Lee" });
+    expect(screen.queryByRole("link", { name: /offer/i })).not.toBeInTheDocument();
+  });
 });
