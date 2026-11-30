@@ -4,9 +4,10 @@
 
 ## 6. Sequence Diagrams (Design)
 
-One design sequence diagram per system operation of the implemented use cases, and the design of
-use cases not built yet. Each shows how the objects of [architecture.md](architecture.md) realize an
-operation contract of [ssd-and-contracts.md](ssd-and-contracts.md):
+Design sequence diagrams of the implemented use cases, which draw their system operations (closely
+related operations share a diagram), and the design of use cases not built yet. Each shows how the
+objects of [architecture.md](architecture.md) realize the operations of
+[ssd-and-contracts.md](ssd-and-contracts.md):
 
 - a diagram starts at the HTTP request the actor sends to a controller and ends at its response;
   pages and other user-interface steps are left out (Deliverable 3 feedback);
@@ -205,7 +206,7 @@ sequenceDiagram
     AP->>PC: PUT /api/applicant/profile<br/>{firstName, lastName, phone, location,<br/>headline, skills, education, workExperience}
     PC->>PS: updateProfile(email, details)
     Note over PC,AR: ext. *a: any exception no handler catches rolls the transaction back,<br/>the details stay as they were, and Spring answers 500
-    PS->>PS: stripped(value), wellFormedPhone(phone),<br/>checkLength(errors, field, value, maxLength)
+    PS->>PS: stripped(value) of every field,<br/>firstName and lastName not empty,<br/>wellFormedPhone(phone) unless empty,<br/>checkLength(errors, field, value, maxLength)
     alt invalid fields (ext. 4a)
         PS-->>PC: ProfileRefusedException(fieldErrors)
         PC->>PC: handleRefused(ex)
@@ -245,7 +246,7 @@ sequenceDiagram
         PS-->>PC: ResumeNotFoundException
         PC->>PC: handleNotFound(ex)
         PC-->>AP: 404 reason
-    else resume on file
+    else resume on file with its content
         PS-->>PC: Resume
         PC->>R: getFileType(), getFileName(), getContent()
         R-->>PC: fileType, fileName, content
