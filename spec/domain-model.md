@@ -34,7 +34,7 @@ Figure 25; classes and associations that are not in the figure are listed in sec
 | Audit Entry | auditEntryId, occurred at, action, outcome, target type, target id, detail |
 
 - **Resume Snapshot** is the copy of the resume kept with an application as it was at submission
-  (A6), the file's content included, so it outlives a Resume that is replaced and deleted. The
+  (A6), the file's content included, so it outlives a Resume that is replaced or deleted. The
   operation contracts call it the Application's _resumeSnapshot_.
 - **Status History Entry** is one stage an application reached, with the date and an optional
   reason. A stage a recruiter moved the application to also records that Recruiter and an optional
@@ -134,6 +134,5 @@ are left for the iteration that implements the use cases named.
 Wording elsewhere in the specification that still follows the figure and should be aligned with
 5.3 when those use cases are implemented:
 
-- Business rule BR-6 says "exactly one resume on file"; UC-02 and UC-03 say "at most one".
 - CO-14.2, CO-14.3, CO-14.4, CO-15.1 and CO-15.2 say "the Applicant who owns the Application's
   Resume"; it is the Applicant who submitted the Application.

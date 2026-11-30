@@ -172,6 +172,18 @@ public class ApplicantProfileService {
         return resume;
     }
 
+    // CO-03.4: a row without its file can be deleted too; submitted applications keep their own copy (A6)
+    public void deleteResume(String email) {
+        Applicant applicant = viewProfile(email);
+        Resume resume = applicant.getResume();
+        if (resume == null) {
+            throw new ResumeNotFoundException();
+        }
+        applicant.setResume(null);
+        applicantRepository.save(applicant);
+        resumeRepository.delete(resume);
+    }
+
     private static String stripped(String value) {
         return value == null ? "" : value.strip();
     }

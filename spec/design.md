@@ -163,7 +163,7 @@ sequenceDiagram
 ### UC-03 Update Applicant Profile
 
 Viewing and saving the profile and downloading the resume on file (SD-9, CO-03.1, CO-03.2 and the
-query downloadResume) and uploading a resume (SD-10, CO-03.3) are built. The logged-in Applicant is the subject of the session token (ADR-0010); the
+query downloadResume) and uploading and deleting a resume (SD-10, CO-03.3 and CO-03.4) are built. The logged-in Applicant is the subject of the session token (ADR-0010); the
 controller passes that email to the service, so an applicant can only ever read and change their own
 profile (BR-15). CO-03.2 changes First Name and Last Name, which every User has, and phone #,
 location, headline, skills, education and work experience, the profile details of step 2.
@@ -268,9 +268,12 @@ date (UTC), stored in the database, and replaces the Applicant's previous one: a
 most one resume (BR-6). The previous Resume is deleted, as nothing else refers to it: applications
 already submitted keep their own Resume Snapshot, an embedded copy with the file's content that
 submitApplication (CO-04.1) makes from the resume on file, so replacing the resume changes none of
-them (FR-UC03.3, A6). The upload is one transaction, so a failure at any point (extension \*a)
-leaves the previous resume on file and Spring answers 500. No external malware scanner is used
-(Iteration 1 feedback).
+them (FR-UC03.3, A6). The upload and the deletion are each one transaction, so a failure at
+any point (extension \*a) leaves the resume that was on file there and Spring answers 500. No external malware scanner is used
+(Iteration 1 feedback). The applicant can also delete the resume on file (extension 5a): the link is
+broken first, as the Applicant's row refers to the Resume, and a row saved without its file can be
+deleted too; with none on file the answer is 404 (extension 5b). Submitted applications keep their
+Resume Snapshot, and an application still being filled in is refused on submit (UC-04 extension 2a).
 
 ```mermaid
 sequenceDiagram
@@ -325,9 +328,35 @@ sequenceDiagram
             end
         end
     end
+
+    AP->>PC: DELETE /api/applicant/resume (bearer token)
+    PC->>PS: deleteResume(email)
+    Note over PC,RR: ext. *a: any exception no handler catches rolls the transaction back,<br/>the resume stays on file, and Spring answers 500
+    PS->>PS: viewProfile(email)
+    PS->>AR: findByEmailIgnoreCase(email)
+    AR-->>PS: Optional<Applicant> (present)
+    PS->>A: getResume()
+    A-->>PS: Resume, or none
+    alt no resume on file (ext. 5b)
+        PS-->>PC: ResumeNotFoundException
+        PC->>PC: handleNotFound(ex)
+        PC-->>AP: 404 "No resume file is on file."
+    else resume on file (ext. 5a)
+        PS->>A: setResume(null)
+        PS->>AR: save(applicant)
+        AR-->>PS: Applicant
+        PS->>RR: delete(resume)
+        alt the database fails at the commit (ext. *a)
+            PS-->>PC: exception, the transaction rolls back:<br/>the resume stays on file
+            PC-->>AP: 500
+        else committed
+            PS-->>PC: deleted
+            PC-->>AP: 204
+        end
+    end
 ```
 
-**Figure 29: SD-10 Upload a resume (UC-03)**
+**Figure 29: SD-10 Upload and delete a resume (UC-03)**
 
 ### UC-04 Apply for Job
 
@@ -968,7 +997,7 @@ the DCD must contain each of them.
 | SD-3 | `ApplicationController.startApplication`, `submitApplication` | `ApplicationService.startApplication`, `submitApplication`; `JobPosting.isOpen`; `ResumeSnapshot.of` | `JobPostingRepository.findById`; `ApplicantRepository.findByEmailIgnoreCase`; `ApplicationRepository.findByApplicantAndApplicationStatusIn`, `existsByApplicantAndJobPosting`, `countActiveByApplicant`, `saveAndFlush` |
 | SD-8 | `RegistrationController.register`, `handleRefused`, `handleAlreadyRegistered`; `LoggedInResponse.from` | `RegistrationService.register`; `AccountRules.name`, `email`, `checkFullName`, `checkEmail`, `checkPassword`, `firstName`, `lastName`; `PasswordEncoder.encode`; `LogInService.startSession` | `UserRepository.findByEmailIgnoreCase`, `saveAndFlush` |
 | SD-9 | `ApplicantProfileController.viewProfile`, `updateProfile`, `downloadResume`, `handleRefused`, `handleNotFound`; `ProfileResponse.from`, `ResumeResponse.from` | `ApplicantProfileService.viewProfile`, `updateProfile`, `downloadResume`; `Applicant.getResume`; `Resume.getFileType`, `getFileName`, `getContent` | `ApplicantRepository.findByEmailIgnoreCase`, `save` |
-| SD-10 | `ApplicantProfileController.uploadResume`, `handleRefused`, `handleTooLarge`; `ResumeResponse.from` | `ApplicantProfileService.uploadResume`, `viewProfile`; `ResumeFormat.matches`; `Applicant.getResume` | `ApplicantRepository.findByEmailIgnoreCase`, `save`; `ResumeRepository.save`, `delete` |
+| SD-10 | `ApplicantProfileController.uploadResume`, `deleteResume`, `handleRefused`, `handleTooLarge`, `handleNotFound`; `ResumeResponse.from` | `ApplicantProfileService.uploadResume`, `deleteResume`, `viewProfile`; `ResumeFormat.matches`; `Applicant.getResume`, `setResume` | `ApplicantRepository.findByEmailIgnoreCase`, `save`; `ResumeRepository.save`, `delete` |
 | SD-4 | `JobPostingController.createPosting` | `JobPostingService.createPosting` | `OrganizationRepository.findById`; `RecruiterRepository.findByEmailIgnoreCase`; `OrganizationMembershipRepository.findByRecruiterAndStatus`\*; `JobPostingRepository.save` |
 | SD-5 | `JobPostingController.submitJobPosting` | `JobPostingService.submitJobPosting`; `JobPosting.wasCreatedBy` | `JobPostingRepository.findById`, `save`; `RecruiterRepository.findByEmailIgnoreCase`; `OrganizationMembershipRepository.findByRecruiterAndStatus`\* |
 | SD-5b | `JobPostingController.openPostingForEdit`, `updatePosting` | `JobPostingService.openPostingForEdit`, `updatePosting`; `JobPosting.wasCreatedBy` | `JobPostingRepository.findById`, `save` |

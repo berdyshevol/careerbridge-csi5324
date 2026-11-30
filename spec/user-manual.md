@@ -99,8 +99,8 @@ history, withdraw an application, accept or decline an offer.
 
 **Rules the screens enforce:**
 
-- A resume is a PDF or DOCX file of 5 MB or less. A new upload replaces the one on file;
-  applications already sent keep the copy they were sent with.
+- A resume is a PDF or DOCX file of 5 MB or less. A new upload replaces the one on file,
+  and you can delete it; applications already sent keep the copy they were sent with.
 - At most **5 active applications** at once. An application is active in Applied, Screening,
   Interview or Offer. A slot frees up when you withdraw one or it reaches Hired, Rejected or
   Offer Declined. The pages show the count, for example "3 of 5".
@@ -117,6 +117,8 @@ history, withdraw an application, accept or decline an offer.
    card shows its name and upload date. A refused file is named with the reason.
 4. To get a copy of the resume on file, select **Download** followed by its file name, for
    example **Download Jordan_Lee_Resume.pdf**, under the file name and date.
+5. To remove the resume on file, select **Delete** and confirm with **Delete resume**, or keep it
+   with **Go back**. The page says **Resume deleted.** You cannot apply until you upload another.
 
 **Workflow: apply for a job.**
 

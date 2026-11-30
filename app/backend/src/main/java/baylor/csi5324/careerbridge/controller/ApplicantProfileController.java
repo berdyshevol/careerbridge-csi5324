@@ -13,6 +13,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -68,6 +69,12 @@ public class ApplicantProfileController {
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
                         .filename(resume.getFileName(), StandardCharsets.UTF_8).build().toString())
                 .body(resume.getContent());
+    }
+
+    @DeleteMapping("/resume")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteResume(Principal applicant) {
+        applicantProfileService.deleteResume(applicant.getName());
     }
 
     // Field by field, so the form can put each reason next to its field (UC-03 extension 4a)

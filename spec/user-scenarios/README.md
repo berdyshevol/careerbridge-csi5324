@@ -105,6 +105,7 @@ Feature: UC-02 Register as Applicant
 | [A visitor views an open posting's details without logging in](applicant-5-view-job-details.feature) | UC-01 step 2, the details of a posting, shown on its own page (UC-04 step 1); minimum scope Applicant 5 |
 | [An applicant with no resume puts one on file](applicant-7-upload-resume.feature) | UC-03 main success scenario, steps 5-6; minimum scope Applicant 7 (UC-04 sends a copy of this resume with each application) |
 | [A resume that is not a PDF or DOCX is refused, the current resume is kept, and another file replaces it](applicant-7-upload-resume-wrong-file.feature) | UC-03 extension 6a; minimum scope Applicant 7, input validation |
+| [An applicant deletes the resume on file and then cannot apply without one](applicant-7-delete-resume.feature) | UC-03 extension 5a |
 | [An applicant applies to an open posting with the resume on file and is told how many applications are active](applicant-6-apply.feature) | UC-04 main success scenario, steps 1-7; minimum scope Applicant 6 |
 | [A visitor who asks to apply is asked to log in first, and after logging in comes back to the same posting](applicant-6-apply-not-logged-in.feature) | UC-04 extension 1a; minimum scope Applicant 6, authentication |
 | [A recruiter who asks to apply is told that only applicants apply, and the system takes no application from them](applicant-6-apply-recruiter.feature) | UC-04 extension 1b; minimum scope Applicant 6, permissions by role |
@@ -190,6 +191,7 @@ up on its own, except:
 | UC-01, UC-02, UC-03 | \*a: the system fails | Needs the backend to fail in the middle of a request. JUnit makes a repository or service fail instead: `SearchFailureTest`, `RegistrationFailureTest`, `ApplicantProfileFailureTest`. |
 | UC-03 | 4a: the other invalid fields; 6a: a file that is too large, empty or has too long a name | Other inputs to the same refusals; `ApplicantProfileServiceTest` and `ResumeUploadLimitTest` check each one. |
 | UC-03 | step 7: the download | Checked in the browser by `update-profile.spec.ts`. |
+| UC-03 | 5b: no resume on file to delete | The profile offers no Delete without a resume; `ApplicantProfileServiceTest` and `ApplicantProfileControllerTest` check the refusal. |
 | UC-03 | 7a: no resume file to download | The profile offers no download without a resume, and no scenario can set up a resume without its file; `ApplicantProfileServiceTest` and `ApplicantProfileControllerTest` check the refusal. |
 | UC-01 | No applicant or application data on public pages (special requirement) | A check that something is absent from a page proves little; left to review. |
 | UC-04 | 3a: update the resume first | Shown by 2a, the same return from the profile to the application. |
