@@ -67,8 +67,10 @@ class PostingClosureLockOrderTest {
         JobPosting otherPosting = savePosting(org, "Lock Order Other " + suffix);
 
         Applicant winner = saveApplicant("winner-" + suffix + "@example.com");
-        Applicant low = saveApplicant("low-" + suffix + "@example.com");
+        // The closing query joins the applicants, so their order can set the order of the result too; creating the
+        // higher application's applicant first makes both tables lead to the higher id
         Applicant high = saveApplicant("high-" + suffix + "@example.com");
+        Applicant low = saveApplicant("low-" + suffix + "@example.com");
         Application winnerApp = saveApplication(winner, posting);
         Application lowApp = saveApplication(low, posting);
         Application highApp = saveApplication(high, posting);
@@ -98,6 +100,9 @@ class PostingClosureLockOrderTest {
             Future<?> accept = pool.submit(() -> tx.executeWithoutResult(status -> {
                 jdbc.execute("SET LOCAL enable_indexscan = off");
                 jdbc.execute("SET LOCAL enable_bitmapscan = off");
+                System.out.println("[DEBUG-5c1e] closing query order: " + applicationRepository
+                        .findByJobPostingAndApplicationStatusIn(posting, ApplicationStatus.ACTIVE).stream()
+                        .map(Application::getApplicationId).toList());
                 applicationService.acceptOffer(winnerApp.getApplicationId(), winner.getEmail(), 1);
             }));
 
