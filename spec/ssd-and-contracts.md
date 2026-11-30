@@ -80,6 +80,8 @@ sequenceDiagram
     S-->>A: profile saved
     A->>S: uploadResume(file)
     S-->>A: resume file name and upload date
+    A->>S: downloadResume()
+    S-->>A: the resume file
 ```
 
 **Figure 7: SSD-03: UC-03 Update Applicant Profile**
@@ -89,6 +91,10 @@ sequenceDiagram
 2. Applicant to System: updateProfile(details); System returns "profile saved" (steps 3–4).
 
 3. Applicant to System: uploadResume(file); System returns the resume file name and upload date (steps 5–7).
+
+4. Applicant to System: downloadResume(); System returns the resume file on file (step 7).
+
+downloadResume() is a query that changes nothing, so it has no contract.
 
 #### CO-03.1: viewProfile
 

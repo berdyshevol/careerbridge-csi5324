@@ -26,6 +26,7 @@ import RecordOutcomeDialog from "./RecordOutcomeDialog";
 import RejectApplicationDialog from "./RejectApplicationDialog";
 import StageTimeline from "./StageTimeline";
 import { StageBadge } from "./StageBadge";
+import { saveFile } from "@/lib/saveFile";
 import { isActiveStage, NEXT_STAGE } from "@/lib/stages";
 
 function fileSize(bytes: number): string {
@@ -72,12 +73,7 @@ export default function RecruiterApplicationReview({ token, applicationId }: { t
   async function download(fileName: string) {
     setDownloadError("");
     try {
-      const url = URL.createObjectURL(await downloadApplicationResume(token, applicationId));
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = fileName;
-      link.click();
-      URL.revokeObjectURL(url);
+      saveFile(await downloadApplicationResume(token, applicationId), fileName);
     } catch (err) {
       if (err instanceof SessionEnded) {
         setEnded(true);

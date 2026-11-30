@@ -1,5 +1,13 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { ProfileRefused, ResumeRefused, SessionEnded, updateProfile, uploadResume, type Profile } from "@/lib/api";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  downloadResume,
+  ProfileRefused,
+  ResumeRefused,
+  SessionEnded,
+  updateProfile,
+  uploadResume,
+  type Profile,
+} from "@/lib/api";
 import { clearSession, readSession, saveSession } from "@/lib/session";
 import ProfilePreview from "./ProfilePreview";
 
@@ -10,6 +18,7 @@ vi.mock("@/lib/api", async (importActual) => ({
   ...(await importActual<typeof import("@/lib/api")>()),
   updateProfile: vi.fn(),
   uploadResume: vi.fn(),
+  downloadResume: vi.fn(),
 }));
 
 const jordan: Profile = {
@@ -36,6 +45,7 @@ describe("ProfilePreview", () => {
   afterEach(() => {
     vi.mocked(updateProfile).mockReset();
     vi.mocked(uploadResume).mockReset();
+    vi.mocked(downloadResume).mockReset();
     refresh.mockReset();
     push.mockReset();
     vi.mocked(Element.prototype.scrollIntoView).mockClear();
@@ -310,6 +320,58 @@ describe("ProfilePreview", () => {
       expect(await within(screen.getByRole("complementary")).findByRole("alert")).toHaveTextContent(
         /^Something went wrong\.$/,
       );
+    });
+  });
+
+  describe("downloading the resume on file (UC-03 step 7)", () => {
+    it("saves the file under its name", async () => {
+      const file = new Blob([new Uint8Array([1, 2, 3])], { type: "application/pdf" });
+      vi.mocked(downloadResume).mockResolvedValue(file);
+      const createObjectURL = vi.fn(() => "blob:resume");
+      const revokeObjectURL = vi.fn();
+      vi.stubGlobal("URL", { ...URL, createObjectURL, revokeObjectURL });
+      let savedAs = "";
+      const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+        savedAs = this.download;
+      });
+      show();
+
+      fireEvent.click(screen.getByRole("button", { name: "Download Jordan_Lee_CV.pdf" }));
+
+      await waitFor(() => expect(click).toHaveBeenCalled());
+      expect(downloadResume).toHaveBeenCalledWith("t");
+      expect(createObjectURL).toHaveBeenCalledWith(file);
+      expect(savedAs).toBe("Jordan_Lee_CV.pdf");
+      expect(revokeObjectURL).toHaveBeenCalledWith("blob:resume");
+      click.mockRestore();
+      vi.unstubAllGlobals();
+    });
+
+    it("says so under the Resume card when the download fails", async () => {
+      vi.mocked(downloadResume).mockRejectedValue(new Error("Backend answered 500"));
+      show();
+
+      fireEvent.click(screen.getByRole("button", { name: "Download Jordan_Lee_CV.pdf" }));
+
+      expect(await within(screen.getByRole("complementary")).findByRole("alert")).toHaveTextContent(
+        "The resume could not be downloaded. Try again in a moment.",
+      );
+    });
+
+    it("ends a session the backend refused", async () => {
+      vi.mocked(downloadResume).mockRejectedValue(new SessionEnded());
+      show();
+
+      fireEvent.click(screen.getByRole("button", { name: "Download Jordan_Lee_CV.pdf" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("Your session has ended");
+      expect(refresh).toHaveBeenCalled();
+    });
+
+    it("offers no download when no resume is on file", () => {
+      show({ ...jordan, resume: null });
+
+      expect(screen.queryByRole("button", { name: /^Download/ })).not.toBeInTheDocument();
     });
   });
 });

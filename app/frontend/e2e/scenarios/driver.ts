@@ -421,7 +421,7 @@ export async function uploadPlainTextResume(page: Page, folder: string) {
 }
 
 export async function expectResumeOnFile(page: Page, uploadedToday = false) {
-  await expect(page.getByText(RESUME_NAME)).toBeVisible();
+  await expect(page.getByText(RESUME_NAME, { exact: true })).toBeVisible();
   if (uploadedToday) {
     const today = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
     await expect(page.getByText(`Uploaded ${today}`)).toBeVisible();
