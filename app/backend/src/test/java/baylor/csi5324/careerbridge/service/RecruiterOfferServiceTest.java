@@ -51,7 +51,7 @@ import static org.mockito.Mockito.inOrder;
 
 // CO-15.1 extendOffer, CO-15.2 reviseOffer and the query behind UC-15 steps 1-3: extensions 1a, 1b, 2a, 2b, 5a,
 // 5b, 7a; FR-UC15.*
-@SpringBootTest(properties = "careerbridge.recruiter-organization=Offer Test Org")
+@SpringBootTest
 @Transactional
 class RecruiterOfferServiceTest {
 
@@ -89,7 +89,7 @@ class RecruiterOfferServiceTest {
         organization = organizationRepository.save(new Organization("Offer Test Org"));
         Recruiter riley = recruiterRepository.findByEmailIgnoreCase(RECRUITER).orElseThrow();
         membershipRepository.save(new OrganizationMembership(riley, organization, MembershipStatus.ACTIVE,
-                MembershipRequestType.NEW_RECRUITER_EXISTING_ORGANIZATION, Instant.now()));
+                MembershipRequestType.NEW_RECRUITER_EXISTING_ORGANIZATION, Instant.EPOCH));
         analyst = posting(organization, 2);
     }
 

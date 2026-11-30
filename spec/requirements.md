@@ -58,7 +58,6 @@ The requirements below come from the use cases in section 4.2. Each functional r
 
 - **FR-UC14.1:** The system shall present every posting of the organization the Recruiter is acting for, each with the number of applications at each stage. (A10; UC-14 steps 1–2)
 
-  *Until the organization switcher of UC-09 exists (SCRUM-198):* a Recruiter with several Active memberships acts for the organization named in the setting `careerbridge.recruiter-organization` (environment variable `RECRUITER_ORGANIZATION`), or else the one they joined first. A Recruiter with no Active membership acts for none and sees no postings.
 
 - **FR-UC14.2:** The system shall present an application's resume copy, the applicant's profile details and the application's stage history, and nothing about the applicant's other applications. (A6, BR-15; UC14 steps 3–4)
 

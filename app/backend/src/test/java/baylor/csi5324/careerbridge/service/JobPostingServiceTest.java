@@ -57,7 +57,7 @@ class JobPostingServiceTest {
     void replaceSampleData() {
         applicationRepository.deleteAll();
         jobPostingRepository.deleteAll();
-        // The recruiter acts for this one in the test configuration (RecruiterOrganization stand-in)
+        // The recruiter acts for this one by their first Active membership (DemoUsers)
         organization = organizationRepository.findByName("Waco Health Partners").orElseThrow();
         owner = recruiterRepository.findByEmailIgnoreCase(OWNER).orElseThrow();
     }

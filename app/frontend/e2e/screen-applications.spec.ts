@@ -2,8 +2,8 @@ import { expect, test } from "@playwright/test";
 import { ACCOUNTS, logIn } from "./accounts";
 
 // UC-14 steps 1-2: the recruiter opens the postings of the organization they act for and sees each
-// posting with its applications at each stage. The test backend sets Waco Health Partners as that
-// organization (STAND-IN, SCRUM-198).
+// posting with its applications at each stage. The demo recruiter joined Waco Health Partners first,
+// so it is the one they act for.
 
 test("a recruiter sees the postings of their organization with the applications at each stage", async ({ page }) => {
   await logIn(page, ACCOUNTS.recruiter);

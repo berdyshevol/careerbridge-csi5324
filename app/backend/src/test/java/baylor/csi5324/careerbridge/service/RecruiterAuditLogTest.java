@@ -52,7 +52,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 // cannot see rows a test has not committed, so the data is committed and removed again in tearDown. It shares the
 // context of RecruiterApplicationsServiceTest: every context holds a pool of connections open on the one
 // PostgreSQL of CI, which refuses clients past 100.
-@SpringBootTest(properties = "careerbridge.recruiter-organization=Review Test Org")
+@SpringBootTest
 class RecruiterAuditLogTest {
 
     private static final String RECRUITER = "riley.chen@example.com";
@@ -104,7 +104,7 @@ class RecruiterAuditLogTest {
         theirs = organizationRepository.save(new Organization("Audit Other Org " + System.nanoTime()));
         Recruiter riley = recruiterRepository.findByEmailIgnoreCase(RECRUITER).orElseThrow();
         membership = membershipRepository.save(new OrganizationMembership(riley, ours, MembershipStatus.ACTIVE,
-                MembershipRequestType.NEW_RECRUITER_EXISTING_ORGANIZATION, Instant.now()));
+                MembershipRequestType.NEW_RECRUITER_EXISTING_ORGANIZATION, Instant.EPOCH));
         colleague = new Recruiter();
         colleague.setFirstName("Casey");
         colleague.setLastName("Colleague");

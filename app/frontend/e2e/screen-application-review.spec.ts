@@ -3,8 +3,8 @@ import { ACCOUNTS, logIn } from "./accounts";
 import { Cast, applyByApi, postingByApi } from "./scenarios/driver";
 
 // UC-14 steps 3-4, extensions 3a and *a: the recruiter opens a posting's applicants, reviews one
-// application, and another organization's application looks like one that does not exist. The test
-// backend sets Waco Health Partners as the organization the recruiter acts for (STAND-IN, SCRUM-198).
+// application, and another organization's application looks like one that does not exist. The demo
+// recruiter joined Waco Health Partners first, so it is the organization they act for.
 
 const API = "http://localhost:8080";
 

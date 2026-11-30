@@ -51,8 +51,9 @@ public class DemoUsers implements CommandLineRunner {
         return password.isBlank() && inMemory ? local : password;
     }
 
-    // The demo recruiter's approved organizations (UC-09 precondition); Lone Star Logistics is left to join
-    static final List<String> DEMO_RECRUITER_ORGANIZATIONS = List.of("Brazos Analytics", "Waco Health Partners");
+    // The demo recruiter's approved organizations (UC-09 precondition); Lone Star Logistics is left to join.
+    // The first is the one they act for (RecruiterOrganization), and the one the end-to-end tests rely on
+    static final List<String> DEMO_RECRUITER_ORGANIZATIONS = List.of("Waco Health Partners", "Brazos Analytics");
     // The sample recruiters of data/recruiters.csv who belong to one organization only: theirs
     static final Map<String, String> OWN_ORGANIZATION = Map.of(
             "recruiter3@example.com", "Pixel Labs",
