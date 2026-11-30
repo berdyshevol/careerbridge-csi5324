@@ -308,6 +308,108 @@ class RecruiterOfferServiceTest {
         assertAudit(AuditAction.EXTEND_OFFER, AuditOutcome.STALE_STAGE, application);
     }
 
+
+    // ---- reviseOffer
+
+    @Test
+    void reviseOfferReplacesTheTermsRaisesTheRevisionAndRecordsTheEntry() {
+        Application application = applicationWithOffer(OfferStatus.PENDING, 1);
+        int entries = application.getStatusHistory().size();
+
+        OfferedApplication result = service.reviseOffer(RECRUITER, application.getApplicationId(), terms(), 1);
+
+        Offer offer = result.offer();
+        assertEquals("95000 USD / year", offer.getSalary());
+        assertEquals("Hybrid", offer.getTerms());
+        assertEquals(today().plusDays(7), offer.getExpirationDate());
+        assertEquals(today().plusDays(30), offer.getStartDate());
+        assertEquals(2, offer.getRevision());
+        assertEquals(OfferStatus.PENDING, offer.getStatus());
+        assertEquals(ApplicationStatus.OFFER, result.review().stage());
+        assertEquals(entries + 1, result.review().history().size());
+        var entry = result.review().history().get(entries);
+        assertEquals(ApplicationStatus.OFFER, entry.getStatus());
+        assertEquals(today(), entry.getDate());
+        assertEquals("Riley", entry.getRecruiter().getFirstName());
+        assertEquals("Offer revised", entry.getNote());
+    }
+
+    @Test
+    void reviseOfferHandsTheApplicantAPendingOfferRevisedNoticeAndAuditsIt() {
+        Application application = applicationWithOffer(OfferStatus.PENDING, 1);
+
+        service.reviseOffer(RECRUITER, application.getApplicationId(), terms(), 1);
+
+        var notices = notificationRepository.findByRecipientOrderByNotificationIdAsc(application.getApplicant());
+        assertEquals(1, notices.size());
+        assertEquals(NotificationType.OFFER_REVISED, notices.get(0).getType());
+        assertEquals(NotificationStatus.PENDING, notices.get(0).getStatus());
+        assertAudit(AuditAction.REVISE_OFFER, AuditOutcome.DONE, application);
+    }
+
+    @Test
+    void reviseOfferIsRefusedWhenTheOfferIsGoneOrAnswered() {
+        Application withdrawn = applicationWithOffer(OfferStatus.PENDING, 1);
+        withdrawn.setApplicationStatus(ApplicationStatus.WITHDRAWN);
+        Application rejected = applicationWithOffer(OfferStatus.RESCINDED, 1);
+        rejected.setApplicationStatus(ApplicationStatus.REJECTED);
+        Application hired = applicationWithOffer(OfferStatus.ACCEPTED, 1);
+        hired.setApplicationStatus(ApplicationStatus.HIRED);
+        Application declined = applicationWithOffer(OfferStatus.DECLINED, 1);
+        declined.setApplicationStatus(ApplicationStatus.OFFER_DECLINED);
+        Application interview = applicationAt(ApplicationStatus.INTERVIEW);
+
+        for (Application application : List.of(withdrawn, rejected, hired, declined, interview)) {
+            ApplicationActionRefusedException refused = assertThrows(ApplicationActionRefusedException.class,
+                    () -> service.reviseOffer(RECRUITER, application.getApplicationId(), terms(), 1));
+            assertEquals(application.getApplicationStatus(), refused.getCurrentStage());
+        }
+        assertEquals("90000 USD / year", hired.getOffer().getSalary());
+        assertTrue(notificationRepository.findByRecipientOrderByNotificationIdAsc(hired.getApplicant()).isEmpty());
+    }
+
+    @Test
+    void reviseOfferIsRefusedWhenThePostingIsClosed() {
+        Application application = applicationWithOffer(OfferStatus.PENDING, 1);
+        analyst.setPostStatus(PostStatus.CLOSED);
+
+        assertThrows(ApplicationActionRefusedException.class,
+                () -> service.reviseOffer(RECRUITER, application.getApplicationId(), terms(), 1));
+        assertEquals(1, application.getOffer().getRevision());
+    }
+
+    @Test
+    void reviseOfferIsRefusedWhenTheRevisionShownIsNotTheCurrentOne() {
+        Application application = applicationWithOffer(OfferStatus.PENDING, 2);
+
+        assertThrows(ApplicationActionRefusedException.class,
+                () -> service.reviseOffer(RECRUITER, application.getApplicationId(), terms(), 1));
+        assertThrows(ApplicationActionRefusedException.class,
+                () -> service.reviseOffer(RECRUITER, application.getApplicationId(), terms(), null));
+        assertEquals(2, application.getOffer().getRevision());
+        assertEquals("90000 USD / year", application.getOffer().getSalary());
+    }
+
+    @Test
+    void reviseOfferRejectsAnInvalidDeadlineAndChangesNothing() {
+        Application application = applicationWithOffer(OfferStatus.PENDING, 1);
+        OfferTerms past = new OfferTerms(today().plusDays(30), terms().compensation(), null, today().minusDays(1));
+
+        assertThrows(OfferTermsInvalidException.class,
+                () -> service.reviseOffer(RECRUITER, application.getApplicationId(), past, 1));
+        assertEquals(1, application.getOffer().getRevision());
+        assertTrue(notificationRepository.findByRecipientOrderByNotificationIdAsc(application.getApplicant()).isEmpty());
+    }
+
+    @Test
+    void reviseOfferAnswersNotFoundForAnotherOrganization() {
+        Organization other = organizationRepository.save(new Organization("Other Org"));
+        Application foreign = applicationIn(posting(other, 1), ApplicationStatus.OFFER);
+
+        assertThrows(ApplicationNotFoundException.class,
+                () -> service.reviseOffer(RECRUITER, foreign.getApplicationId(), terms(), 1));
+    }
+
     // ---- fixtures
 
     private OfferTerms terms() {

@@ -34,6 +34,9 @@ public class RecruiterOfferService {
     // A14
     private static final int DEFAULT_DEADLINE_DAYS = 7;
 
+    // The history entry of a revision has the stage Offer again; the note is how it is told from the extension
+    static final String REVISION_NOTE = "Offer revised";
+
     private final RecruiterOrganization recruiterOrganization;
     private final ApplicationRepository applicationRepository;
     private final RecruiterRepository recruiterRepository;
@@ -115,6 +118,50 @@ public class RecruiterOfferService {
         notificationService.notify(application.getApplicant(), NotificationType.OFFER,
                 "You have an offer for " + posting.getTitle() + " at " + posting.getOrganization().getName() + ": "
                         + clean.salary() + ", starting " + clean.startDate() + ". Respond by " + clean.deadline() + ".");
+        return offered(application);
+    }
+
+    // CO-15.2. expectedRevision is the revision of the terms the recruiter was editing; if a colleague revised the
+    // offer since, it is refused so one revision does not silently replace another.
+    @Transactional
+    public OfferedApplication reviseOffer(String recruiterEmail, Long applicationId, OfferTerms terms,
+                                          Integer expectedRevision) {
+        Application application = lockOwnApplication(recruiterEmail, applicationId, AuditAction.REVISE_OFFER);
+        ApplicationStatus stage = application.getApplicationStatus();
+        if (!holdsUnansweredOffer(application)) {
+            throw staleStage(recruiterEmail, AuditAction.REVISE_OFFER, applicationId,
+                    new ApplicationActionRefusedException(stage, "This application is at the " + stage.getLabel()
+                            + " stage and holds no unanswered offer."));
+        }
+        JobPosting posting = application.getJobPosting();
+        if (posting.getPostStatus() == PostStatus.CLOSED) {
+            throw staleStage(recruiterEmail, AuditAction.REVISE_OFFER, applicationId,
+                    new ApplicationActionRefusedException(stage, "This posting is closed and its offers can no longer "
+                            + "be revised."));
+        }
+        Offer offer = application.getOffer();
+        if (expectedRevision == null || expectedRevision != offer.getRevision()) {
+            throw staleStage(recruiterEmail, AuditAction.REVISE_OFFER, applicationId,
+                    new ApplicationActionRefusedException(stage, "The offer was revised since you opened it. "
+                            + "Reopen it to see the current terms."));
+        }
+        LocalDate today = today(posting.getOrganization());
+        CleanTerms clean = clean(terms, today);
+
+        Recruiter recruiter = recruiterRepository.findByEmailIgnoreCase(recruiterEmail).orElseThrow();
+        offer.setStartDate(clean.startDate());
+        offer.setSalary(clean.salary());
+        offer.setTerms(clean.otherTerms());
+        offer.setExpirationDate(clean.deadline());
+        offer.setRevision(offer.getRevision() + 1);
+        application.getStatusHistory().add(StatusHistoryEntry.advancedBy(ApplicationStatus.OFFER, today, recruiter,
+                REVISION_NOTE));
+        auditLog.done(recruiterEmail, AuditAction.REVISE_OFFER, AuditTarget.APPLICATION, applicationId,
+                "Revision " + offer.getRevision() + ": " + clean.salary() + ", respond by " + clean.deadline());
+        notificationService.notify(application.getApplicant(), NotificationType.OFFER_REVISED,
+                "The offer for " + posting.getTitle() + " at " + posting.getOrganization().getName()
+                        + " was revised: " + clean.salary() + ", starting " + clean.startDate() + ". Respond by "
+                        + clean.deadline() + ".");
         return offered(application);
     }
 
