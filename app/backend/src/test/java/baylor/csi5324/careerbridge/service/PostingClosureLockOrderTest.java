@@ -1,0 +1,156 @@
+package baylor.csi5324.careerbridge.service;
+
+import baylor.csi5324.careerbridge.model.AccountStatus;
+import baylor.csi5324.careerbridge.model.Applicant;
+import baylor.csi5324.careerbridge.model.Application;
+import baylor.csi5324.careerbridge.model.ApplicationStatus;
+import baylor.csi5324.careerbridge.model.JobPosting;
+import baylor.csi5324.careerbridge.model.Offer;
+import baylor.csi5324.careerbridge.model.Organization;
+import baylor.csi5324.careerbridge.model.PostStatus;
+import baylor.csi5324.careerbridge.model.ResumeSnapshot;
+import baylor.csi5324.careerbridge.model.StatusHistoryEntry;
+import baylor.csi5324.careerbridge.repository.ApplicantRepository;
+import baylor.csi5324.careerbridge.repository.ApplicationRepository;
+import baylor.csi5324.careerbridge.repository.JobPostingRepository;
+import baylor.csi5324.careerbridge.repository.OrganizationRepository;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+// SCRUM-287: closing a filled posting must lock the other applications in ascending id order, as every other
+// writer does; a different order deadlocks against a transaction that locks them in id order
+@SpringBootTest
+class PostingClosureLockOrderTest {
+
+    @Autowired
+    private ApplicationService applicationService;
+
+    @Autowired
+    private OrganizationRepository organizationRepository;
+
+    @Autowired
+    private JobPostingRepository jobPostingRepository;
+
+    @Autowired
+    private ApplicantRepository applicantRepository;
+
+    @Autowired
+    private ApplicationRepository applicationRepository;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Test
+    @Timeout(60)
+    void closingFilledPostingLocksOtherApplicationsInAscendingIdOrder() throws Exception {
+        String suffix = String.valueOf(System.nanoTime());
+        Organization org = organizationRepository.save(new Organization("Lock Order Org " + suffix));
+        JobPosting posting = new JobPosting();
+        posting.setOrganization(org);
+        posting.setTitle("Lock Order Role " + suffix);
+        posting.setLocation("Remote");
+        posting.setEmploymentType("Full-time");
+        posting.setNumberOfOpenings(1);
+        posting.setDatePosted(LocalDate.now());
+        posting.setApplicationDeadline(LocalDate.now().plusDays(14));
+        posting.setPostStatus(PostStatus.PUBLISHED);
+        posting = jobPostingRepository.save(posting);
+
+        Applicant winner = saveApplicant("winner-" + suffix + "@example.com");
+        Applicant low = saveApplicant("low-" + suffix + "@example.com");
+        Applicant high = saveApplicant("high-" + suffix + "@example.com");
+        Application winnerApp = saveApplication(winner, posting);
+        Application lowApp = saveApplication(low, posting);
+        Application highApp = saveApplication(high, posting);
+        // Rewriting the lower row moves it behind the higher one in the table, so a scan without ORDER BY
+        // returns the higher id first and exposes a descending lock order
+        jdbc.update("UPDATE applications SET date_applied = date_applied WHERE application_id = ?",
+                lowApp.getApplicationId());
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            CountDownLatch holderHoldsLow = new CountDownLatch(1);
+            TransactionTemplate tx = new TransactionTemplate(transactionManager);
+            Future<?> holder = pool.submit(() -> tx.executeWithoutResult(status -> {
+                applicationRepository.findByIdForUpdate(lowApp.getApplicationId()).orElseThrow();
+                holderHoldsLow.countDown();
+                sleep(1500);
+                applicationRepository.findByIdForUpdate(highApp.getApplicationId()).orElseThrow();
+            }));
+            holderHoldsLow.await();
+            Future<?> accept = pool.submit(
+                    () -> applicationService.acceptOffer(winnerApp.getApplicationId(), winner.getEmail(), 1));
+
+            accept.get(30, TimeUnit.SECONDS);
+            holder.get(30, TimeUnit.SECONDS);
+
+            for (Application other : List.of(lowApp, highApp)) {
+                Application reloaded = applicationRepository
+                        .findWithDetailsByApplicationId(other.getApplicationId()).orElseThrow();
+                assertEquals(ApplicationStatus.REJECTED, reloaded.getApplicationStatus());
+            }
+        } finally {
+            pool.shutdownNow();
+            applicationRepository.deleteAllById(List.of(
+                    winnerApp.getApplicationId(), lowApp.getApplicationId(), highApp.getApplicationId()));
+            jobPostingRepository.deleteById(posting.getJobPostId());
+            organizationRepository.deleteById(org.getOrganizationId());
+            applicantRepository.deleteAllById(List.of(winner.getUserId(), low.getUserId(), high.getUserId()));
+        }
+    }
+
+    private static void sleep(long millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private Applicant saveApplicant(String email) {
+        Applicant applicant = new Applicant();
+        applicant.setFirstName("Lock");
+        applicant.setLastName("Order");
+        applicant.setEmail(email);
+        applicant.setAccountStatus(AccountStatus.ACTIVE);
+        return applicantRepository.save(applicant);
+    }
+
+    private Application saveApplication(Applicant applicant, JobPosting posting) {
+        LocalDate today = LocalDate.now();
+        Application application = new Application(
+                applicant,
+                posting,
+                new ResumeSnapshot("cv.pdf", "application/pdf", 512L),
+                today);
+        application.setApplicationStatus(ApplicationStatus.OFFER);
+        application.getStatusHistory().add(new StatusHistoryEntry(ApplicationStatus.OFFER, today));
+        application.setOffer(new Offer(
+                application,
+                today,
+                today.plusDays(30),
+                "$70,000 USD per year",
+                "Standard terms.",
+                today.plusDays(7),
+                null));
+        return applicationRepository.save(application);
+    }
+}
