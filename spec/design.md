@@ -2376,6 +2376,7 @@ classDiagram
 **Figure 76: DCD, open the organization’s postings (UC-14)**
 
 Figure 77 shows reviewing, advancing and rejecting an application and recording interviews.
+`BatchAdvance` advances several applications, each in its own transaction.
 `NotificationService` is drawn with its repository in Figure 75.
 
 ```mermaid
@@ -2398,10 +2399,14 @@ classDiagram
         +viewPosting(Principal, Long) PostingApplicantsResponse
         +reviewApplication(Principal, Long) ApplicationReviewResponse
         +advanceApplication(Principal, Long, AdvanceApplicationRequest) ResponseEntity
+        +advanceApplications(Principal, AdvanceApplicationsRequest) ResponseEntity
         +rejectApplication(Principal, Long, RejectApplicationRequest) ResponseEntity
         +recordInterview(Principal, Long, RecordInterviewRequest) ResponseEntity
         +recordInterviewOutcome(Principal, Long, Long, RecordInterviewOutcomeRequest) ResponseEntity
         +downloadResume(Principal, Long) ResponseEntity~byte[]~
+    }
+    class BatchAdvance {
+        +advance(String, List~Item~) List~Result~
     }
     class RecruiterApplicationsService {
         +viewPosting(String, Long) PostingApplicants
@@ -2507,6 +2512,8 @@ classDiagram
     RecruiterApplicationsService ..> AuditLog
     AuditLog ..> RecruiterOrganization
     RecruiterApplicantsController ..> RecruiterApplicationsService
+    RecruiterApplicantsController ..> BatchAdvance
+    BatchAdvance ..> RecruiterApplicationsService
 
     Application "1" *-- "*" Interview : interviews
     Application "1" *-- "1..*" StatusHistoryEntry : statusHistory
@@ -2681,6 +2688,7 @@ classDiagram
         DONE
         NOT_FOUND
         STALE_STAGE
+        REFUSED
     }
     class AuditEntry {
         -Long auditEntryId
