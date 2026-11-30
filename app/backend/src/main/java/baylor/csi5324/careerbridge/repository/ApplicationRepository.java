@@ -51,6 +51,14 @@ public interface ApplicationRepository extends JpaRepository<Application, Long> 
     @Query("SELECT a.jobPosting.jobPostId FROM Application a WHERE a.applicationId = :applicationId")
     Optional<Long> findJobPostIdByApplicationId(@Param("applicationId") Long applicationId);
 
+    // Locks in ascending id so every transaction that locks several applications waits in the same order (SCRUM-287).
+    // No fetch graph: PostgreSQL rejects FOR UPDATE on the nullable side of an outer join
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT a FROM Application a WHERE a.jobPosting = :posting AND a.applicationStatus IN :statuses "
+            + "ORDER BY a.applicationId")
+    List<Application> findByJobPostingAndApplicationStatusInForUpdate(@Param("posting") JobPosting posting,
+                                                                       @Param("statuses") Collection<ApplicationStatus> statuses);
+
     long countByJobPostingAndApplicationStatus(JobPosting jobPosting, ApplicationStatus status);
 
     // The applicant comes with each row: the recruiter's list of a posting shows their names
