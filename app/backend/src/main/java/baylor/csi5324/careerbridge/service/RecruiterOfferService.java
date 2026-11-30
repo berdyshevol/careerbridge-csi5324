@@ -236,11 +236,12 @@ public class RecruiterOfferService {
     private Application lockOwnApplication(String recruiterEmail, Long applicationId, AuditAction action) {
         Long postingId = applicationRepository.findJobPostIdByApplicationId(applicationId)
                 .orElseThrow(() -> notFound(recruiterEmail, action, applicationId));
-        jobPostingRepository.findByIdForUpdate(postingId)
-                .orElseThrow(() -> notFound(recruiterEmail, action, applicationId));
-        return applicationRepository.findByIdForUpdate(applicationId)
+        Application locked = applicationRepository.findByIdForUpdate(applicationId)
                 .filter(found -> actsFor(recruiterEmail, found.getJobPosting().getOrganization()))
                 .orElseThrow(() -> notFound(recruiterEmail, action, applicationId));
+        jobPostingRepository.findByIdForUpdate(postingId)
+                .orElseThrow(() -> notFound(recruiterEmail, action, applicationId));
+        return locked;
     }
 
     private static boolean holdsUnansweredOffer(Application application) {
