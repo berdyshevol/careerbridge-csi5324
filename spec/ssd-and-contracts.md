@@ -299,7 +299,7 @@ startOffer(applicationId) only presents the offer form, or the current terms of 
 
 **Postconditions:**
 
-- An Offer instance was created and associated with the Application; its _dateExtended_ became the current date, its _salary_ became the compensation in offerTerms, its _expirationDate_ became the response deadline, and its _status_ became Extended.
+- An Offer instance was created and associated with the Application; its _dateExtended_ became the current date, its _startDate_, _salary_ and _terms_ became the values in offerTerms, its _expirationDate_ became the response deadline, and its _status_ became Pending (awaiting the applicant's answer).
 
 - The Application's _applicationStatus_ became Offer, and its _statusHistory_ gained the entry Offer with the current date and the Recruiter.
 
