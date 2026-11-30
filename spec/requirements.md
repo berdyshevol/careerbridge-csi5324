@@ -98,7 +98,7 @@ The requirements below come from the use cases in section 4.2. Each functional r
 
 - **FR-UC15.7:** The system shall let a Recruiter revise an unanswered offer's terms, response deadline or offer letter, keep the application in the Offer stage, record the revision with the date and the Recruiter, and tell the applicant what changed. (A14; UC-15 extension 1b)
 
-- **FR-UC15.8:** The system shall warn the Recruiter when no interview with the outcome Passed is recorded, and when the posting's accepted plus outstanding offers already equal its openings, and shall let the Recruiter continue or cancel. (A2, A3; UC-15 extensions 2a, 2b)
+- **FR-UC15.8:** The system shall warn the Recruiter when no interview with the outcome Passed is recorded, and when this offer would bring the posting's accepted plus outstanding offers up to its openings, and shall let the Recruiter continue or cancel. (A2, A3; UC-15 extensions 2a, 2b)
 
 - **FR-UC15.9:** If, since the Recruiter started, the application was withdrawn or rejected, the applicant answered the offer, or the posting was filled, the system shall report the current status and shall not make or revise the offer. (UC-15 extension 5b)
 

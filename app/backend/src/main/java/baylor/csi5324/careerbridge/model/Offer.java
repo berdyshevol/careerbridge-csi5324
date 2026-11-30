@@ -37,7 +37,9 @@ public class Offer {
     @Column(nullable = false, length = 255)
     private String salary;
 
-    @Column(length = 4000)
+    public static final int TERMS_LIMIT = 4000;
+
+    @Column(length = TERMS_LIMIT)
     private String terms;
 
     @Column(nullable = false)
