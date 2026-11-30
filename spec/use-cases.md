@@ -4,7 +4,7 @@
 
 ## 4. Use Case Model
 
-This section describes CareerBridge's behavior from each actor's point of view: the use-case diagram (4.1), the fifteen fully-dressed use cases (4.2), the system sequence diagram and operation contracts of each use case (4.3), and the first user-interface drafts (4.4). The use cases follow Larman's fully-dressed format (Applying UML and Patterns, ch. 6), with the rows of the course template. Every customer rule is written into a precondition, a step, an extension or a special requirement and tagged with its business-rule ID (BR-n, Table 2); every team decision is tagged with its assumption ID (A-n, Table 1).
+This section describes CareerBridge's behavior from each actor's point of view: the use-case diagram (4.1) and the fifteen fully-dressed use cases (4.2). The use cases follow Larman's fully-dressed format (Applying UML and Patterns, ch. 6), with the rows of the course template. Every customer rule is written into a precondition, a step, an extension or a special requirement and tagged with its business-rule ID (BR-n, Table 2); every team decision is tagged with its assumption ID (A-n, Table 1).
 
 ### 4.1 Use Case Diagram
 
