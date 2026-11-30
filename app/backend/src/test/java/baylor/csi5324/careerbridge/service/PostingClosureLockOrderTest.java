@@ -77,8 +77,10 @@ class PostingClosureLockOrderTest {
         JobPosting otherPosting = savePosting(org, "Lock Order Other " + suffix);
 
         Applicant winner = saveApplicant("winner-" + suffix + "@example.com");
-        Applicant low = saveApplicant("low-" + suffix + "@example.com");
+        // The closing query joins the applicants, so their order can set the order of the result too; creating the
+        // higher application's applicant first makes both tables lead to the higher id
         Applicant high = saveApplicant("high-" + suffix + "@example.com");
+        Applicant low = saveApplicant("low-" + suffix + "@example.com");
         Application winnerApp = saveApplication(winner, posting);
         Application lowApp = saveApplication(low, posting);
         Application highApp = saveApplication(high, posting);
@@ -105,8 +107,14 @@ class PostingClosureLockOrderTest {
                 applicationRepository.findByIdForUpdate(highApp.getApplicationId()).orElseThrow();
             }));
             holderHoldsLow.await();
-            Future<?> accept = pool.submit(
-                    () -> applicationService.acceptOffer(winnerApp.getApplicationId(), winner.getEmail(), 1));
+            // With few rows the planner may reach the posting's applications through an index and return them in
+            // id order whatever the row order on disk, which hides a descending lock order. SET LOCAL reaches only
+            // this transaction, which acceptOffer joins, and forces the scan that follows the rows on disk
+            Future<?> accept = pool.submit(() -> tx.executeWithoutResult(status -> {
+                jdbc.execute("SET LOCAL enable_indexscan = off");
+                jdbc.execute("SET LOCAL enable_bitmapscan = off");
+                applicationService.acceptOffer(winnerApp.getApplicationId(), winner.getEmail(), 1);
+            }));
 
             // Only now does the closing query hold what it is going to hold: on the fixed code nothing yet and it
             // waits for the lower row, on the old code the higher row and it waits for the lower one. The holder
