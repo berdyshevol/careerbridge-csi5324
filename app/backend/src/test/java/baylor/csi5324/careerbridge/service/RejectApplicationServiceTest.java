@@ -131,7 +131,7 @@ class RejectApplicationServiceTest {
     void rescindsThePendingOfferWhenRejectingAtTheOfferStage() {
         Application application = applicationAt(ApplicationStatus.OFFER);
         Offer offer = new Offer(application, LocalDate.now(), LocalDate.now().plusDays(30), "$90,000", "Terms",
-                LocalDate.now().plusDays(7), "offer.pdf");
+                LocalDate.now().plusDays(7));
         application.setOffer(offer);
         applicationRepository.save(application);
 

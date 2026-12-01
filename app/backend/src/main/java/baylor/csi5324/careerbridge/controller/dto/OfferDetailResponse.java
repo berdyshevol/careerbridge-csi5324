@@ -13,7 +13,7 @@ public record OfferDetailResponse(Long offerId, Long applicationId, Long posting
                                   String organizationName, LocalDate dateExtended,
                                   LocalDate startDate, String salary, String terms,
                                   LocalDate expirationDate, String offerLetterFileName,
-                                  OfferStatus status, LocalDate responseDate, int revision,
+                                  Long offerLetterFileSize, OfferStatus status, LocalDate responseDate, int revision,
                                   boolean expired, boolean canRespond) {
 
     public static OfferDetailResponse from(Application application, Instant now) {
@@ -32,6 +32,7 @@ public record OfferDetailResponse(Long offerId, Long applicationId, Long posting
                 offer.getTerms(),
                 offer.getExpirationDate(),
                 offer.getOfferLetterFileName(),
+                offer.getOfferLetterFileSize(),
                 offer.getStatus(),
                 offer.getResponseDate(),
                 offer.getRevision(),

@@ -112,7 +112,7 @@ public class RecruiterOfferService {
         Recruiter recruiter = recruiterRepository.findByEmailIgnoreCase(recruiterEmail).orElseThrow();
         LocalDate today = today(posting.getOrganization());
         Offer offer = new Offer(application, today, clean.startDate(), clean.salary(), clean.otherTerms(),
-                clean.deadline(), null);
+                clean.deadline());
         application.setOffer(offer);
         application.setApplicationStatus(ApplicationStatus.OFFER);
         application.getStatusHistory().add(StatusHistoryEntry.advancedBy(ApplicationStatus.OFFER, today, recruiter, null));

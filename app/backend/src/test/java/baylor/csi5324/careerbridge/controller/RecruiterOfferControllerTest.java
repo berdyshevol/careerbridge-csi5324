@@ -213,7 +213,7 @@ class RecruiterOfferControllerTest {
                         new StatusHistoryEntry(ApplicationStatus.OFFER, LocalDate.of(2026, 11, 29))), List.of());
         Offer offer = new Offer(new Application(jordan, new JobPosting(), new ResumeSnapshot("cv.pdf",
                 "application/pdf", 1L), LocalDate.of(2026, 10, 9)), LocalDate.of(2026, 11, 29),
-                LocalDate.of(2027, 1, 11), "95000 USD / year", "Remote", LocalDate.of(2026, 12, 6), null);
+                LocalDate.of(2027, 1, 11), "95000 USD / year", "Remote", LocalDate.of(2026, 12, 6));
         offer.setRevision(revision);
         return new OfferedApplication(review, offer);
     }

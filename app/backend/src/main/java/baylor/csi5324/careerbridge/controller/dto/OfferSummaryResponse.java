@@ -9,7 +9,8 @@ import java.time.ZoneId;
 
 public record OfferSummaryResponse(Long offerId, LocalDate dateExtended, LocalDate startDate,
                                    String salary, String terms, LocalDate expirationDate,
-                                   String offerLetterFileName, OfferStatus status,
+                                   String offerLetterFileName, Long offerLetterFileSize,
+                                   OfferStatus status,
                                    LocalDate responseDate, int revision,
                                    boolean expired, boolean canRespond) {
 
@@ -23,6 +24,7 @@ public record OfferSummaryResponse(Long offerId, LocalDate dateExtended, LocalDa
                 offer.getTerms(),
                 offer.getExpirationDate(),
                 offer.getOfferLetterFileName(),
+                offer.getOfferLetterFileSize(),
                 offer.getStatus(),
                 offer.getResponseDate(),
                 offer.getRevision(),
