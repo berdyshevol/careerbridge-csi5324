@@ -416,6 +416,8 @@ export type ApplicationAction = "WITHDRAW" | "ACCEPT_OFFER" | "DECLINE_OFFER";
 export type StatusHistoryEntry = {
   status: ApplicationStage;
   date: string;
+  // The moment of the change; null for an entry made before the time was kept (NFR-UC14.4)
+  changedAt?: string | null;
   // Only the recruiter's own review of an application carries these (NFR-UC14.3)
   recruiter?: string | null;
   note?: string | null;
@@ -477,7 +479,7 @@ type RawApplicationDetail = Omit<
   "applicationStatus" | "statusHistory" | "rejectedAtStage"
 > & {
   applicationStatus: string;
-  statusHistory: { status: string; date: string }[];
+  statusHistory: { status: string; date: string; changedAt: string | null }[];
   rejectedAtStage: string | null;
 };
 
@@ -529,6 +531,7 @@ function mapDetail(raw: RawApplicationDetail): ApplicationDetail {
     statusHistory: raw.statusHistory.map((entry) => ({
       status: stageLabel(entry.status),
       date: entry.date,
+      changedAt: entry.changedAt,
     })),
     rejectedAtStage: raw.rejectedAtStage ? stageLabel(raw.rejectedAtStage) : null,
   };
@@ -1009,7 +1012,7 @@ export const INTERVIEW_OUTCOMES = Object.entries(OUTCOME_LABELS);
 type RawApplicationReview = Omit<ApplicationReview, "stage" | "history" | "interviews"> & {
   stage: string;
   interviews: (Omit<RecruiterInterview, "outcome"> & { outcome: string | null })[];
-  history: { stage: string; date: string; recruiter: string | null; note: string | null }[];
+  history: { stage: string; date: string; changedAt: string | null; recruiter: string | null; note: string | null }[];
 };
 
 function mapReview(raw: RawApplicationReview): ApplicationReview {
@@ -1019,6 +1022,7 @@ function mapReview(raw: RawApplicationReview): ApplicationReview {
     history: raw.history.map((entry) => ({
       status: stageLabel(entry.stage),
       date: entry.date,
+      changedAt: entry.changedAt,
       recruiter: entry.recruiter,
       note: entry.note,
     })),
@@ -1321,6 +1325,20 @@ const DATE_TIME_FORMAT: Intl.DateTimeFormatOptions = {
   minute: "2-digit",
   hourCycle: "h23",
 };
+
+const MOMENT_FORMAT: Intl.DateTimeFormatOptions = {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+};
+
+// A moment the backend recorded (an Instant), shown in the zone of whoever reads it
+export function formatMoment(instant: string): string {
+  return new Date(instant).toLocaleString("en-US", MOMENT_FORMAT);
+}
 
 export function formatDateTime(isoDateTime: string): string {
   return new Date(isoDateTime).toLocaleString("en-US", DATE_TIME_FORMAT);

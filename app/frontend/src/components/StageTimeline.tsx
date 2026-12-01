@@ -1,4 +1,4 @@
-import { formatDate, formatDateTime, type InterviewSummary, type StatusHistoryEntry } from "@/lib/api";
+import { formatDate, formatDateTime, formatMoment, type InterviewSummary, type StatusHistoryEntry } from "@/lib/api";
 
 export default function StageTimeline({
   entries,
@@ -29,7 +29,7 @@ export default function StageTimeline({
             <div className="flex flex-col gap-0.5">
               <p className="font-semibold">{entry.status}</p>
               <p className="text-sm text-muted">
-                {formatDate(entry.date)}
+                {entry.changedAt ? formatMoment(entry.changedAt) : formatDate(entry.date)}
                 {entry.recruiter ? ` · ${entry.recruiter}` : ""}
               </p>
               {entry.note && <p className="text-sm">Note: “{entry.note}”</p>}
