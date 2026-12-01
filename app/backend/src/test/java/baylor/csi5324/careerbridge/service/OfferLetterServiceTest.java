@@ -5,17 +5,23 @@ import baylor.csi5324.careerbridge.model.Applicant;
 import baylor.csi5324.careerbridge.model.Application;
 import baylor.csi5324.careerbridge.model.ApplicationStatus;
 import baylor.csi5324.careerbridge.model.JobPosting;
+import baylor.csi5324.careerbridge.model.MembershipRequestType;
+import baylor.csi5324.careerbridge.model.MembershipStatus;
 import baylor.csi5324.careerbridge.model.Offer;
 import baylor.csi5324.careerbridge.model.OfferLetter;
 import baylor.csi5324.careerbridge.model.OfferStatus;
 import baylor.csi5324.careerbridge.model.Organization;
+import baylor.csi5324.careerbridge.model.OrganizationMembership;
 import baylor.csi5324.careerbridge.model.PostStatus;
+import baylor.csi5324.careerbridge.model.Recruiter;
 import baylor.csi5324.careerbridge.model.ResumeSnapshot;
 import baylor.csi5324.careerbridge.repository.ApplicantRepository;
 import baylor.csi5324.careerbridge.repository.ApplicationRepository;
 import baylor.csi5324.careerbridge.repository.JobPostingRepository;
 import baylor.csi5324.careerbridge.repository.OfferLetterRepository;
+import baylor.csi5324.careerbridge.repository.OrganizationMembershipRepository;
 import baylor.csi5324.careerbridge.repository.OrganizationRepository;
+import baylor.csi5324.careerbridge.repository.RecruiterRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -26,6 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -36,6 +43,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 @SpringBootTest
 @Transactional
 class OfferLetterServiceTest {
+
+    private static final String RECRUITER = "riley.chen@example.com";
 
     @Autowired
     private OfferLetterService service;
@@ -50,6 +59,10 @@ class OfferLetterServiceTest {
     @Autowired
     private ApplicantRepository applicantRepository;
     @Autowired
+    private RecruiterRepository recruiterRepository;
+    @Autowired
+    private OrganizationMembershipRepository membershipRepository;
+    @Autowired
     private Clock clock;
 
     private JobPosting analyst;
@@ -59,6 +72,9 @@ class OfferLetterServiceTest {
         applicationRepository.deleteAll();
         jobPostingRepository.deleteAll();
         Organization organization = organizationRepository.save(new Organization("Letter Test Org"));
+        Recruiter riley = recruiterRepository.findByEmailIgnoreCase(RECRUITER).orElseThrow();
+        membershipRepository.save(new OrganizationMembership(riley, organization, MembershipStatus.ACTIVE,
+                MembershipRequestType.NEW_RECRUITER_EXISTING_ORGANIZATION, Instant.EPOCH));
         analyst = posting(organization);
     }
 
@@ -131,6 +147,18 @@ class OfferLetterServiceTest {
 
         assertThrows(ApplicationNotFoundException.class,
                 () -> service.forAdministrator(application.getApplicationId()));
+    }
+
+    // ---- forRecruiter
+
+    @Test
+    void aRecruiterOfTheOrganizationGetsTheLetterOfItsOffer() {
+        Application application = applicationWithOffer(OfferStatus.PENDING);
+        OfferLetter stored = withLetter(application, "offer.pdf");
+
+        OfferLetter letter = service.forRecruiter(RECRUITER, application.getApplicationId());
+
+        assertEquals(stored.getOfferLetterId(), letter.getOfferLetterId());
     }
 
     // ---- fixtures
