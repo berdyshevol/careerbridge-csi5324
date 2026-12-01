@@ -1326,14 +1326,18 @@ const DATE_TIME_FORMAT: Intl.DateTimeFormatOptions = {
   hourCycle: "h23",
 };
 
-const MOMENT_DATE_FORMAT: Intl.DateTimeFormatOptions = { month: "long", day: "numeric", year: "numeric" };
-const MOMENT_TIME_FORMAT: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
+const MOMENT_FORMAT: Intl.DateTimeFormatOptions = {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+};
 
-// A moment the backend recorded (an Instant), shown in the zone of whoever reads it. Date and time are
-// formatted apart because a long month makes toLocaleString join them with "at".
+// A moment the backend recorded (an Instant), shown in the zone of whoever reads it
 export function formatMoment(instant: string): string {
-  const moment = new Date(instant);
-  return `${moment.toLocaleDateString("en-US", MOMENT_DATE_FORMAT)}, ${moment.toLocaleTimeString("en-US", MOMENT_TIME_FORMAT)}`;
+  return new Date(instant).toLocaleString("en-US", MOMENT_FORMAT);
 }
 
 export function formatDateTime(isoDateTime: string): string {
