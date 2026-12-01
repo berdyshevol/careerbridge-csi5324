@@ -7,6 +7,7 @@ import baylor.csi5324.careerbridge.model.Interview;
 import baylor.csi5324.careerbridge.model.InterviewOutcome;
 import baylor.csi5324.careerbridge.model.JobPosting;
 import baylor.csi5324.careerbridge.model.Offer;
+import baylor.csi5324.careerbridge.model.OfferLetter;
 import baylor.csi5324.careerbridge.model.OfferStatus;
 import baylor.csi5324.careerbridge.model.Organization;
 import baylor.csi5324.careerbridge.model.ResumeSnapshot;
@@ -15,6 +16,7 @@ import baylor.csi5324.careerbridge.service.ApplicantApplications;
 import baylor.csi5324.careerbridge.service.ApplicationActionRefusedException;
 import baylor.csi5324.careerbridge.service.ApplicationNotFoundException;
 import baylor.csi5324.careerbridge.service.ApplicationService;
+import baylor.csi5324.careerbridge.service.OfferLetterService;
 import baylor.csi5324.careerbridge.service.OfferResponseResult;
 import baylor.csi5324.careerbridge.service.OfferRevisedException;
 import baylor.csi5324.careerbridge.service.WithdrawalPrompt;
@@ -36,6 +38,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -43,8 +46,10 @@ class ApplicantApplicationsControllerTest {
 
     private static final Instant NOW = Instant.parse("2026-10-30T15:00:00Z");
     private final ApplicationService applicationService = mock(ApplicationService.class);
+    private final OfferLetterService offerLetterService = mock(OfferLetterService.class);
     private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(
-            new ApplicantApplicationsController(applicationService, Clock.fixed(NOW, ZoneOffset.UTC)))
+            new ApplicantApplicationsController(applicationService, offerLetterService,
+                    Clock.fixed(NOW, ZoneOffset.UTC)))
             .setControllerAdvice(new ServiceExceptionHandlers()).build();
 
     @Test
@@ -280,5 +285,27 @@ class ApplicantApplicationsControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"reason\":\"No thanks\"}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void theOfferLetterIsServedAsAPdfAttachment() throws Exception {
+        byte[] pdf = "%PDF-1.4\nan offer letter".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
+        when(offerLetterService.forApplicant("jordan@example.com", 31L))
+                .thenReturn(new OfferLetter(null, "offer.pdf", pdf));
+
+        mockMvc.perform(get("/api/applicant/applications/31/offer/letter").principal(() -> "jordan@example.com"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF))
+                .andExpect(header().string("Content-Disposition", "attachment; filename=\"offer.pdf\""))
+                .andExpect(content().bytes(pdf));
+    }
+
+    @Test
+    void aRefusedLetterIsANotFoundThatRevealsNothing() throws Exception {
+        when(offerLetterService.forApplicant("jordan@example.com", 31L))
+                .thenThrow(new ApplicationNotFoundException(31L));
+
+        mockMvc.perform(get("/api/applicant/applications/31/offer/letter").principal(() -> "jordan@example.com"))
+                .andExpect(status().isNotFound());
     }
 }

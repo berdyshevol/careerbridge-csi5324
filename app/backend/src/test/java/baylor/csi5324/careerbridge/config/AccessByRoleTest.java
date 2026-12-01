@@ -125,6 +125,27 @@ class AccessByRoleTest {
     }
 
     @Test
+    void onlyTheApplicantReadsTheOfferLetterOnTheirRoute() throws Exception {
+        String letter = "/api/applicant/applications/999999/offer/letter";
+
+        mockMvc.perform(get(letter)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(letter).with(as("RECRUITER"))).andExpect(status().isForbidden());
+        mockMvc.perform(get(letter).with(as("ADMINISTRATOR"))).andExpect(status().isForbidden());
+        // Allowed through, so the unknown application is a plain not-found
+        mockMvc.perform(get(letter).with(as("APPLICANT"))).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void onlyTheAdministratorReadsTheOfferLetterOnTheAdminRoute() throws Exception {
+        String letter = "/api/admin/applications/999999/offer/letter";
+
+        mockMvc.perform(get(letter)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(letter).with(as("APPLICANT"))).andExpect(status().isForbidden());
+        mockMvc.perform(get(letter).with(as("RECRUITER"))).andExpect(status().isForbidden());
+        mockMvc.perform(get(letter).with(as("ADMINISTRATOR"))).andExpect(status().isNotFound());
+    }
+
+    @Test
     void onlyARecruiterCreatesAPosting() throws Exception {
         mockMvc.perform(post("/api/postings").with(as("APPLICANT"))
                         .contentType(MediaType.APPLICATION_JSON).content(blankPosting))

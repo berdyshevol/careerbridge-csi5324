@@ -8,6 +8,7 @@ import baylor.csi5324.careerbridge.model.JobPosting;
 import baylor.csi5324.careerbridge.model.MembershipRequestType;
 import baylor.csi5324.careerbridge.model.MembershipStatus;
 import baylor.csi5324.careerbridge.model.Offer;
+import baylor.csi5324.careerbridge.model.OfferLetter;
 import baylor.csi5324.careerbridge.model.Organization;
 import baylor.csi5324.careerbridge.model.PostStatus;
 import baylor.csi5324.careerbridge.model.Resume;
@@ -15,6 +16,7 @@ import baylor.csi5324.careerbridge.model.ResumeSnapshot;
 import baylor.csi5324.careerbridge.repository.ApplicantRepository;
 import baylor.csi5324.careerbridge.repository.ApplicationRepository;
 import baylor.csi5324.careerbridge.repository.JobPostingRepository;
+import baylor.csi5324.careerbridge.repository.OfferLetterRepository;
 import baylor.csi5324.careerbridge.repository.OrganizationMembershipRepository;
 import baylor.csi5324.careerbridge.repository.OrganizationRepository;
 import baylor.csi5324.careerbridge.repository.RecruiterRepository;
@@ -79,6 +81,9 @@ class ReadsChangeNothingTest {
     private ApplicationRepository applicationRepository;
 
     @Autowired
+    private OfferLetterRepository offerLetterRepository;
+
+    @Autowired
     private RecruiterRepository recruiterRepository;
 
     @Autowired
@@ -134,7 +139,8 @@ class ReadsChangeNothingTest {
                                 pattern.endsWith("/offer") ? recruiterInterviewId : recruiterApplicationId)
                                 .replaceAll("\\{[^}]+}", recruiterPostingId)
                         : pattern
-                        .replace("{applicationId}", pattern.endsWith("/offer") ? offerApplicationId : applicationId)
+                        .replace("{applicationId}", pattern.endsWith("/offer") || pattern.endsWith("/offer/letter")
+                                ? offerApplicationId : applicationId)
                         .replaceAll("\\{[^}]+}", pattern.startsWith("/api/admin/requests/") ? requestId
                                 : pattern.endsWith("/edit") ? draftId : postingId))
                 .toList();
@@ -226,6 +232,10 @@ class ReadsChangeNothingTest {
                 "$65,000 USD per year",
                 "Standard benefits.",
                 LocalDate.now().plusDays(14)));
-        return applicationRepository.save(application);
+        Application saved = applicationRepository.saveAndFlush(application);
+        // A letter, so that the download reaches its handler
+        offerLetterRepository.save(new OfferLetter(saved.getOffer(), "read-only-offer.pdf",
+                new byte[]{'%', 'P', 'D', 'F'}));
+        return saved;
     }
 }

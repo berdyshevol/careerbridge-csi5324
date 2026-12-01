@@ -13,6 +13,7 @@ import baylor.csi5324.careerbridge.controller.dto.WithdrawalPromptResponse;
 import baylor.csi5324.careerbridge.controller.dto.WithdrawalResponse;
 import baylor.csi5324.careerbridge.service.ApplicationActionRefusedException;
 import baylor.csi5324.careerbridge.service.ApplicationService;
+import baylor.csi5324.careerbridge.service.OfferLetterService;
 import baylor.csi5324.careerbridge.service.OfferRevisedException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -32,10 +33,13 @@ import java.time.Clock;
 public class ApplicantApplicationsController {
 
     private final ApplicationService applicationService;
+    private final OfferLetterService offerLetterService;
     private final Clock clock;
 
-    public ApplicantApplicationsController(ApplicationService applicationService, Clock clock) {
+    public ApplicantApplicationsController(ApplicationService applicationService,
+                                           OfferLetterService offerLetterService, Clock clock) {
         this.applicationService = applicationService;
+        this.offerLetterService = offerLetterService;
         this.clock = clock;
     }
 
@@ -81,6 +85,11 @@ public class ApplicantApplicationsController {
         } catch (ApplicationActionRefusedException refused) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(ActionRefusalResponse.from(refused));
         }
+    }
+
+    @GetMapping("/{applicationId}/offer/letter")
+    public ResponseEntity<byte[]> downloadOfferLetter(@PathVariable Long applicationId, Principal applicant) {
+        return OfferLetterResponses.pdf(offerLetterService.forApplicant(applicant.getName(), applicationId));
     }
 
     @PostMapping("/{applicationId}/offer/accept")
