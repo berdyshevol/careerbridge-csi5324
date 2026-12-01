@@ -569,7 +569,7 @@ Table 4 traces each functional requirement to the use-case steps it cites, the S
 |FR-UC14.8|UC-14 extension 5d|advanceApplication(applicationId, fromStage, note)|CO-14.2|
 |FR-UC14.9|UC-14 extension *a|reviewApplication(applicationId)|CO-14.1|
 |FR-UC14.10|UC-14 extension 6a|advanceApplication(applicationId, fromStage, note),<br/>rejectApplication(applicationId, fromStage,<br/>reason, comment)|CO-14.2, CO-14.3|
-|FR-UC14.11|UC-14 extension 2a|listPostings()|query (no contract)|
+|FR-UC14.11|UC-14 extension 2a|switchOrganization(organizationId),<br/>listPostings()|CO-14.5, query (no contract)|
 |FR-UC15.1|UC-15 steps 1–2, extension 1a|startOffer(applicationId)|query (no contract)|
 |FR-UC15.2|UC-15 step 3, Special Requirements|extendOffer(applicationId, offerTerms)|CO-15.1|
 |FR-UC15.3|UC-15 step 4, extension 4a|extendOffer(applicationId, offerTerms)|CO-15.1|

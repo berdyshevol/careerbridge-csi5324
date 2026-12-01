@@ -1,6 +1,8 @@
 package baylor.csi5324.careerbridge.model;
 
 import jakarta.persistence.Entity;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 
 import java.time.Instant;
 
@@ -16,6 +18,11 @@ public class Recruiter extends User {
     private String verificationTokenHash;
     private Instant verificationExpiresAt;
 
+    // FR-UC14.11: the organization the recruiter chose to act for. May name one they have since left.
+    @ManyToOne
+    @JoinColumn(name = "acting_organization_id")
+    private Organization actingOrganization;
+
     public Recruiter() {
     }
 
@@ -25,6 +32,14 @@ public class Recruiter extends User {
 
     public void setJobTitle(String jobTitle) {
         this.jobTitle = jobTitle;
+    }
+
+    public Organization getActingOrganization() {
+        return actingOrganization;
+    }
+
+    public void setActingOrganization(Organization actingOrganization) {
+        this.actingOrganization = actingOrganization;
     }
 
     public boolean isEmailVerified() {

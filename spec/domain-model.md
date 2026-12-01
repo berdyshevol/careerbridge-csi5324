@@ -19,7 +19,7 @@ Figure 25; classes and associations that are not in the figure are listed in sec
 | --- | --- |
 | User | userId, First Name, Last Name, email, phone #, account Status, password (kept only as a salted hash, NFR-UC02.1), failed log-ins, locked until (A15) |
 | Applicant | location, headline, skills, education, work experience (a kind of User) |
-| Recruiter | job title, email verified (a kind of User) |
+| Recruiter | job title, email verified, acting organization (a kind of User) |
 | Administrator | none of its own (a kind of User) |
 | Resume | resumeId, file Name, file Type, file Size, content, upload Date |
 | Application | applicationId, dateApplied, applicationStatus, rejectionReason, withdrawnAt |
@@ -87,6 +87,7 @@ Multiplicities are read as "one A is linked to … B".
 | Application | 1 | Status History Entry | 1..* | An application records each stage it reached (role name statusHistory). |
 | Status History Entry | * | Recruiter | 0..1 | A stage a recruiter moved the application to records who moved it; the first entry, made by the applicant, has none. |
 | Recruiter | 1 | Organization Membership | * | A recruiter has a membership for each organization they recruit for. |
+| Recruiter | * | Organization | 0..1 | A recruiter may name the organization they act for now (A16, FR-UC14.11); it must be one they have an Active membership in, and until they choose, the first they joined is used. |
 | Organization Membership | * | Organization | 1 | Each membership is in one organization. |
 | Organization | 1 | Job Posting | * | A job posting belongs to one organization. |
 | Recruiter | 1 | Job Posting | * | A job posting is created by one recruiter. |

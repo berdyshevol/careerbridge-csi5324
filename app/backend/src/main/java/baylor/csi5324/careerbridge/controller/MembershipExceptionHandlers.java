@@ -6,6 +6,7 @@ import baylor.csi5324.careerbridge.controller.dto.RegistrationConflictResponse;
 import baylor.csi5324.careerbridge.service.AlreadyRegisteredException;
 import baylor.csi5324.careerbridge.service.MembershipConflictException;
 import baylor.csi5324.careerbridge.service.MembershipNotFoundException;
+import baylor.csi5324.careerbridge.service.OrganizationNotFoundForRecruiterException;
 import baylor.csi5324.careerbridge.service.MembershipRequestRefusedException;
 import baylor.csi5324.careerbridge.service.OrganizationAlreadyRegisteredException;
 import baylor.csi5324.careerbridge.service.RecruiterNotApprovedException;
@@ -19,10 +20,10 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.util.Map;
 
-// The refusals of UC-08, UC-09 and UC-10, each written for the person on the screen
+// The refusals of UC-08, UC-09, UC-10 and the organization switch (FR-UC14.11), each written for the person on the screen
 @RestControllerAdvice(assignableTypes = {
         RecruiterRegistrationController.class, RecruiterMembershipController.class,
-        AdminMembershipRequestController.class})
+        AdminMembershipRequestController.class, RecruiterActingOrganizationController.class})
 public class MembershipExceptionHandlers {
 
     // Field by field, so the form can put each reason next to its field
@@ -73,6 +74,12 @@ public class MembershipExceptionHandlers {
     @ExceptionHandler(MembershipNotFoundException.class)
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public String handleNotFound(MembershipNotFoundException ex) {
+        return ex.getMessage();
+    }
+
+    @ExceptionHandler(OrganizationNotFoundForRecruiterException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public String handleOrganizationNotFound(OrganizationNotFoundForRecruiterException ex) {
         return ex.getMessage();
     }
 }

@@ -4,16 +4,18 @@ import baylor.csi5324.careerbridge.model.AccountStatus;
 import baylor.csi5324.careerbridge.model.MembershipStatus;
 import baylor.csi5324.careerbridge.model.Organization;
 import baylor.csi5324.careerbridge.model.OrganizationMembership;
+import baylor.csi5324.careerbridge.model.Recruiter;
 import baylor.csi5324.careerbridge.repository.OrganizationMembershipRepository;
 import baylor.csi5324.careerbridge.repository.RecruiterRepository;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
 
 // The organizations a recruiter acts for are their Active OrganizationMemberships (BR-14, A16, UC-09).
-// A recruiter works in one at a time, chosen in the header (UC-09 special requirements); until that
-// switcher exists, one with several works in the one they joined first.
+// A recruiter works in one at a time, chosen in the header (UC-09 special requirements, FR-UC14.11);
+// until they choose, or once the chosen one is no longer Active, the one they joined first.
 @Component
 public class RecruiterOrganization {
 
@@ -28,7 +30,31 @@ public class RecruiterOrganization {
 
     // The organization the recruiter works in now: empty when they have no Active membership
     public Optional<Organization> activeOrganizationOf(String recruiterEmail) {
-        return activeOrganizations(recruiterEmail).stream().findFirst();
+        List<Organization> active = activeOrganizations(recruiterEmail);
+        Optional<Organization> chosen = recruiterRepository.findByEmailIgnoreCase(recruiterEmail)
+                .map(Recruiter::getActingOrganization)
+                .flatMap(acting -> active.stream().filter(sameAs(acting)).findFirst());
+        return chosen.or(() -> active.stream().findFirst());
+    }
+
+    public List<Organization> activeOrganizationsOf(String recruiterEmail) {
+        return activeOrganizations(recruiterEmail);
+    }
+
+    @Transactional
+    public Organization switchTo(String recruiterEmail, Long organizationId) {
+        Organization target = activeOrganizations(recruiterEmail).stream()
+                .filter(organization -> organization.getOrganizationId().equals(organizationId))
+                .findFirst()
+                .orElseThrow(() -> new OrganizationNotFoundForRecruiterException(organizationId));
+        Recruiter recruiter = recruiterRepository.findByEmailIgnoreCase(recruiterEmail).orElseThrow();
+        recruiter.setActingOrganization(target);
+        recruiterRepository.save(recruiter);
+        return target;
+    }
+
+    private static java.util.function.Predicate<Organization> sameAs(Organization other) {
+        return organization -> other != null && organization.getOrganizationId().equals(other.getOrganizationId());
     }
 
     public boolean isActiveMember(String recruiterEmail, Organization organization) {
