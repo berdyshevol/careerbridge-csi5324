@@ -18,6 +18,8 @@ import baylor.csi5324.careerbridge.repository.OfferLetterRepository;
 import baylor.csi5324.careerbridge.repository.OrganizationRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
@@ -84,6 +86,33 @@ class OfferLetterServiceTest {
                 () -> service.forApplicant(other.getEmail(), application.getApplicationId()));
     }
 
+    @Test
+    void anApplicationWithoutAnOfferHasNoLetterToRead() {
+        Application application = applicationWithoutOffer();
+
+        assertThrows(ApplicationNotFoundException.class,
+                () -> service.forApplicant(application.getApplicant().getEmail(), application.getApplicationId()));
+    }
+
+    @Test
+    void anOfferWithoutALetterHasNoLetterToRead() {
+        Application application = applicationWithOffer(OfferStatus.PENDING);
+
+        assertThrows(ApplicationNotFoundException.class,
+                () -> service.forApplicant(application.getApplicant().getEmail(), application.getApplicationId()));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"ACCEPTED,HIRED", "DECLINED,OFFER_DECLINED", "EXPIRED,OFFER", "RESCINDED,REJECTED"})
+    void theLetterStaysReadableAfterTheOfferIsSettled(OfferStatus offerStatus, ApplicationStatus stage) {
+        Application application = applicationWithOffer(offerStatus, stage);
+        OfferLetter stored = withLetter(application, "offer.pdf");
+
+        OfferLetter letter = service.forApplicant(application.getApplicant().getEmail(), application.getApplicationId());
+
+        assertEquals(stored.getOfferLetterId(), letter.getOfferLetterId());
+    }
+
     // ---- fixtures
 
     private static byte[] pdf() {
@@ -110,11 +139,21 @@ class OfferLetterServiceTest {
         return applicantRepository.save(applicant);
     }
 
+    private Application applicationWithoutOffer() {
+        Application application = new Application(applicant(), analyst,
+                new ResumeSnapshot("cv.pdf", "application/pdf", 1024L), LocalDate.now(clock));
+        return applicationRepository.save(application);
+    }
+
     private Application applicationWithOffer(OfferStatus offerStatus) {
+        return applicationWithOffer(offerStatus, ApplicationStatus.OFFER);
+    }
+
+    private Application applicationWithOffer(OfferStatus offerStatus, ApplicationStatus stage) {
         LocalDate today = LocalDate.now(clock);
         Application application = new Application(applicant(), analyst,
                 new ResumeSnapshot("cv.pdf", "application/pdf", 1024L), today);
-        application.setApplicationStatus(ApplicationStatus.OFFER);
+        application.setApplicationStatus(stage);
         Offer offer = new Offer(application, today.minusDays(1), today.plusDays(40), "90000 USD / year",
                 "Remote", today.plusDays(10));
         offer.setStatus(offerStatus);
