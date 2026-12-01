@@ -35,8 +35,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
               <BrandMark />
               CareerBridge
             </Link>
-            <div className="grow" />
             {session?.user.role === "RECRUITER" && <OrganizationSwitcher token={session.token} />}
+            <div className="grow" />
             <AccountMenu user={session?.user ?? null} />
           </div>
         </header>

@@ -63,18 +63,18 @@ export default function OrganizationSwitcher({ token }: { token: string }) {
     }
   }
 
-  const label = "flex h-[42px] min-w-0 items-center gap-2 rounded-box border border-base-300 bg-base-100 px-2.5 text-sm font-semibold text-base-content";
+  const label = "flex h-[42px] w-full min-w-0 items-center gap-2 rounded-box border border-base-300 bg-base-100 px-2.5 text-sm font-semibold text-base-content";
 
   if (state.organizations.length < 2) {
     return (
-      <span className={label}>
+      <span className={`${label} shrink`}>
         <span className="truncate">{acting.name}</span>
       </span>
     );
   }
 
   return (
-    <div ref={root} className="relative min-w-0">
+    <div ref={root} className="relative min-w-0 shrink">
       <button
         ref={trigger}
         type="button"
@@ -98,7 +98,7 @@ export default function OrganizationSwitcher({ token }: { token: string }) {
         <ul
           id={listId}
           role="menu"
-          className="menu absolute left-0 top-full z-10 mt-2 w-64 rounded-box border border-base-300 bg-base-100 p-2 text-base-content"
+          className="menu absolute right-0 top-full z-10 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-box md:left-0 md:right-auto border border-base-300 bg-base-100 p-2 text-base-content"
         >
           {state.organizations.map((organization) => {
             const current = organization.organizationId === acting.organizationId;
