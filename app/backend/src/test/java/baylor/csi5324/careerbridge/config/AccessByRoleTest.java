@@ -195,4 +195,13 @@ class AccessByRoleTest {
                     .andExpect(status().isForbidden());
         }
     }
+
+    @Test
+    void onlyARecruiterReadsTheOfferLetterOnTheRecruiterRoute() throws Exception {
+        String letter = "/api/recruiter/applications/999999/offer/letter";
+
+        mockMvc.perform(get(letter)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(letter).with(as("APPLICANT"))).andExpect(status().isForbidden());
+        mockMvc.perform(get(letter).with(as("ADMINISTRATOR"))).andExpect(status().isForbidden());
+    }
 }
