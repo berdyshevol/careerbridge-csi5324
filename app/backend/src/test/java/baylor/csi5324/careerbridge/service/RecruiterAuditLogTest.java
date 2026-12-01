@@ -63,6 +63,9 @@ class RecruiterAuditLogTest {
     private RecruiterApplicationsService service;
 
     @Autowired
+    private OfferLetterService offerLetterService;
+
+    @Autowired
     private AuditEntryRepository auditEntries;
 
     @Autowired
@@ -181,6 +184,19 @@ class RecruiterAuditLogTest {
         assertEquals(List.of(AuditOutcome.NOT_FOUND), entries.stream().map(AuditEntry::getOutcome).distinct().toList());
         assertEquals(ApplicationStatus.APPLIED,
                 applicationRepository.findById(id).orElseThrow().getApplicationStatus());
+    }
+
+    @Test
+    void theOfferLetterOfAnApplicationOfAnotherOrganizationIsNotFoundAndTheAttemptIsLogged() {
+        Long id = theirApplication.getApplicationId();
+
+        assertThrows(ApplicationNotFoundException.class, () -> offerLetterService.forRecruiter(RECRUITER, id));
+
+        AuditEntry entry = onlyEntry(AuditTarget.APPLICATION, id);
+        assertEquals(AuditAction.DOWNLOAD_OFFER_LETTER, entry.getAction());
+        assertEquals(AuditOutcome.NOT_FOUND, entry.getOutcome());
+        assertEquals(RECRUITER, entry.getRecruiter().getEmail());
+        assertEquals(ours.getOrganizationId(), entry.getOrganization().getOrganizationId());
     }
 
     @Test

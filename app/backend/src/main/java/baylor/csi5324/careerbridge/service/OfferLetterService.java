@@ -1,6 +1,9 @@
 package baylor.csi5324.careerbridge.service;
 
 import baylor.csi5324.careerbridge.model.Application;
+import baylor.csi5324.careerbridge.model.AuditAction;
+import baylor.csi5324.careerbridge.model.AuditOutcome;
+import baylor.csi5324.careerbridge.model.AuditTarget;
 import baylor.csi5324.careerbridge.model.Offer;
 import baylor.csi5324.careerbridge.model.OfferLetter;
 import baylor.csi5324.careerbridge.repository.ApplicationRepository;
@@ -17,12 +20,15 @@ public class OfferLetterService {
     private final ApplicationRepository applicationRepository;
     private final OfferLetterRepository offerLetterRepository;
     private final RecruiterOrganization recruiterOrganization;
+    private final AuditLog auditLog;
 
     public OfferLetterService(ApplicationRepository applicationRepository,
                               OfferLetterRepository offerLetterRepository,
-                              RecruiterOrganization recruiterOrganization) {
+                              RecruiterOrganization recruiterOrganization,
+                              AuditLog auditLog) {
         this.applicationRepository = applicationRepository;
         this.recruiterOrganization = recruiterOrganization;
+        this.auditLog = auditLog;
         this.offerLetterRepository = offerLetterRepository;
     }
 
@@ -48,6 +54,9 @@ public class OfferLetterService {
                 .map(acting -> acting.getOrganizationId().equals(owner))
                 .orElse(false);
         if (!actsForOwner) {
+            // Written before the exception leaves, as for the resume (FR-UC14.9)
+            auditLog.refused(recruiterEmail, AuditAction.DOWNLOAD_OFFER_LETTER, AuditOutcome.NOT_FOUND,
+                    AuditTarget.APPLICATION, applicationId, null);
             throw new ApplicationNotFoundException(applicationId);
         }
         return letterOf(application, applicationId);
