@@ -17,7 +17,7 @@ WATERMARK = "WATERMARK"
 PAGE_BREAK = '<div class="page-break"></div>'
 # A spec file opens with its file title and a line pointing to the spec index; in the PDF the
 # numbered sections of the template are the headings, so both go
-SPEC_HEADER = re.compile(r"\A# CareerBridge — .*\n+(> Part of the CareerBridge specification.*\n+)?")
+SPEC_HEADER = re.compile(r"\A# CareerBridge — .*\n+(> Part of the CareerBridge specification.*\n(?:>.*\n)*\n*)?")
 # Bullets pasted from the Iteration 1 Word document are a private-use glyph no font draws
 WORD_BULLET = ""
 RELATIVE_LINK = re.compile(r"(!?)\[([^\]]*)\]\((?!https?:|#|/|mailto:)([^)\s]+)\)")

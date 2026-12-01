@@ -158,6 +158,7 @@ left open, and:
   reason.
 - `## Screens` — each screen ID, whether the page matches its mockup or what was changed in the
   mockup and why, screen-review's verdict and where the screenshots are, when step g ran.
+- The last line, in every pull request this skill opens, drafts too: `Built with: implement-task`.
 
 Then report the link and anything left for a person to decide.
 
@@ -175,5 +176,6 @@ person.
 - Do not change a ticket's status; assign it only as step 3 says.
 - Do not open the pull request before steps d to g are done, except the draft in "When it stays
   red"; a later fix goes on the same branch.
-- Do not add Claude or AI attribution to commits or the pull request.
+- Do not add Claude or AI attribution to commits or the pull request; the `Built with:` line names
+  the team's process and is the one exception.
 - When only documents changed, skip steps d to f and say so in the pull request.

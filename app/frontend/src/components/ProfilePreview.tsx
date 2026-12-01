@@ -270,31 +270,38 @@ export default function ProfilePreview({
                 Resume on file
               </h2>
               {/* Step 7: a screen reader hears the new resume's name and date */}
-              <div aria-live="polite">
+              <div className="@container" aria-live="polite">
                 {resume ? (
-                  <div className="rounded-xl border border-base-300 px-4 py-3">
-                    <p className="wrap-anywhere text-sm font-semibold">{resume.fileName}</p>
-                    <p className="text-xs text-muted">Uploaded {formatUtcDay(resume.uploadDate)}</p>
-                    <button
-                      type="button"
-                      onClick={() => handleDownload(resume.fileName)}
-                      className="link link-primary wrap-anywhere text-left text-sm font-semibold"
-                    >
-                      Download {resume.fileName}
-                    </button>
-                    <button
-                      ref={deleteButton}
-                      type="button"
-                      onClick={() => {
-                        clearResumeMessages();
-                        setConfirmingDelete(true);
-                      }}
-                      disabled={uploading}
-                      aria-label={`Delete ${resume.fileName}`}
-                      className="btn mt-3 flex w-fit md:btn-sm"
-                    >
-                      Delete
-                    </button>
+                  <div className="rounded-xl border border-base-300 @md:flex @md:items-center">
+                    <div className="min-w-0 px-4 py-3 @md:flex-1">
+                      <p title={resume.fileName} className="line-clamp-2 wrap-anywhere text-sm font-semibold">
+                        {resume.fileName}
+                      </p>
+                      <p className="text-sm text-muted">Uploaded {formatUtcDay(resume.uploadDate)}</p>
+                    </div>
+                    <div className="grid grid-cols-2 border-t border-base-300 @md:flex @md:border-t-0 @md:pr-2">
+                      <button
+                        type="button"
+                        onClick={() => handleDownload(resume.fileName)}
+                        aria-label={`Download ${resume.fileName}`}
+                        className="btn btn-ghost rounded-none rounded-bl-xl -outline-offset-2 text-primary @md:rounded-field"
+                      >
+                        Download
+                      </button>
+                      <button
+                        ref={deleteButton}
+                        type="button"
+                        onClick={() => {
+                          clearResumeMessages();
+                          setConfirmingDelete(true);
+                        }}
+                        disabled={uploading}
+                        aria-label={`Delete ${resume.fileName}`}
+                        className="btn btn-ghost rounded-none rounded-br-xl border-l-base-300 -outline-offset-2 not-disabled:text-muted @md:rounded-field @md:border-l-transparent"
+                      >
+                        Delete
+                      </button>
+                    </div>
                   </div>
                 ) : (
                   // UC-02 step 3: a new applicant lands here and is asked for a resume

@@ -27,7 +27,7 @@ the Actual Result names the test that checked it.
 
 **UC-11 to UC-13, the administrator's list of users (TC-ADM) and the forgotten password of Log In (TC-LI).** Written and reviewed by Zeba Tusnia Towshi. Claude Code (Anthropic) helped
 draft the cases and match each one to its automated test. All cases were rerun on November 25, 2026,
-on `main` after #121 to #142 merged (JUnit 289, Vitest 323, Playwright 154 passed); the Actual Result
+on `main` (JUnit 289, Vitest 323, Playwright 154 passed); the Actual Result
 names the test that checked it.
 
 | Test Case ID | Assigned Tester | Scenario/Condition | Test Inputs | Expected Result | Actual Result | Test Status |
@@ -111,7 +111,7 @@ names the test that checked it.
 | TC-12-05 | Zeba Tusnia Towshi | UC-12 ext. 5a: return for changes | Pending posting, comment "Please clarify the job requirements" | Returned with the comment | As expected (`JobPostingApprovalTest.pendingPostingCanBeReturnedForCorrections`) | Pass |
 | TC-12-06 | Zeba Tusnia Towshi | UC-12 ext. 5b: reject without a reason | Pending posting, empty comment | Refused with 400 and the reason; stays pending | As expected (`JobPostingApprovalTest.rejectionRequiresAReason`; `AdminJobPostingControllerTest.aRejectionWithoutAReasonIsABadRequestWithItsReason`) | Pass |
 | TC-12-07 | Zeba Tusnia Towshi | UC-12 ext. 6c: the posting was already decided | Published posting, approved again | Refused with 409 naming the current status | As expected (`JobPostingApprovalTest.publishedPostingCannotBeApprovedAgain`; `AdminJobPostingControllerTest.aPostingAlreadyDecidedIsAConflictThatNamesItsStatus`) | Pass |
-| TC-12-08 | Zeba Tusnia Towshi | UC-12 ext. 6b: the organization or submitting recruiter is no longer active (SD-7) | A pending posting of a suspended organization; a pending posting of a recruiter whose account is not active | Both refused with 409; the posting stays pending | As expected (`JobPostingApprovalTest.anInactiveOrganizationsPostingStaysPending`, `aPostingOfARecruiterNoLongerActiveStaysPending`; SCRUM-220) | Pass |
+| TC-12-08 | Zeba Tusnia Towshi | UC-12 ext. 6b: the organization or submitting recruiter is no longer active (SD-7) | A pending posting of a suspended organization; a pending posting of a recruiter whose account is not active | Both refused with 409; the posting stays pending | As expected (`JobPostingApprovalTest.anInactiveOrganizationsPostingStaysPending`, `aPostingOfARecruiterNoLongerActiveStaysPending`) | Pass |
 | TC-13-01 | Zeba Tusnia Towshi | UC-13 step 3: a Published posting passes its deadline | Published posting, deadline yesterday | Closed with reason Expired and the time it closed | As expected (`JobPostingExpirationServiceTest.closesOverduePublishedPosting`) | Pass |
 | TC-13-02 | Zeba Tusnia Towshi | UC-13 ext. 2b: a posting never published passes its deadline | Pending Approval and Returned postings, deadline yesterday | Both Expired, not published | As expected (`JobPostingExpirationServiceTest.expiresPendingApprovalPosting`, `expiresReturnedPosting`) | Pass |
 | TC-13-03 | Zeba Tusnia Towshi | UC-13 step 2: the deadline has not passed | Published posting, deadline tomorrow | Unchanged | As expected (`JobPostingExpirationServiceTest.doesNotExpirePostingBeforeDeadline`) | Pass |

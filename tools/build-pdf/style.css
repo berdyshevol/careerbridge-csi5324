@@ -76,9 +76,11 @@ th, td { border: 0.5pt solid #000; padding: 2pt 4pt; vertical-align: top; text-a
 th { background: #dbe5f1; font-weight: bold; }
 tr { break-inside: avoid; }
 th p, td p { margin: 0; }
+/* A long class or test name has no place to break, and would push the table off the page */
+td code { overflow-wrap: anywhere; }
 
-/* A tall sequence diagram shrinks to one page rather than being cut */
-img { max-width: 100%; max-height: 8.6in; height: auto; display: block; margin: 6pt auto 0; break-inside: avoid; }
+/* A tall diagram shrinks to one page rather than being cut, with room for its heading, text and caption */
+img { max-width: 100%; max-height: 7.7in; height: auto; display: block; margin: 6pt auto 0; break-inside: avoid; }
 /* Screenshots are JPEG, diagrams PNG: full width would make the user manual twice as long */
 img[src^="data:image/jpeg"] { max-width: 70%; border: 0.5pt solid #ccc; break-after: avoid; }
 code { font-size: 9.5pt; }
