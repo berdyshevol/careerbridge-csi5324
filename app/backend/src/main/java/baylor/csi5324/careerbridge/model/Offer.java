@@ -46,7 +46,7 @@ public class Offer {
     @Column(nullable = false)
     private LocalDate expirationDate;
 
-    // Replaced by the offer_letters table (SCRUM-312). Mapped only because the column stays one release; V13 drops it.
+    // Replaced by the offer_letters table (SCRUM-312). Mapped only because the column stays one release; a later migration drops it.
     @Column(name = "offer_letter_file_name", length = 255)
     @SuppressWarnings("unused")
     private String unusedOfferLetterFileName;
