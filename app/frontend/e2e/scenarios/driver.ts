@@ -1112,6 +1112,7 @@ export async function moveToScreeningByApi(
 }
 
 const A_DATE = String.raw`[A-Z][a-z]{2} \d{1,2}, \d{4}`;
+const A_MOMENT = String.raw`[A-Z][a-z]+ \d{1,2}, \d{4}, \d{2}:\d{2}`;
 const applicationRows = (page: Page) => page.getByRole("main").getByRole("listitem");
 const applicationRow = (page: Page, posting: Posting) => applicationRows(page).filter({ hasText: posting.title });
 const APPLICATION_FILTERS = { active: "Active", terminal: "Closed" };
@@ -1169,7 +1170,7 @@ export async function expectStagesEntered(page: Page, stages: string[]) {
   const entries = stageHistory(page).getByRole("listitem");
   await expect(entries).toHaveCount(stages.length);
   for (const [index, stage] of stages.entries()) {
-    await expect(entries.nth(index)).toContainText(new RegExp(`^${stage}${A_DATE}`));
+    await expect(entries.nth(index)).toContainText(new RegExp(`^${stage}${A_MOMENT}`));
   }
 }
 
