@@ -27,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -126,10 +127,11 @@ public class DemoPostings implements CommandLineRunner {
             return;
         }
         LocalDate today = LocalDate.now(clock);
-        Application application = new Application(applicant, posting, DEMO_RESUME, today);
+        Instant now = clock.instant();
+        Application application = new Application(applicant, posting, DEMO_RESUME, today, now);
         if (stage == ApplicationStatus.SCREENING) {
             application.setApplicationStatus(stage);
-            application.getStatusHistory().add(new StatusHistoryEntry(stage, today));
+            application.getStatusHistory().add(new StatusHistoryEntry(stage, today, now));
         }
         applicationRepository.save(application);
     }

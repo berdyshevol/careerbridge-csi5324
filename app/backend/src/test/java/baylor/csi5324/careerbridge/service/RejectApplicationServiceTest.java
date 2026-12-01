@@ -87,6 +87,7 @@ class RejectApplicationServiceTest {
         for (ApplicationStatus stage : List.of(ApplicationStatus.APPLIED, ApplicationStatus.SCREENING,
                 ApplicationStatus.INTERVIEW, ApplicationStatus.OFFER)) {
             Application application = applicationAt(stage);
+            Instant before = StageTime.before();
 
             ApplicationReview review = service.rejectApplication(RECRUITER, application.getApplicationId(),
                     stage, REASON, "  Thank you for your time.  ");
@@ -99,6 +100,7 @@ class RejectApplicationServiceTest {
             var entry = review.history().get(review.history().size() - 1);
             assertEquals(ApplicationStatus.REJECTED, entry.getStatus());
             assertEquals(LocalDate.now(clock), entry.getDate());
+            StageTime.assertRecordedSince(before, entry);
             assertEquals("Riley", entry.getRecruiter().getFirstName());
             assertEquals("Thank you for your time.", entry.getNote());
         }

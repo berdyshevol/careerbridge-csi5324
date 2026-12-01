@@ -26,6 +26,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -102,6 +103,7 @@ class ApplicationServiceTest {
     @Test
     void createsTheApplicationAtAppliedWithACopyOfTheResume() {
         JobPosting posting = save("Software Engineer", PostStatus.PUBLISHED, today.plusDays(14));
+        Instant before = StageTime.before();
 
         SubmittedApplication submitted = applicationService.submitApplication(posting.getJobPostId(), JORDAN);
 
@@ -112,6 +114,7 @@ class ApplicationServiceTest {
         // The date the organization sees, not the server's, since the two can differ near midnight
         assertEquals(LocalDate.now(organization.getZoneId()), application.getDateApplied());
         assertEquals(ApplicationStatus.APPLIED, application.getStatusHistory().get(0).getStatus());
+        StageTime.assertRecordedSince(before, application.getStatusHistory().get(0));
         assertEquals(1, submitted.activeApplicationCount());
     }
 
@@ -442,6 +445,7 @@ class ApplicationServiceTest {
     void withdrawsActiveApplicationFreesSlotRetainsAuditRecordAndStillBlocksReapply() {
         JobPosting posting = save("QA Engineer", PostStatus.PUBLISHED, today.plusDays(14));
         Long id = applicationService.submitApplication(posting.getJobPostId(), JORDAN).application().getApplicationId();
+        Instant before = StageTime.before();
 
         WithdrawnApplication withdrawn = applicationService.withdrawApplication(id, JORDAN, "No longer interested");
 
@@ -456,6 +460,7 @@ class ApplicationServiceTest {
         var lastEntry = persisted.getStatusHistory().get(persisted.getStatusHistory().size() - 1);
         assertEquals(ApplicationStatus.WITHDRAWN, lastEntry.getStatus());
         assertEquals("No longer interested", lastEntry.getReason());
+        StageTime.assertRecordedSince(before, lastEntry);
         // Record remains stored for audit (FR-UC06.9) and still blocks reapplying (A5)
         ApplicationRefusedException refused = assertThrows(ApplicationRefusedException.class,
                 () -> applicationService.submitApplication(posting.getJobPostId(), JORDAN));
@@ -514,6 +519,7 @@ class ApplicationServiceTest {
         assertEquals("68,000 USD per year", viewed.getOffer().getSalary());
         assertThrows(ApplicationNotFoundException.class, () -> applicationService.viewOffer(id, SAM));
 
+        Instant before = StageTime.before();
         OfferResponseResult accepted = applicationService.acceptOffer(id, JORDAN, 1);
         assertEquals(ApplicationStatus.HIRED, accepted.application().getApplicationStatus());
         assertEquals(0, accepted.activeApplicationCount());
@@ -525,6 +531,7 @@ class ApplicationServiceTest {
                 persisted.getOffer().getResponseDate());
         assertEquals(ApplicationStatus.HIRED,
                 persisted.getStatusHistory().get(persisted.getStatusHistory().size() - 1).getStatus());
+        StageTime.assertRecordedSince(before, persisted.getStatusHistory().get(persisted.getStatusHistory().size() - 1));
     }
 
     @Test
@@ -533,6 +540,7 @@ class ApplicationServiceTest {
         Application offered = submitWithOffer(posting, today.plusDays(7));
         Long id = offered.getApplicationId();
 
+        Instant before = StageTime.before();
         OfferResponseResult declined = applicationService.declineOffer(id, JORDAN, "Accepted another role", 1);
         assertEquals(ApplicationStatus.OFFER_DECLINED, declined.application().getApplicationStatus());
         assertEquals(0, declined.activeApplicationCount());
@@ -545,6 +553,7 @@ class ApplicationServiceTest {
         var lastEntry = persisted.getStatusHistory().get(persisted.getStatusHistory().size() - 1);
         assertEquals(ApplicationStatus.OFFER_DECLINED, lastEntry.getStatus());
         assertEquals("Accepted another role", lastEntry.getReason());
+        StageTime.assertRecordedSince(before, lastEntry);
         assertEquals(PostStatus.PUBLISHED, jobPostingRepository.findById(posting.getJobPostId()).orElseThrow().getPostStatus());
     }
 
@@ -601,6 +610,7 @@ class ApplicationServiceTest {
                 .application();
         entityManager.flush();
 
+        Instant before = StageTime.before();
         OfferResponseResult accepted = applicationService.acceptOffer(jordanOffer.getApplicationId(), JORDAN, 1);
         assertEquals(ApplicationStatus.HIRED, accepted.application().getApplicationStatus());
 
@@ -613,6 +623,7 @@ class ApplicationServiceTest {
         Application samAfter = reloaded(samOffer.getApplicationId());
         assertEquals(ApplicationStatus.REJECTED, samAfter.getApplicationStatus());
         assertEquals("Posting closed", samAfter.getRejectionReason());
+        StageTime.assertRecordedSince(before, samAfter.getStatusHistory().get(samAfter.getStatusHistory().size() - 1));
         assertEquals(OfferStatus.RESCINDED, samAfter.getOffer().getStatus());
         assertEquals(0, applicationService.viewApplications(SAM).activeApplicationCount());
 

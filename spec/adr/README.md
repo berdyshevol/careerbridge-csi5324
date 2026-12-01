@@ -25,3 +25,4 @@ gets a new record that names the one it replaces, and the old one becomes "Super
 | [0016](0016-applicant-ai-assistant.md) | Read-only applicant help assistant with Gemini API and built-in fallback | Accepted |
 | [0017](0017-recruiter-audit-log.md) | Recruiter actions and refused requests are written to an audit log table | Accepted |
 | [0018](0018-recruiter-acting-organization.md) | The organization a recruiter acts for is stored on the recruiter | Accepted |
+| [0019](0019-stage-change-time.md) | A stage change keeps its moment beside the date; screens show it in the reader's zone | Accepted |

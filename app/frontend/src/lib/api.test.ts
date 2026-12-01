@@ -11,6 +11,7 @@ import { SessionEnded,
   searchQuery,
   startApplication,
   submitApplication,
+  reviewApplication,
   viewApplication,
   viewApplications,
   viewRecruiterPostings,
@@ -513,8 +514,8 @@ describe("viewApplication", () => {
             applicationStatus: "INTERVIEW",
             dateApplied: "2026-09-29",
             statusHistory: [
-              { status: "APPLIED", date: "2026-09-29" },
-              { status: "INTERVIEW", date: "2026-10-08" },
+              { status: "APPLIED", date: "2026-09-29", changedAt: "2026-09-29T15:04:05Z" },
+              { status: "INTERVIEW", date: "2026-10-08", changedAt: null },
             ],
             interviews: [
               {
@@ -538,6 +539,8 @@ describe("viewApplication", () => {
 
     expect(detail?.applicationStatus).toBe("Interview");
     expect(detail?.statusHistory.map((e) => e.status)).toEqual(["Applied", "Interview"]);
+    // The moment of a change reaches the timeline; an old entry has none (NFR-UC14.4)
+    expect(detail?.statusHistory.map((e) => e.changedAt)).toEqual(["2026-09-29T15:04:05Z", null]);
     expect(detail?.interviews[0].location).toBe("1200 Austin Ave, Waco");
   });
 
@@ -935,6 +938,25 @@ describe("deleteResume", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 401 })));
 
     await expect(deleteResume("t")).rejects.toBeInstanceOf(SessionEnded);
+  });
+});
+
+describe("reviewApplication", () => {
+  it("keeps the moment of each stage change beside its date", async () => {
+    const body = {
+      applicationId: 31,
+      stage: "SCREENING",
+      history: [
+        { stage: "APPLIED", date: "2026-10-09", changedAt: "2026-10-09T15:04:05Z", recruiter: null, note: null },
+        { stage: "SCREENING", date: "2026-10-14", changedAt: null, recruiter: "Riley Chen", note: null },
+      ],
+      interviews: [],
+    };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve(body) }));
+
+    const review = await reviewApplication("t", 31);
+
+    expect(review.history.map((entry) => entry.changedAt)).toEqual(["2026-10-09T15:04:05Z", null]);
   });
 });
 

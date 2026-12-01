@@ -173,7 +173,7 @@ tasks.
 
 1. Open **Applications**. Every application shows its organization, dates and stage. **All**,
    **Active** and **Closed** narrow the list.
-2. Select **View** to see one application: its stage, the **Stage history** with dates, and any
+2. Select **View** to see one application: its stage, the **Stage history** with the date and time of each change, in your own time zone, and any
    scheduled interviews. A rejected application shows the reason.
 
 ![Figure 51: Applications, with an offer to answer](../demo/screenshots/F6b-applications-limit-and-offer.jpg)
@@ -291,7 +291,7 @@ one you asked to join first. A recruiter with no approved organization cannot cr
    Screening or Interview.
 2. Add an internal note if you wish; only recruiters of your organization see it. Confirm, or
    **Cancel**.
-3. The **Stage history** shows the new stage, the date, your name and the note. The applicant sees the
+3. The **Stage history** shows the new stage, the date and time, your name and the note. The applicant sees the
    new stage only. An application moves one stage at a time and never back.
 4. If a colleague changed the application since you opened it, the page says so and shows its stage now.
 

@@ -174,6 +174,7 @@ class RecruiterOfferServiceTest {
     @Test
     void extendOfferWritesTheOfferMovesTheApplicationAndRecordsTheEntry() {
         Application application = interviewedWithPassedRound();
+        Instant before = StageTime.before();
 
         OfferedApplication result = service.extendOffer(RECRUITER, application.getApplicationId(), terms());
 
@@ -191,6 +192,7 @@ class RecruiterOfferServiceTest {
         var entry = result.review().history().get(result.review().history().size() - 1);
         assertEquals(ApplicationStatus.OFFER, entry.getStatus());
         assertEquals(today(), entry.getDate());
+        StageTime.assertRecordedSince(before, entry);
         assertEquals("Riley", entry.getRecruiter().getFirstName());
     }
 
@@ -319,6 +321,7 @@ class RecruiterOfferServiceTest {
     void reviseOfferReplacesTheTermsRaisesTheRevisionAndRecordsTheEntry() {
         Application application = applicationWithOffer(OfferStatus.PENDING, 1);
         int entries = application.getStatusHistory().size();
+        Instant before = StageTime.before();
 
         OfferedApplication result = service.reviseOffer(RECRUITER, application.getApplicationId(), terms(), 1);
 
@@ -336,6 +339,7 @@ class RecruiterOfferServiceTest {
         assertEquals(today(), entry.getDate());
         assertEquals("Riley", entry.getRecruiter().getFirstName());
         assertEquals("Offer revised", entry.getNote());
+        StageTime.assertRecordedSince(before, entry);
     }
 
     @Test

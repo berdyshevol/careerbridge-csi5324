@@ -135,7 +135,8 @@ class ApplicantApplicationsControllerTest {
         application.setApplicationStatus(ApplicationStatus.REJECTED);
         application.setRejectionReason("Position filled");
         application.getStatusHistory().add(StatusHistoryEntry.advancedBy(
-                ApplicationStatus.REJECTED, LocalDate.of(2026, 10, 15), null, "Secret rejection comment"));
+                ApplicationStatus.REJECTED, LocalDate.of(2026, 10, 15), java.time.Instant.parse("2026-10-15T20:45:00Z"),
+                null, "Secret rejection comment"));
 
         when(applicationService.viewApplication(42L, "jordan.lee@example.com")).thenReturn(application);
 
@@ -143,6 +144,7 @@ class ApplicantApplicationsControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.rejectionReason").value("Position filled"))
                 .andExpect(jsonPath("$.statusHistory[1].status").value("REJECTED"))
+                .andExpect(jsonPath("$.statusHistory[1].changedAt").value("2026-10-15T20:45:00Z"))
                 .andExpect(content().string(org.hamcrest.Matchers.not(
                         org.hamcrest.Matchers.containsString("Secret rejection comment"))));
     }

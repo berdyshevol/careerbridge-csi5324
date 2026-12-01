@@ -21,6 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -110,12 +111,13 @@ public class RecruiterOfferService {
         CleanTerms clean = clean(terms, today(posting.getOrganization()));
 
         Recruiter recruiter = recruiterRepository.findByEmailIgnoreCase(recruiterEmail).orElseThrow();
-        LocalDate today = today(posting.getOrganization());
+        Instant now = clock.instant();
+        LocalDate today = LocalDate.ofInstant(now, posting.getOrganization().getZoneId());
         Offer offer = new Offer(application, today, clean.startDate(), clean.salary(), clean.otherTerms(),
                 clean.deadline());
         application.setOffer(offer);
         application.setApplicationStatus(ApplicationStatus.OFFER);
-        application.getStatusHistory().add(StatusHistoryEntry.advancedBy(ApplicationStatus.OFFER, today, recruiter, null));
+        application.getStatusHistory().add(StatusHistoryEntry.advancedBy(ApplicationStatus.OFFER, today, now, recruiter, null));
         auditLog.done(recruiterEmail, AuditAction.EXTEND_OFFER, AuditTarget.APPLICATION, applicationId,
                 clean.salary() + ", respond by " + clean.deadline());
         notificationService.notify(application.getApplicant(), NotificationType.OFFER,
@@ -148,7 +150,8 @@ public class RecruiterOfferService {
                     new ApplicationActionRefusedException(stage, "The offer was revised since you opened it. "
                             + "Reopen it to see the current terms."));
         }
-        LocalDate today = today(posting.getOrganization());
+        Instant now = clock.instant();
+        LocalDate today = LocalDate.ofInstant(now, posting.getOrganization().getZoneId());
         CleanTerms clean = clean(terms, today);
 
         Recruiter recruiter = recruiterRepository.findByEmailIgnoreCase(recruiterEmail).orElseThrow();
@@ -157,7 +160,7 @@ public class RecruiterOfferService {
         offer.setTerms(clean.otherTerms());
         offer.setExpirationDate(clean.deadline());
         offer.setRevision(offer.getRevision() + 1);
-        application.getStatusHistory().add(StatusHistoryEntry.advancedBy(ApplicationStatus.OFFER, today, recruiter,
+        application.getStatusHistory().add(StatusHistoryEntry.advancedBy(ApplicationStatus.OFFER, today, now, recruiter,
                 REVISION_NOTE));
         auditLog.done(recruiterEmail, AuditAction.REVISE_OFFER, AuditTarget.APPLICATION, applicationId,
                 "Revision " + offer.getRevision() + ": " + clean.salary() + ", respond by " + clean.deadline());

@@ -75,11 +75,16 @@ public class Application {
 
     public Application(Applicant applicant, JobPosting jobPosting, ResumeSnapshot resumeSnapshot,
                        LocalDate dateApplied) {
+        this(applicant, jobPosting, resumeSnapshot, dateApplied, null);
+    }
+
+    public Application(Applicant applicant, JobPosting jobPosting, ResumeSnapshot resumeSnapshot,
+                       LocalDate dateApplied, Instant appliedAt) {
         this.applicant = applicant;
         this.jobPosting = jobPosting;
         this.resumeSnapshot = resumeSnapshot;
         this.dateApplied = dateApplied;
-        statusHistory.add(new StatusHistoryEntry(ApplicationStatus.APPLIED, dateApplied));
+        statusHistory.add(new StatusHistoryEntry(ApplicationStatus.APPLIED, dateApplied, appliedAt));
     }
 
     public Long getApplicationId() {

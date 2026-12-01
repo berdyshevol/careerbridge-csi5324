@@ -174,7 +174,7 @@ submitApplication checks them all again, because the posting can close or anothe
 
 - The Application's _resumeSnapshot_ became a copy of the Applicant's Resume on file as it is at submission, its file content included, so replacing the Resume later does not change it (FR-UC03.3, A6). With no Resume on file nothing is created (extension 2a).
 
-- The Application's _statusHistory_ gained the entry Applied with the current date.
+- The Application's _statusHistory_ gained the entry Applied with the current date and time.
 
 - A Notification instance was created with _type_ Application confirmation and _status_ Pending, and associated with the Applicant.
 
@@ -218,7 +218,7 @@ listPostings() is a query that changes nothing, so it has no contract. Extension
 
 - The Application's _applicationStatus_ became the next stage of the pipeline: Screening if it was Applied, or Interview if it was Screening (BR-8).
 
-- The Application's _statusHistory_ gained an entry with the new stage, the current date, the Recruiter and the internal note, if one was given.
+- The Application's _statusHistory_ gained an entry with the new stage, the current date and time, the Recruiter and the internal note, if one was given.
 
 - An AuditEntry was created with the _action_ Advance, the Recruiter, the organization they act for, the time, and the stages moved from and to (NFR-UC14.4).
 
@@ -252,7 +252,7 @@ listPostings() is a query that changes nothing, so it has no contract. Extension
 
 - The Application's _applicationStatus_ became Rejected and its _rejectionReason_ became reason.
 
-- The Application's _statusHistory_ gained an entry Rejected with the current date, the Recruiter and the comment, if one was given; the stage at rejection is the entry before it. The comment is for the applicant, so it is also in the Notification below.
+- The Application's _statusHistory_ gained an entry Rejected with the current date and time, the Recruiter and the comment, if one was given; the stage at rejection is the entry before it. The comment is for the applicant, so it is also in the Notification below.
 
 - An AuditEntry was created with the _action_ Reject, the Recruiter, the organization they act for, the time and the _reason_ (NFR-UC14.4).
 
@@ -337,7 +337,7 @@ startOffer(applicationId) only presents the offer form, or the current terms of 
 
 - If offerTerms includes an offer letter, an Offer Letter instance was created with its _fileName_, _fileSize_ and _content_, and associated with the Offer.
 
-- The Application's _applicationStatus_ became Offer, and its _statusHistory_ gained the entry Offer with the current date and the Recruiter.
+- The Application's _applicationStatus_ became Offer, and its _statusHistory_ gained the entry Offer with the current date and time and the Recruiter.
 
 - A Notification instance was created with _type_ Offer and _status_ Pending, and associated with the Applicant who owns the Application's Resume.
 
@@ -365,7 +365,7 @@ startOffer(applicationId) only presents the offer form, or the current terms of 
 
 - If offerTerms includes an offer letter, the Offer's Offer Letter became a new instance with that letter's _fileName_, _fileSize_ and _content_, and any earlier Offer Letter instance was deleted. If offerTerms removes the letter, the Offer's Offer Letter instance was deleted. A change to the letter alone raises _revision_ and records the revision like any other.
 
-- The Application's _statusHistory_ gained an entry recording the revision, with the current date and the Recruiter.
+- The Application's _statusHistory_ gained an entry recording the revision, with the current date and time and the Recruiter.
 
 - A Notification instance was created with _type_ Offer revised and _status_ Pending, and associated with the Applicant who owns the Application's Resume.
 
@@ -453,7 +453,7 @@ If the application does not belong to the logged-in Applicant, no application in
 
 - The Application's _applicationStatus_ became Withdrawn and its _withdrawnAt_ became the current date.
 
-- The Application's _statusHistory_ gained the entry Withdrawn with the current date and the reason, if one was given.
+- The Application's _statusHistory_ gained the entry Withdrawn with the current date and time and the reason, if one was given.
 
 - A Notification instance was created for each recruiter who is an Active member of the posting's Organization, with _type_ Withdrawal and _status_ Pending, and associated with that Recruiter.
 
@@ -509,11 +509,11 @@ If the application does not belong to the logged-in Applicant, no application in
 
 **Postconditions:**
 
-- The Application's _applicationStatus_ became Hired, and its _statusHistory_ gained the entry Hired with the current date.
+- The Application's _applicationStatus_ became Hired, and its _statusHistory_ gained the entry Hired with the current date and time.
 
 - The Offer's _status_ became Accepted and its _responseDate_ became the current date.
 
-- If the Job Posting now has as many Hired applications as its _numberOfOpenings_ (extension 6c, Close Job Posting): the Job Posting's _postStatus_ became Closed (Filled), and for each other active Application to it, _applicationStatus_ became Rejected, _rejectionReason_ became "Posting closed" (A3), _statusHistory_ gained the entry Rejected with the current date, and any pending Offer on that Application had its _status_ set to Rescinded.
+- If the Job Posting now has as many Hired applications as its _numberOfOpenings_ (extension 6c, Close Job Posting): the Job Posting's _postStatus_ became Closed (Filled), and for each other active Application to it, _applicationStatus_ became Rejected, _rejectionReason_ became "Posting closed" (A3), _statusHistory_ gained the entry Rejected with the current date and time, and any pending Offer on that Application had its _status_ set to Rescinded.
 
 - A Notification instance was created for each recruiter who is an Active member of the posting's Organization, with _type_ Offer accepted and _status_ Pending, and associated with that Recruiter.
 
@@ -545,7 +545,7 @@ If the application does not belong to the logged-in Applicant, no application in
 
 **Postconditions:**
 
-- The Application's _applicationStatus_ became Offer Declined, and its _statusHistory_ gained the entry Offer Declined with the current date and the reason, if one was given.
+- The Application's _applicationStatus_ became Offer Declined, and its _statusHistory_ gained the entry Offer Declined with the current date and time and the reason, if one was given.
 
 - The Offer's _status_ became Declined and its _responseDate_ became the current date.
 
