@@ -1192,6 +1192,8 @@ export type OfferCurrentTerms = Omit<OfferTerms, "compensation"> & {
   compensation: OfferTerms["compensation"] | null;
   compensationText: string | null;
   revision: number;
+  // The letter the offer holds now; null when it has none
+  letter: { fileName: string; fileSize: number } | null;
 };
 
 // 2a and 2b of UC-15: the recruiter may go on after either
@@ -1222,17 +1224,23 @@ export async function fetchOfferForm(token: string, applicationId: number): Prom
   return recruiterRead(response, (answer) => answer.json());
 }
 
+// What a send does with the offer letter: a new file replaces or adds it, "remove" deletes it, no change keeps it.
+// One value, so a file and a removal can never travel together.
+export type OfferLetterChange = File | "remove" | undefined;
+
 async function sendOffer(
   token: string,
   applicationId: number,
   method: "POST" | "PUT",
   body: OfferTerms & { expectedRevision?: number },
+  letter: OfferLetterChange,
 ): Promise<ApplicationReview> {
-  const response = await backendFetch(`/api/recruiter/applications/${applicationId}/offer`, {
-    method,
-    headers: { ...bearer(token), "Content-Type": "application/json" },
-    body: JSON.stringify({ ...body, otherTerms: body.otherTerms?.trim() || null }),
-  });
+  const terms = JSON.stringify({ ...body, otherTerms: body.otherTerms?.trim() || null });
+  const request: RequestInit =
+    letter === undefined
+      ? { headers: { ...bearer(token), "Content-Type": "application/json" }, body: terms }
+      : { headers: bearer(token), body: letterForm(terms, letter) };
+  const response = await backendFetch(`/api/recruiter/applications/${applicationId}/offer`, { method, ...request });
   await throwIfActionRefused(response);
   const reason = await refusal(response);
   if (reason !== null) {
@@ -1243,9 +1251,27 @@ async function sendOffer(
   return mapReview(written.application);
 }
 
+// The parts RecruiterOfferController reads. The browser writes the multipart Content-Type with its boundary, so
+// none is set here.
+function letterForm(terms: string, letter: File | "remove"): FormData {
+  const form = new FormData();
+  form.append("terms", new Blob([terms], { type: "application/json" }));
+  if (letter === "remove") {
+    form.append("removeLetter", "true");
+  } else {
+    form.append("letter", letter);
+  }
+  return form;
+}
+
 // CO-15.1: refused with ApplicationActionRefused when the application moved since the form was loaded (5b)
-export function extendOffer(token: string, applicationId: number, terms: OfferTerms): Promise<ApplicationReview> {
-  return sendOffer(token, applicationId, "POST", terms);
+export function extendOffer(
+  token: string,
+  applicationId: number,
+  terms: OfferTerms,
+  letter?: File,
+): Promise<ApplicationReview> {
+  return sendOffer(token, applicationId, "POST", terms, letter);
 }
 
 // CO-15.2: expectedRevision is the revision the form was filled from, so a revision made meanwhile is refused
@@ -1254,8 +1280,9 @@ export function reviseOffer(
   applicationId: number,
   terms: OfferTerms,
   expectedRevision: number,
+  letter?: OfferLetterChange,
 ): Promise<ApplicationReview> {
-  return sendOffer(token, applicationId, "PUT", { ...terms, expectedRevision });
+  return sendOffer(token, applicationId, "PUT", { ...terms, expectedRevision }, letter);
 }
 
 // A link cannot carry the session token, so the file is fetched and handed to the browser as a blob
