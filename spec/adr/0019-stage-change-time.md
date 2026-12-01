@@ -13,9 +13,9 @@ recruiter's advance and reject use the server clock's.
 
 ## Decision
 
-1. **A nullable `changed_at` (`timestamp with time zone`, migration V12) beside `entry_date`.** The entity
+1. **A nullable `changed_at` (`timestamp with time zone`, migration V13) beside `entry_date`.** The entity
    holds an `Instant`. The date keeps the meaning it had in each place, so no existing value or screen changes.
-2. **Entries made before V12 keep a null time.** Their time was never recorded, and a guessed midnight would
+2. **Entries made before V13 keep a null time.** Their time was never recorded, and a guessed midnight would
    read as a fact. The code and the screens treat null as "date only".
 3. **Every stage change passes the instant it took from the application clock**, the same one its date came
    from, so a date and its time never disagree.
