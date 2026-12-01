@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
@@ -59,7 +60,13 @@ public class RecruiterOfferController {
     public ResponseEntity<?> extendOfferWithLetter(Principal recruiter, @PathVariable Long applicationId,
                                                    @RequestPart("terms") OfferTermsRequest body,
                                                    @RequestPart(value = "letter", required = false)
-                                                   MultipartFile letter) throws IOException {
+                                                   MultipartFile letter,
+                                                   @RequestParam(defaultValue = "false") boolean removeLetter)
+            throws IOException {
+        if (removeLetter) {
+            return ResponseEntity.badRequest()
+                    .body("There is no letter to remove from an offer that is being extended.");
+        }
         try {
             return ResponseEntity.ok(OfferedApplicationResponse.from(service.extendOffer(
                     recruiter.getName(), applicationId, body.terms(), letterChange(letter))));

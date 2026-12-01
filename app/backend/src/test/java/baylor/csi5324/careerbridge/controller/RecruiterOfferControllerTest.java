@@ -33,6 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -227,6 +228,26 @@ class RecruiterOfferControllerTest {
         assertEquals("offer.pdf", letter.getValue().fileName());
         assertEquals("application/pdf", letter.getValue().contentType());
         assertArrayEquals(pdf, letter.getValue().content());
+    }
+
+    @Test
+    void extendingWithoutALetterKeepsTheLetterAsItIs() throws Exception {
+        when(service.extendOffer(any(), any(), any(), any())).thenReturn(offered(1));
+
+        mockMvc.perform(multipart(URL).file(terms(BODY)).principal(() -> RECRUITER)).andExpect(status().isOk());
+
+        ArgumentCaptor<LetterChange> letter = ArgumentCaptor.forClass(LetterChange.class);
+        verify(service).extendOffer(any(), any(), any(), letter.capture());
+        assertEquals(LetterChange.Action.KEEP, letter.getValue().action());
+    }
+
+    @Test
+    void removingTheLetterOfAnExtensionIsA400WithThePlainTextMessageAndReachesNoService() throws Exception {
+        mockMvc.perform(multipart(URL).file(terms(BODY)).param("removeLetter", "true").principal(() -> RECRUITER))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string("There is no letter to remove from an offer that is being extended."));
+
+        verifyNoInteractions(service);
     }
 
     private static MockMultipartFile terms(String json) {
