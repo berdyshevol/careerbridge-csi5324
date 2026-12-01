@@ -24,7 +24,7 @@ Figure 25; classes and associations that are not in the figure are listed in sec
 | Resume | resumeId, file Name, file Type, file Size, content, upload Date |
 | Application | applicationId, dateApplied, applicationStatus, rejectionReason, withdrawnAt |
 | Resume Snapshot | file Name, file Type, file Size, content |
-| Status History Entry | status, date, reason, note |
+| Status History Entry | status, date, changed at, reason, note |
 | Organization Membership | status, membershipId, requested at, approved at, request type, role, justification, review flag, decided by, decided at, decision note |
 | Organization | organizationId, name, organization Status, website, description, timeZone, industry, headquarters, size |
 | Job Posting | jobPostId, title, description, location, applicationDeadline, postStatus, date posted, numberOfOpenings, salaryRange, approvalStatus, approvedBy, approvedAt, reviewComment, employmentType, jobRequirements, closingReason, closedAt |
@@ -42,7 +42,8 @@ Figure 25; classes and associations that are not in the figure are listed in sec
   with the offer for as long as the offer exists, whatever its status. Changing the letter alone is a
   revision of the offer, so an applicant who read the old letter cannot accept it by mistake
   (FR-UC07.11, extension 6b).
-- **Status History Entry** is one stage an application reached, with the date and an optional
+- **Status History Entry** is one stage an application reached, with the date, the _changed at_ moment
+  (empty for an entry made before it was kept, SCRUM-286) and an optional
   reason. A stage a recruiter moved the application to also records that Recruiter and an optional
   internal _note_ (UC-14 step 5), which no applicant sees (NFR-UC14.3). A rejection stores the Recruiter's
   optional comment for the applicant in the same _note_ field; the applicant is sent it in the rejection notice (UC-14 extension 5a). The operation contracts call
@@ -120,6 +121,7 @@ places:
 | 14 | Interview has no interviewers and an outcome of any text | Interview has interviewers, and its outcome is Passed, Not passed or No-show | UC-14 extension 5c and FR-UC14.7 record who interviews, and CO-14.4 limits the outcome to three values. |
 | 15 | No class for the log that NFR-UC14.4 and FR-UC14.9 require | Class Audit Entry (occurred at, action, outcome, target type, target id, detail), with the Recruiter and the Organization they acted for | The Status History Entry holds the stage changes the applicant may see, with a date and no time, and nothing for an interview or a refused request. [ADR-0017](adr/0017-recruiter-audit-log.md). |
 | 16 | Offer has the attribute offerLetterFileName | Class Offer Letter (file Name, file Size, content), Offer 1 — 0..1 Offer Letter | The letter is a PDF the applicant downloads (UC-07 step 2), so it has a size and content, like the Resume Snapshot; its type is always PDF. A separate class keeps up to 5 MB out of every read of an Offer. |
+| 17 | Status History Entry has a date and no time | It also has changed at, a moment (UTC) beside the date, empty for older entries | NFR-UC14.4 asks for the date and time of every stage change. The date stays the organization's calendar day, as before. [ADR-0019](adr/0019-stage-change-time.md). |
 
 Two more things in the figure are not carried into the text:
 
