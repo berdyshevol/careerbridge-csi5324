@@ -441,6 +441,7 @@ export type OfferSummary = {
   terms: string | null;
   expirationDate: string;
   offerLetterFileName: string | null;
+  offerLetterFileSize: number | null;
   status: OfferStatus;
   responseDate: string | null;
   revision: number;
@@ -631,6 +632,18 @@ export async function viewOffer(token: string, applicationId: number): Promise<O
     throw new Error(`Backend answered ${response.status}`);
   }
   return response.json();
+}
+
+// FR-UC07.1: fetched with the token, as a plain link cannot carry it
+export async function downloadOfferLetter(token: string, applicationId: number): Promise<Blob> {
+  const response = await backendFetch(`/api/applicant/applications/${applicationId}/offer/letter`, {
+    headers: bearer(token),
+  });
+  endedSession(response);
+  if (!response.ok) {
+    throw new Error(`Backend answered ${response.status}`);
+  }
+  return response.blob();
 }
 
 // CO-07.2: confirms final acceptance of an active offer

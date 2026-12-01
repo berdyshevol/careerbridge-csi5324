@@ -31,6 +31,7 @@ import { SessionEnded,
   requestWithdrawal,
   uploadResume,
   deleteResume,
+  downloadOfferLetter,
   downloadResume,
   viewOffer,
   withdrawApplication,
@@ -876,6 +877,31 @@ describe("uploadResume", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 403 })));
 
     await expect(uploadResume("t", file)).rejects.toBeInstanceOf(SessionEnded);
+  });
+});
+
+describe("downloadOfferLetter", () => {
+  it("fetches the letter of the application's offer with the applicant's token (FR-UC07.1)", async () => {
+    const fetch = vi.fn().mockResolvedValue(new Response(new Uint8Array([1, 2, 3]), { status: 200 }));
+    vi.stubGlobal("fetch", fetch);
+
+    const file = await downloadOfferLetter("t", 15);
+    expect(new Uint8Array(await file.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3]));
+    const [url, init] = fetch.mock.calls[0];
+    expect(url).toMatch(/\/api\/applicant\/applications\/15\/offer\/letter$/);
+    expect(init.headers).toEqual({ Authorization: "Bearer t" });
+  });
+
+  it("fails when the backend has no letter or does not answer well", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 404 })));
+
+    await expect(downloadOfferLetter("t", 15)).rejects.toThrow("Backend answered 404");
+  });
+
+  it("ends the session when the backend refuses the token", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 401 })));
+
+    await expect(downloadOfferLetter("t", 15)).rejects.toBeInstanceOf(SessionEnded);
   });
 });
 

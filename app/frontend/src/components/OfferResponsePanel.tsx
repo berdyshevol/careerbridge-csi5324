@@ -6,11 +6,14 @@ import {
   acceptOffer,
   ApplicationActionRefused,
   declineOffer,
+  downloadOfferLetter,
   formatDate,
   OfferRevised,
   SessionEnded,
   type OfferSummary,
 } from "@/lib/api";
+import { fileSize } from "@/lib/fileSize";
+import { saveFile } from "@/lib/saveFile";
 import { useEndSession } from "@/lib/useEndSession";
 import { TextAreaField } from "./FormField";
 
@@ -69,6 +72,20 @@ export default function OfferResponsePanel({
     setDialog(null);
     setDeclineReason("");
     setError("");
+  }
+
+  async function handleDownloadLetter(fileName: string) {
+    setError("");
+    try {
+      saveFile(await downloadOfferLetter(token, applicationId), fileName);
+    } catch (err) {
+      if (err instanceof SessionEnded) {
+        endSession();
+        setError("Your session has ended. Log in again to download the offer letter.");
+      } else {
+        setError("The offer letter could not be downloaded. Try again in a moment.");
+      }
+    }
   }
 
   async function handleAccept(event: React.FormEvent) {
@@ -205,7 +222,18 @@ export default function OfferResponsePanel({
             {currentOffer.offerLetterFileName && (
               <>
                 <dt className="font-semibold text-warning-content">Offer letter</dt>
-                <dd>{currentOffer.offerLetterFileName}</dd>
+                <dd>
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadLetter(currentOffer.offerLetterFileName!)}
+                    className="link link-primary font-semibold"
+                  >
+                    Download {currentOffer.offerLetterFileName}
+                  </button>
+                  {currentOffer.offerLetterFileSize !== null && (
+                    <span className="text-muted"> · {fileSize(currentOffer.offerLetterFileSize)}</span>
+                  )}
+                </dd>
               </>
             )}
           </dl>

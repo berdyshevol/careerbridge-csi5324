@@ -27,12 +27,9 @@ import RecordOutcomeDialog from "./RecordOutcomeDialog";
 import RejectApplicationDialog from "./RejectApplicationDialog";
 import StageTimeline from "./StageTimeline";
 import { StageBadge } from "./StageBadge";
+import { fileSize } from "@/lib/fileSize";
 import { saveFile } from "@/lib/saveFile";
 import { isActiveStage, NEXT_STAGE } from "@/lib/stages";
-
-function fileSize(bytes: number): string {
-  return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 const card = "flex flex-col gap-3 rounded-2xl border border-base-300 bg-base-100 p-5";
 
