@@ -93,6 +93,9 @@ public class RecruiterOfferController {
                                                    MultipartFile letter,
                                                    @RequestParam(defaultValue = "false") boolean removeLetter)
             throws IOException {
+        if (removeLetter && letter != null) {
+            return ResponseEntity.badRequest().body("Attach a new letter or remove the current one, not both.");
+        }
         try {
             return ResponseEntity.ok(OfferedApplicationResponse.from(service.reviseOffer(
                     recruiter.getName(), applicationId, body.terms(), body.expectedRevision(),

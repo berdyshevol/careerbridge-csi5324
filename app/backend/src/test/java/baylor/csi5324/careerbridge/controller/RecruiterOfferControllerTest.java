@@ -285,6 +285,29 @@ class RecruiterOfferControllerTest {
         assertEquals(LetterChange.Action.REMOVE, letter.getValue().action());
     }
 
+    @Test
+    void revisingWithAnotherLetterAndRemoveLetterTogetherIsA400AndReachesNoService() throws Exception {
+        mockMvc.perform(multipart(HttpMethod.PUT, URL).file(terms(REVISION))
+                        .file(new MockMultipartFile("letter", "revised.pdf", "application/pdf", new byte[]{1}))
+                        .param("removeLetter", "true").principal(() -> RECRUITER))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string("Attach a new letter or remove the current one, not both."));
+
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void revisingWithoutALetterKeepsTheLetterAsItIs() throws Exception {
+        when(service.reviseOffer(any(), any(), any(), any(), any())).thenReturn(offered(2));
+
+        mockMvc.perform(multipart(HttpMethod.PUT, URL).file(terms(REVISION)).principal(() -> RECRUITER))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<LetterChange> letter = ArgumentCaptor.forClass(LetterChange.class);
+        verify(service).reviseOffer(any(), any(), any(), eq(1), letter.capture());
+        assertEquals(LetterChange.Action.KEEP, letter.getValue().action());
+    }
+
     private static MockMultipartFile terms(String json) {
         return new MockMultipartFile("terms", "", "application/json", json.getBytes(StandardCharsets.UTF_8));
     }
