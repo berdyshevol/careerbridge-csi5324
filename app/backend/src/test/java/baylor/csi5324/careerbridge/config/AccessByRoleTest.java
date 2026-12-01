@@ -6,6 +6,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -192,6 +193,29 @@ class AccessByRoleTest {
             mockMvc.perform(post(offer).with(as(role)).contentType(MediaType.APPLICATION_JSON).content(terms))
                     .andExpect(status().isForbidden());
             mockMvc.perform(put(offer).with(as(role)).contentType(MediaType.APPLICATION_JSON).content(terms))
+                    .andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
+    void onlyARecruiterReadsTheOfferLetterOnTheRecruiterRoute() throws Exception {
+        String letter = "/api/recruiter/applications/999999/offer/letter";
+
+        mockMvc.perform(get(letter)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(letter).with(as("APPLICANT"))).andExpect(status().isForbidden());
+        mockMvc.perform(get(letter).with(as("ADMINISTRATOR"))).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void onlyARecruiterSendsAnOfferWithItsLetter() throws Exception {
+        String offer = "/api/recruiter/applications/1/offer";
+        MockMultipartFile terms = new MockMultipartFile("terms", "", "application/json", "{}".getBytes());
+
+        mockMvc.perform(multipart(offer).file(terms)).andExpect(status().isUnauthorized());
+        mockMvc.perform(multipart(HttpMethod.PUT, offer).file(terms)).andExpect(status().isUnauthorized());
+        for (String role : new String[]{"APPLICANT", "ADMINISTRATOR"}) {
+            mockMvc.perform(multipart(offer).file(terms).with(as(role))).andExpect(status().isForbidden());
+            mockMvc.perform(multipart(HttpMethod.PUT, offer).file(terms).with(as(role)))
                     .andExpect(status().isForbidden());
         }
     }

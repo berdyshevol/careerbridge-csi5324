@@ -10,5 +10,6 @@ public enum AuditAction {
     RECORD_OUTCOME,
     START_OFFER,
     EXTEND_OFFER,
-    REVISE_OFFER
+    REVISE_OFFER,
+    DOWNLOAD_OFFER_LETTER
 }

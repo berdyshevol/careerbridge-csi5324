@@ -136,7 +136,9 @@ class ReadsChangeNothingTest {
                 .filter(pattern -> pattern.startsWith("/api/"))
                 .map(pattern -> pattern.startsWith("/api/recruiter/")
                         ? pattern.replace("{applicationId}",
-                                pattern.endsWith("/offer") ? recruiterInterviewId : recruiterApplicationId)
+                                pattern.endsWith("/offer") ? recruiterInterviewId
+                                        : pattern.endsWith("/offer/letter") ? recruiterOfferId
+                                        : recruiterApplicationId)
                                 .replaceAll("\\{[^}]+}", recruiterPostingId)
                         : pattern
                         .replace("{applicationId}", pattern.endsWith("/offer") || pattern.endsWith("/offer/letter")

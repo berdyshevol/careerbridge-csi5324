@@ -10,6 +10,7 @@ import baylor.csi5324.careerbridge.model.StatusHistoryEntry;
 import baylor.csi5324.careerbridge.service.ApplicationActionRefusedException;
 import baylor.csi5324.careerbridge.service.ApplicationNotFoundException;
 import baylor.csi5324.careerbridge.service.ApplicationReview;
+import baylor.csi5324.careerbridge.service.LetterChange;
 import baylor.csi5324.careerbridge.service.OfferStart;
 import baylor.csi5324.careerbridge.service.OfferTerms;
 import baylor.csi5324.careerbridge.service.OfferTermsInvalidException;
@@ -17,20 +18,27 @@ import baylor.csi5324.careerbridge.service.OfferedApplication;
 import baylor.csi5324.careerbridge.service.RecruiterOfferService;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -43,6 +51,8 @@ class RecruiterOfferControllerTest {
     private static final String URL = "/api/recruiter/applications/31/offer";
     private static final String BODY = "{\"startDate\":\"2027-01-11\",\"compensation\":{\"amount\":95000,"
             + "\"currency\":\"USD\",\"period\":\"YEARLY\"},\"otherTerms\":\"Remote\",\"responseDeadline\":\"2026-12-06\"}";
+
+    private static final String REVISION = BODY.replaceFirst("}$", ",\"expectedRevision\":1}");
 
     private final RecruiterOfferService service = mock(RecruiterOfferService.class);
     private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new RecruiterOfferController(service))
@@ -201,6 +211,105 @@ class RecruiterOfferControllerTest {
                 .andExpect(content().string("Give the start date."));
         mockMvc.perform(put(URL).principal(() -> RECRUITER).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isNotFound());
+    }
+
+    // ---- the multipart variant: the terms as JSON and the letter as a file
+
+    @Test
+    void extendingWithALetterHandsTheFileToTheService() throws Exception {
+        when(service.extendOffer(any(), any(), any(), any())).thenReturn(offered(1));
+        byte[] pdf = "%PDF-1.4\nan offer letter".getBytes(StandardCharsets.ISO_8859_1);
+
+        mockMvc.perform(multipart(URL).file(terms(BODY))
+                        .file(new MockMultipartFile("letter", "offer.pdf", "application/pdf", pdf))
+                        .principal(() -> RECRUITER))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.offer.terms.revision").value(1));
+
+        ArgumentCaptor<LetterChange> letter = ArgumentCaptor.forClass(LetterChange.class);
+        verify(service).extendOffer(any(), any(), any(), letter.capture());
+        assertEquals(LetterChange.Action.ATTACH, letter.getValue().action());
+        assertEquals("offer.pdf", letter.getValue().fileName());
+        assertEquals("application/pdf", letter.getValue().contentType());
+        assertArrayEquals(pdf, letter.getValue().content());
+    }
+
+    @Test
+    void extendingWithoutALetterKeepsTheLetterAsItIs() throws Exception {
+        when(service.extendOffer(any(), any(), any(), any())).thenReturn(offered(1));
+
+        mockMvc.perform(multipart(URL).file(terms(BODY)).principal(() -> RECRUITER)).andExpect(status().isOk());
+
+        ArgumentCaptor<LetterChange> letter = ArgumentCaptor.forClass(LetterChange.class);
+        verify(service).extendOffer(any(), any(), any(), letter.capture());
+        assertEquals(LetterChange.Action.KEEP, letter.getValue().action());
+    }
+
+    @Test
+    void removingTheLetterOfAnExtensionIsA400WithThePlainTextMessageAndReachesNoService() throws Exception {
+        mockMvc.perform(multipart(URL).file(terms(BODY)).param("removeLetter", "true").principal(() -> RECRUITER))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string("There is no letter to remove from an offer that is being extended."));
+
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void revisingWithALetterHandsTheFileAndTheExpectedRevisionToTheService() throws Exception {
+        when(service.reviseOffer(any(), any(), any(), any(), any())).thenReturn(offered(2));
+        byte[] pdf = "%PDF-1.4\nthe revised letter".getBytes(StandardCharsets.ISO_8859_1);
+
+        mockMvc.perform(multipart(HttpMethod.PUT, URL).file(terms(REVISION))
+                        .file(new MockMultipartFile("letter", "revised.pdf", "application/pdf", pdf))
+                        .principal(() -> RECRUITER))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.offer.terms.revision").value(2));
+
+        ArgumentCaptor<LetterChange> letter = ArgumentCaptor.forClass(LetterChange.class);
+        verify(service).reviseOffer(any(), any(), any(), eq(1), letter.capture());
+        assertEquals(LetterChange.Action.ATTACH, letter.getValue().action());
+        assertEquals("revised.pdf", letter.getValue().fileName());
+        assertArrayEquals(pdf, letter.getValue().content());
+    }
+
+    @Test
+    void revisingWithRemoveLetterAsksTheServiceToRemoveTheLetter() throws Exception {
+        when(service.reviseOffer(any(), any(), any(), any(), any())).thenReturn(offered(2));
+
+        mockMvc.perform(multipart(HttpMethod.PUT, URL).file(terms(REVISION)).param("removeLetter", "true")
+                        .principal(() -> RECRUITER))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<LetterChange> letter = ArgumentCaptor.forClass(LetterChange.class);
+        verify(service).reviseOffer(any(), any(), any(), eq(1), letter.capture());
+        assertEquals(LetterChange.Action.REMOVE, letter.getValue().action());
+    }
+
+    @Test
+    void revisingWithAnotherLetterAndRemoveLetterTogetherIsA400AndReachesNoService() throws Exception {
+        mockMvc.perform(multipart(HttpMethod.PUT, URL).file(terms(REVISION))
+                        .file(new MockMultipartFile("letter", "revised.pdf", "application/pdf", new byte[]{1}))
+                        .param("removeLetter", "true").principal(() -> RECRUITER))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string("Attach a new letter or remove the current one, not both."));
+
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void revisingWithoutALetterKeepsTheLetterAsItIs() throws Exception {
+        when(service.reviseOffer(any(), any(), any(), any(), any())).thenReturn(offered(2));
+
+        mockMvc.perform(multipart(HttpMethod.PUT, URL).file(terms(REVISION)).principal(() -> RECRUITER))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<LetterChange> letter = ArgumentCaptor.forClass(LetterChange.class);
+        verify(service).reviseOffer(any(), any(), any(), eq(1), letter.capture());
+        assertEquals(LetterChange.Action.KEEP, letter.getValue().action());
+    }
+
+    private static MockMultipartFile terms(String json) {
+        return new MockMultipartFile("terms", "", "application/json", json.getBytes(StandardCharsets.UTF_8));
     }
 
     private static OfferedApplication offered(int revision) {

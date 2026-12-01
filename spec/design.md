@@ -2722,6 +2722,7 @@ classDiagram
         START_OFFER
         EXTEND_OFFER
         REVISE_OFFER
+        DOWNLOAD_OFFER_LETTER
     }
     class Organization {
         -Long organizationId

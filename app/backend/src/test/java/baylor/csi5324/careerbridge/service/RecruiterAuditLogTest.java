@@ -63,6 +63,9 @@ class RecruiterAuditLogTest {
     private RecruiterApplicationsService service;
 
     @Autowired
+    private OfferLetterService offerLetterService;
+
+    @Autowired
     private AuditEntryRepository auditEntries;
 
     @Autowired
@@ -184,12 +187,34 @@ class RecruiterAuditLogTest {
     }
 
     @Test
+    void theOfferLetterOfAnApplicationOfAnotherOrganizationIsNotFoundAndTheAttemptIsLogged() {
+        Long id = theirApplication.getApplicationId();
+
+        assertThrows(ApplicationNotFoundException.class, () -> offerLetterService.forRecruiter(RECRUITER, id));
+
+        AuditEntry entry = onlyEntry(AuditTarget.APPLICATION, id);
+        assertEquals(AuditAction.DOWNLOAD_OFFER_LETTER, entry.getAction());
+        assertEquals(AuditOutcome.NOT_FOUND, entry.getOutcome());
+        assertEquals(RECRUITER, entry.getRecruiter().getEmail());
+        assertEquals(ours.getOrganizationId(), entry.getOrganization().getOrganizationId());
+    }
+
+    @Test
     void anUnknownIdIsLoggedLikeAForeignOne() {
         assertThrows(PostingNotFoundException.class, () -> service.viewPosting(RECRUITER, unknown));
         assertThrows(ApplicationNotFoundException.class, () -> service.reviewApplication(RECRUITER, unknown));
 
         assertEquals(AuditOutcome.NOT_FOUND, onlyEntry(AuditTarget.POSTING, unknown).getOutcome());
         assertEquals(AuditOutcome.NOT_FOUND, onlyEntry(AuditTarget.APPLICATION, unknown).getOutcome());
+    }
+
+    @Test
+    void theOfferLetterOfAnUnknownApplicationIsLoggedLikeAForeignOne() {
+        assertThrows(ApplicationNotFoundException.class, () -> offerLetterService.forRecruiter(RECRUITER, unknown));
+
+        AuditEntry entry = onlyEntry(AuditTarget.APPLICATION, unknown);
+        assertEquals(AuditAction.DOWNLOAD_OFFER_LETTER, entry.getAction());
+        assertEquals(AuditOutcome.NOT_FOUND, entry.getOutcome());
     }
 
     @Test

@@ -1,8 +1,12 @@
 package baylor.csi5324.careerbridge.service;
 
 import baylor.csi5324.careerbridge.model.Application;
+import baylor.csi5324.careerbridge.model.AuditAction;
+import baylor.csi5324.careerbridge.model.AuditOutcome;
+import baylor.csi5324.careerbridge.model.AuditTarget;
 import baylor.csi5324.careerbridge.model.Offer;
 import baylor.csi5324.careerbridge.model.OfferLetter;
+import baylor.csi5324.careerbridge.model.Organization;
 import baylor.csi5324.careerbridge.repository.ApplicationRepository;
 import baylor.csi5324.careerbridge.repository.OfferLetterRepository;
 import org.springframework.stereotype.Service;
@@ -16,10 +20,16 @@ public class OfferLetterService {
 
     private final ApplicationRepository applicationRepository;
     private final OfferLetterRepository offerLetterRepository;
+    private final RecruiterOrganization recruiterOrganization;
+    private final AuditLog auditLog;
 
     public OfferLetterService(ApplicationRepository applicationRepository,
-                              OfferLetterRepository offerLetterRepository) {
+                              OfferLetterRepository offerLetterRepository,
+                              RecruiterOrganization recruiterOrganization,
+                              AuditLog auditLog) {
         this.applicationRepository = applicationRepository;
+        this.recruiterOrganization = recruiterOrganization;
+        this.auditLog = auditLog;
         this.offerLetterRepository = offerLetterRepository;
     }
 
@@ -35,6 +45,26 @@ public class OfferLetterService {
     @Transactional(readOnly = true)
     public OfferLetter forAdministrator(Long applicationId) {
         return letterOf(application(applicationId), applicationId);
+    }
+
+    @Transactional(readOnly = true)
+    public OfferLetter forRecruiter(String recruiterEmail, Long applicationId) {
+        Application application = applicationRepository.findById(applicationId)
+                .filter(found -> actsFor(recruiterEmail, found.getJobPosting().getOrganization()))
+                .orElseThrow(() -> {
+                    // An unknown id and a foreign one look the same; written before the exception leaves, as for
+                    // the resume (FR-UC14.9)
+                    auditLog.refused(recruiterEmail, AuditAction.DOWNLOAD_OFFER_LETTER, AuditOutcome.NOT_FOUND,
+                            AuditTarget.APPLICATION, applicationId, null);
+                    return new ApplicationNotFoundException(applicationId);
+                });
+        return letterOf(application, applicationId);
+    }
+
+    private boolean actsFor(String recruiterEmail, Organization organization) {
+        return recruiterOrganization.activeOrganizationOf(recruiterEmail)
+                .map(acting -> acting.getOrganizationId().equals(organization.getOrganizationId()))
+                .orElse(false);
     }
 
     private Application application(Long applicationId) {
