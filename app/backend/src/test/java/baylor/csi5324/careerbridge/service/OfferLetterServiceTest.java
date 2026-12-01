@@ -113,6 +113,26 @@ class OfferLetterServiceTest {
         assertEquals(stored.getOfferLetterId(), letter.getOfferLetterId());
     }
 
+    // ---- forAdministrator
+
+    @Test
+    void anAdministratorGetsTheLetterOfAnyApplication() {
+        Application application = applicationWithOffer(OfferStatus.PENDING);
+        OfferLetter stored = withLetter(application, "offer.pdf");
+
+        OfferLetter letter = service.forAdministrator(application.getApplicationId());
+
+        assertEquals(stored.getOfferLetterId(), letter.getOfferLetterId());
+    }
+
+    @Test
+    void anAdministratorIsToldWhenTheApplicationHasNoLetter() {
+        Application application = applicationWithoutOffer();
+
+        assertThrows(ApplicationNotFoundException.class,
+                () -> service.forAdministrator(application.getApplicationId()));
+    }
+
     // ---- fixtures
 
     private static byte[] pdf() {

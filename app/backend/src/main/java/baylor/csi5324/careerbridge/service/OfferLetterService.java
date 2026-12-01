@@ -32,6 +32,11 @@ public class OfferLetterService {
         return letterOf(application, applicationId);
     }
 
+    @Transactional(readOnly = true)
+    public OfferLetter forAdministrator(Long applicationId) {
+        return letterOf(application(applicationId), applicationId);
+    }
+
     private Application application(Long applicationId) {
         return applicationRepository.findById(applicationId)
                 .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
