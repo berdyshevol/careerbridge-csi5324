@@ -10,6 +10,7 @@ import baylor.csi5324.careerbridge.model.StatusHistoryEntry;
 import baylor.csi5324.careerbridge.service.ApplicationActionRefusedException;
 import baylor.csi5324.careerbridge.service.ApplicationNotFoundException;
 import baylor.csi5324.careerbridge.service.ApplicationReview;
+import baylor.csi5324.careerbridge.service.LetterChange;
 import baylor.csi5324.careerbridge.service.OfferStart;
 import baylor.csi5324.careerbridge.service.OfferTerms;
 import baylor.csi5324.careerbridge.service.OfferTermsInvalidException;
@@ -18,19 +19,23 @@ import baylor.csi5324.careerbridge.service.RecruiterOfferService;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -201,6 +206,31 @@ class RecruiterOfferControllerTest {
                 .andExpect(content().string("Give the start date."));
         mockMvc.perform(put(URL).principal(() -> RECRUITER).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isNotFound());
+    }
+
+    // ---- the multipart variant: the terms as JSON and the letter as a file
+
+    @Test
+    void extendingWithALetterHandsTheFileToTheService() throws Exception {
+        when(service.extendOffer(any(), any(), any(), any())).thenReturn(offered(1));
+        byte[] pdf = "%PDF-1.4\nan offer letter".getBytes(StandardCharsets.ISO_8859_1);
+
+        mockMvc.perform(multipart(URL).file(terms(BODY))
+                        .file(new MockMultipartFile("letter", "offer.pdf", "application/pdf", pdf))
+                        .principal(() -> RECRUITER))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.offer.terms.revision").value(1));
+
+        ArgumentCaptor<LetterChange> letter = ArgumentCaptor.forClass(LetterChange.class);
+        verify(service).extendOffer(any(), any(), any(), letter.capture());
+        assertEquals(LetterChange.Action.ATTACH, letter.getValue().action());
+        assertEquals("offer.pdf", letter.getValue().fileName());
+        assertEquals("application/pdf", letter.getValue().contentType());
+        assertArrayEquals(pdf, letter.getValue().content());
+    }
+
+    private static MockMultipartFile terms(String json) {
+        return new MockMultipartFile("terms", "", "application/json", json.getBytes(StandardCharsets.UTF_8));
     }
 
     private static OfferedApplication offered(int revision) {
