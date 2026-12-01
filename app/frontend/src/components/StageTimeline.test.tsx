@@ -61,14 +61,14 @@ describe("StageTimeline", () => {
       render(<StageTimeline entries={[{ status: "Screening", date: "2026-10-09", changedAt: "2026-10-09T02:30:00Z" }]} />);
 
       // Still the evening of October 8 in Waco, though the backend stored October 9 UTC
-      expect(screen.getByText("Oct 8, 2026, 21:30")).toBeInTheDocument();
+      expect(screen.getByText("October 8, 2026, 21:30")).toBeInTheDocument();
     });
 
     it("shows the same change at another hour to a reader elsewhere", () => {
       process.env.TZ = "Asia/Tokyo";
       render(<StageTimeline entries={[{ status: "Screening", date: "2026-10-09", changedAt: "2026-10-09T02:30:00Z" }]} />);
 
-      expect(screen.getByText("Oct 9, 2026, 11:30")).toBeInTheDocument();
+      expect(screen.getByText("October 9, 2026, 11:30")).toBeInTheDocument();
     });
 
     it("keeps the recruiter after the time", () => {
@@ -79,7 +79,7 @@ describe("StageTimeline", () => {
         />,
       );
 
-      expect(screen.getByText("Oct 8, 2026, 14:05 · Riley Chen")).toBeInTheDocument();
+      expect(screen.getByText("October 8, 2026, 14:05 · Riley Chen")).toBeInTheDocument();
     });
 
     it("shows only the date of an entry made before the time was kept", () => {
