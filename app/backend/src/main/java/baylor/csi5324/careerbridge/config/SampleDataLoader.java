@@ -8,6 +8,7 @@ import baylor.csi5324.careerbridge.model.Interview;
 import baylor.csi5324.careerbridge.model.InterviewOutcome;
 import baylor.csi5324.careerbridge.model.JobPosting;
 import baylor.csi5324.careerbridge.model.Offer;
+import baylor.csi5324.careerbridge.model.OfferLetter;
 import baylor.csi5324.careerbridge.model.Organization;
 import baylor.csi5324.careerbridge.model.OrganizationStatus;
 import baylor.csi5324.careerbridge.model.PostStatus;
@@ -18,6 +19,7 @@ import baylor.csi5324.careerbridge.model.StatusHistoryEntry;
 import baylor.csi5324.careerbridge.repository.ApplicantRepository;
 import baylor.csi5324.careerbridge.repository.ApplicationRepository;
 import baylor.csi5324.careerbridge.repository.JobPostingRepository;
+import baylor.csi5324.careerbridge.repository.OfferLetterRepository;
 import baylor.csi5324.careerbridge.repository.OrganizationRepository;
 import baylor.csi5324.careerbridge.repository.RecruiterRepository;
 import baylor.csi5324.careerbridge.repository.ResumeRepository;
@@ -53,12 +55,17 @@ public class SampleDataLoader implements CommandLineRunner {
             new ResumeSnapshot("Jordan_Lee_Resume.pdf", "application/pdf", 184_320L);
     // Jordan's resume on file, so the demo applicant can apply at once (UC-04 2a refuses without one)
     private static final String SAMPLE_RESUME_FILE = "data/Jordan_Lee_Resume.pdf";
+    // The letter of every sample offer. Given only to an offer this loader creates: a letter a recruiter removed later
+    // must not come back at the next start
+    private static final String SAMPLE_OFFER_LETTER_FILE = "data/Offer_Letter.pdf";
+    private static final String SAMPLE_OFFER_LETTER_NAME = "Offer_Letter.pdf";
 
     private final JobPostingRepository jobPostingRepository;
     private final OrganizationRepository organizationRepository;
     private final ApplicantRepository applicantRepository;
     private final ApplicationRepository applicationRepository;
     private final ResumeRepository resumeRepository;
+    private final OfferLetterRepository offerLetterRepository;
     private final RecruiterRepository recruiterRepository;
 
     public SampleDataLoader(JobPostingRepository jobPostingRepository,
@@ -66,12 +73,14 @@ public class SampleDataLoader implements CommandLineRunner {
                             ApplicantRepository applicantRepository,
                             ApplicationRepository applicationRepository,
                             ResumeRepository resumeRepository,
+                            OfferLetterRepository offerLetterRepository,
                             RecruiterRepository recruiterRepository) {
         this.jobPostingRepository = jobPostingRepository;
         this.organizationRepository = organizationRepository;
         this.applicantRepository = applicantRepository;
         this.applicationRepository = applicationRepository;
         this.resumeRepository = resumeRepository;
+        this.offerLetterRepository = offerLetterRepository;
         this.recruiterRepository = recruiterRepository;
     }
 
@@ -89,6 +98,7 @@ public class SampleDataLoader implements CommandLineRunner {
                 for (Application application : applicationRepository.findByApplicant(jordan)) {
                     ApplicationStatus status = application.getApplicationStatus();
                     boolean updated = false;
+                    boolean offerCreated = false;
                     if (application.getStatusHistory().size() <= 1
                             && (status == ApplicationStatus.SCREENING
                                     || status == ApplicationStatus.INTERVIEW
@@ -100,9 +110,13 @@ public class SampleDataLoader implements CommandLineRunner {
                     if (status == ApplicationStatus.OFFER && application.getOffer() == null) {
                         application.setOffer(sampleOffer(application, application.getDateApplied()));
                         updated = true;
+                        offerCreated = true;
                     }
                     if (updated) {
-                        applicationRepository.save(application);
+                        applicationRepository.saveAndFlush(application);
+                    }
+                    if (offerCreated) {
+                        saveSampleOfferLetter(application.getOffer());
                     }
                 }
             });
@@ -134,8 +148,22 @@ public class SampleDataLoader implements CommandLineRunner {
             Application application = new Application(applicant, posting, SAMPLE_RESUME, appliedDate);
             application.setApplicationStatus(status);
             seedStageHistoryAndInterviews(application, appliedDate, status);
-            applicationRepository.save(application);
+            applicationRepository.saveAndFlush(application);
+            if (status == ApplicationStatus.OFFER) {
+                saveSampleOfferLetter(application.getOffer());
+            }
         }
+    }
+
+    // The letter refers to the saved offer, so it follows the offer's application
+    private void saveSampleOfferLetter(Offer offer) {
+        byte[] content;
+        try {
+            content = new ClassPathResource(SAMPLE_OFFER_LETTER_FILE).getContentAsByteArray();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        offerLetterRepository.save(new OfferLetter(offer, SAMPLE_OFFER_LETTER_NAME, content));
     }
 
     private static void seedStageHistoryAndInterviews(Application application, LocalDate appliedDate,

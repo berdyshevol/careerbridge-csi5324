@@ -32,7 +32,8 @@ import java.util.Optional;
 
 // UC-15 Extend Job Offer: the query behind steps 1-3, CO-15.1 extendOffer and CO-15.2 reviseOffer. Like the other
 // recruiter operations, an application of another organization is "not found" (BR-15) and every attempt and
-// change is written to the audit log (NFR-UC14.4). The offer letter PDF is not built: offerLetterFileName stays null.
+// change is written to the audit log (NFR-UC14.4). An offer may carry a letter, a PDF that is added, replaced or
+// removed with the terms (FR-UC15.2, FR-UC15.7).
 @Service
 public class RecruiterOfferService {
 
