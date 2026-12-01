@@ -14,6 +14,7 @@ import baylor.csi5324.careerbridge.model.MembershipStatus;
 import baylor.csi5324.careerbridge.model.NotificationStatus;
 import baylor.csi5324.careerbridge.model.NotificationType;
 import baylor.csi5324.careerbridge.model.Offer;
+import baylor.csi5324.careerbridge.model.OfferLetter;
 import baylor.csi5324.careerbridge.model.OfferStatus;
 import baylor.csi5324.careerbridge.model.Organization;
 import baylor.csi5324.careerbridge.model.OrganizationMembership;
@@ -24,6 +25,7 @@ import baylor.csi5324.careerbridge.repository.ApplicantRepository;
 import baylor.csi5324.careerbridge.repository.ApplicationRepository;
 import baylor.csi5324.careerbridge.repository.AuditEntryRepository;
 import baylor.csi5324.careerbridge.repository.JobPostingRepository;
+import baylor.csi5324.careerbridge.repository.OfferLetterRepository;
 import baylor.csi5324.careerbridge.repository.NotificationRepository;
 import baylor.csi5324.careerbridge.repository.OrganizationMembershipRepository;
 import baylor.csi5324.careerbridge.repository.OrganizationRepository;
@@ -43,6 +45,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -63,6 +66,8 @@ class RecruiterOfferServiceTest {
     private JobPostingRepository jobPostingRepository;
     @MockitoSpyBean
     private ApplicationRepository applicationRepository;
+    @Autowired
+    private OfferLetterRepository offerLetterRepository;
     @Autowired
     private OrganizationRepository organizationRepository;
     @Autowired
@@ -209,6 +214,41 @@ class RecruiterOfferServiceTest {
     }
 
     @Test
+    void extendOfferWithALetterStoresThePdfForTheOffer() {
+        Application application = interviewedWithPassedRound();
+        byte[] pdf = pdf();
+
+        OfferedApplication result = service.extendOffer(RECRUITER, application.getApplicationId(), terms(),
+                LetterChange.attach("Offer.pdf", "application/pdf", pdf));
+
+        OfferLetter letter = offerLetterRepository.findByOfferOfferId(result.offer().getOfferId()).orElseThrow();
+        assertEquals("Offer.pdf", letter.getFileName());
+        assertEquals(pdf.length, letter.getFileSize());
+        assertArrayEquals(pdf, letter.getContent());
+    }
+
+    @Test
+    void extendOfferRefusesALetterThatIsNotAPdfOrIsTooLargeAndSavesNothing() {
+        Application application = interviewedWithPassedRound();
+        Long id = application.getApplicationId();
+        byte[] docx = {'P', 'K', 3, 4, 1, 2};
+        List<LetterChange> bad = List.of(
+                LetterChange.attach("Offer.pdf", "application/pdf", new byte[0]),
+                LetterChange.attach("Offer.pdf", "application/pdf", docx),
+                LetterChange.attach("Offer.docx", "application/pdf", pdf()),
+                LetterChange.attach("Offer.pdf", "image/png", pdf()),
+                LetterChange.attach("Offer.pdf", "application/pdf", oversizedPdf()));
+        for (LetterChange letter : bad) {
+            assertThrows(OfferTermsInvalidException.class, () -> service.extendOffer(RECRUITER, id, terms(), letter),
+                    letter.fileName() + " " + letter.contentType() + " " + letter.content().length);
+        }
+        assertNull(application.getOffer());
+        assertEquals(ApplicationStatus.INTERVIEW, application.getApplicationStatus());
+        assertEquals(0, offerLetterRepository.count());
+        assertTrue(notificationRepository.findByRecipientOrderByNotificationIdAsc(application.getApplicant()).isEmpty());
+    }
+
+    @Test
     void extendOfferHandsTheApplicantAPendingOfferNoticeAndAuditsIt() {
         Application application = applicationAt(ApplicationStatus.INTERVIEW);
 
@@ -343,6 +383,85 @@ class RecruiterOfferServiceTest {
     }
 
     @Test
+    void reviseOfferWithALetterAttachesItToAnOfferWithoutOne() {
+        Application application = applicationWithOffer(OfferStatus.PENDING, 1);
+        byte[] pdf = pdf();
+
+        OfferedApplication result = service.reviseOffer(RECRUITER, application.getApplicationId(), terms(), 1,
+                LetterChange.attach("Offer.pdf", "application/pdf", pdf));
+
+        OfferLetter letter = offerLetterRepository.findByOfferOfferId(result.offer().getOfferId()).orElseThrow();
+        assertEquals("Offer.pdf", letter.getFileName());
+        assertArrayEquals(pdf, letter.getContent());
+        assertEquals(2, result.offer().getRevision());
+    }
+
+    @Test
+    void reviseOfferWithANewLetterReplacesTheOldOneAndDiscardsIt() {
+        Application application = applicationWithOffer(OfferStatus.PENDING, 1);
+        withLetter(application, "Old.pdf");
+        byte[] replacement = "%PDF-1.7\nthe revised letter".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
+
+        OfferedApplication result = service.reviseOffer(RECRUITER, application.getApplicationId(), terms(), 1,
+                LetterChange.attach("Revised.pdf", "application/pdf", replacement));
+
+        List<OfferLetter> letters = offerLetterRepository.findAll();
+        assertEquals(1, letters.size());
+        assertEquals("Revised.pdf", letters.get(0).getFileName());
+        assertArrayEquals(replacement, letters.get(0).getContent());
+        assertEquals(result.offer().getOfferId(), letters.get(0).getOffer().getOfferId());
+    }
+
+    @Test
+    void reviseOfferCanRemoveTheLetterAndKeepsItWhenAskedNotToChangeIt() {
+        Application application = applicationWithOffer(OfferStatus.PENDING, 1);
+        withLetter(application, "Old.pdf");
+
+        service.reviseOffer(RECRUITER, application.getApplicationId(), terms(), 1, LetterChange.keep());
+        assertEquals(1, offerLetterRepository.count());
+        assertEquals("Old.pdf", offerLetterRepository.findAll().get(0).getFileName());
+
+        service.reviseOffer(RECRUITER, application.getApplicationId(), terms(), 2, LetterChange.remove());
+        assertEquals(0, offerLetterRepository.count());
+    }
+
+    @Test
+    void reviseOfferNamesTheLetterChangeInTheNoticeAndTheAuditEntry() {
+        Application application = applicationWithOffer(OfferStatus.PENDING, 1);
+        Long id = application.getApplicationId();
+
+        service.reviseOffer(RECRUITER, id, terms(), 1, LetterChange.attach("A.pdf", "application/pdf", pdf()));
+        assertEquals("added", lastLetterWord(application));
+        service.reviseOffer(RECRUITER, id, terms(), 2, LetterChange.attach("B.pdf", "application/pdf", pdf()));
+        assertEquals("replaced", lastLetterWord(application));
+        service.reviseOffer(RECRUITER, id, terms(), 3, LetterChange.remove());
+        assertEquals("removed", lastLetterWord(application));
+        service.reviseOffer(RECRUITER, id, terms(), 4, LetterChange.keep());
+        var notices = notificationRepository.findByRecipientOrderByNotificationIdAsc(application.getApplicant());
+        assertTrue(!notices.get(notices.size() - 1).getMessage().contains("offer letter"));
+
+        var details = auditEntryRepository.findAll().stream()
+                .filter(entry -> entry.getAction() == AuditAction.REVISE_OFFER).map(entry -> entry.getDetail()).toList();
+        assertEquals(1, details.stream().filter(detail -> detail.contains("letter added")).count());
+        assertEquals(1, details.stream().filter(detail -> detail.contains("letter replaced")).count());
+        assertEquals(1, details.stream().filter(detail -> detail.contains("letter removed")).count());
+    }
+
+    @Test
+    void reviseOfferRefusesABadLetterAndChangesNothing() {
+        Application application = applicationWithOffer(OfferStatus.PENDING, 1);
+        OfferLetter old = withLetter(application, "Old.pdf");
+
+        assertThrows(OfferTermsInvalidException.class, () -> service.reviseOffer(RECRUITER,
+                application.getApplicationId(), terms(), 1,
+                LetterChange.attach("Notes.docx", "application/pdf", pdf())));
+
+        assertEquals(1, application.getOffer().getRevision());
+        assertEquals(old.getOfferLetterId(), offerLetterRepository.findAll().get(0).getOfferLetterId());
+        assertTrue(notificationRepository.findByRecipientOrderByNotificationIdAsc(application.getApplicant()).isEmpty());
+    }
+
+    @Test
     void reviseOfferHandsTheApplicantAPendingOfferRevisedNoticeAndAuditsIt() {
         Application application = applicationWithOffer(OfferStatus.PENDING, 1);
 
@@ -459,6 +578,16 @@ class RecruiterOfferServiceTest {
 
     // ---- fixtures
 
+    private static byte[] pdf() {
+        return "%PDF-1.4\nan offer letter".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
+    }
+
+    private static byte[] oversizedPdf() {
+        byte[] content = new byte[OfferLetter.MAX_FILE_SIZE + 1];
+        System.arraycopy(pdf(), 0, content, 0, pdf().length);
+        return content;
+    }
+
     private OfferTerms terms() {
         return new OfferTerms(today().plusDays(30), new OfferTerms.Compensation(new BigDecimal("95000"), "USD",
                 OfferTerms.Period.YEARLY), "Hybrid", today().plusDays(7));
@@ -511,6 +640,20 @@ class RecruiterOfferServiceTest {
         round.setOutcome(InterviewOutcome.PASSED);
         application.getInterviews().add(round);
         return applicationRepository.save(application);
+    }
+
+    // "added", "replaced" or "removed": the word after "The offer letter was" in the last notice
+    private String lastLetterWord(Application application) {
+        var notices = notificationRepository.findByRecipientOrderByNotificationIdAsc(application.getApplicant());
+        String message = notices.get(notices.size() - 1).getMessage();
+        java.util.regex.Matcher found = java.util.regex.Pattern.compile("offer letter was (\\w+)").matcher(message);
+        assertTrue(found.find(), message);
+        return found.group(1);
+    }
+
+    private OfferLetter withLetter(Application application, String fileName) {
+        applicationRepository.flush();
+        return offerLetterRepository.saveAndFlush(new OfferLetter(application.getOffer(), fileName, pdf()));
     }
 
     private Application applicationWithOffer(OfferStatus offerStatus, int revision) {

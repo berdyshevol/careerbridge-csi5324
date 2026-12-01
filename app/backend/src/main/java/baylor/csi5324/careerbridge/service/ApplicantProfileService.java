@@ -7,13 +7,11 @@ import baylor.csi5324.careerbridge.repository.ResumeRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
-import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 
@@ -41,31 +39,6 @@ public class ApplicantProfileService {
     static final String RESUME_WRONG_TYPE = "The file is not a PDF or DOCX." + ACCEPTED;
     static final String RESUME_NAME_TOO_LONG = "The file name is longer than " + MAX_LINE_LENGTH
             + " characters. Rename the file and upload it again.";
-
-    // The name, the type the browser declares and the first bytes must agree, so a renamed file is
-    // refused. A browser that does not know the type declares application/octet-stream, or nothing.
-    private enum ResumeFormat {
-        PDF(".pdf", "application/pdf", "%PDF"),
-        DOCX(".docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "PK\u0003\u0004");
-
-        final String extension;
-        final String contentType;
-        final byte[] signature;
-
-        ResumeFormat(String extension, String contentType, String signature) {
-            this.extension = extension;
-            this.contentType = contentType;
-            this.signature = signature.getBytes(StandardCharsets.ISO_8859_1);
-        }
-
-        boolean matches(String fileName, String declaredType, byte[] content) {
-            return fileName.toLowerCase(Locale.ROOT).endsWith(extension)
-                    && (declaredType == null || declaredType.isBlank()
-                        || declaredType.equals("application/octet-stream") || declaredType.equals(contentType))
-                    && content.length >= signature.length
-                    && Arrays.equals(content, 0, signature.length, signature, 0, signature.length);
-        }
-    }
 
     private final ApplicantRepository applicantRepository;
     private final ResumeRepository resumeRepository;
@@ -152,7 +125,7 @@ public class ApplicantProfileService {
         if (fileName.length() > MAX_LINE_LENGTH) {
             throw new ResumeRefusedException(RESUME_NAME_TOO_LONG);
         }
-        ResumeFormat format = Arrays.stream(ResumeFormat.values())
+        DocumentFormat format = Arrays.stream(DocumentFormat.values())
                 .filter(candidate -> candidate.matches(fileName, contentType, content))
                 .findFirst()
                 .orElseThrow(() -> new ResumeRefusedException(RESUME_WRONG_TYPE));
