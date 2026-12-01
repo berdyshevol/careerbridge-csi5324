@@ -28,6 +28,7 @@ import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 // Downloading the offer letter of an application (UC-07 and UC-15; FR-UC07.12, NFR-UC15.2)
 @SpringBootTest
@@ -71,6 +72,16 @@ class OfferLetterServiceTest {
         assertEquals(stored.getOfferLetterId(), letter.getOfferLetterId());
         assertEquals("offer.pdf", letter.getFileName());
         assertArrayEquals(pdf(), letter.getContent());
+    }
+
+    @Test
+    void anotherApplicantIsToldTheApplicationDoesNotExist() {
+        Application application = applicationWithOffer(OfferStatus.PENDING);
+        withLetter(application, "offer.pdf");
+        Applicant other = applicant();
+
+        assertThrows(ApplicationNotFoundException.class,
+                () -> service.forApplicant(other.getEmail(), application.getApplicationId()));
     }
 
     // ---- fixtures
