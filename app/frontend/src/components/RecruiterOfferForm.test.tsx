@@ -394,6 +394,20 @@ describe("RecruiterOfferForm", () => {
       expect(terms.expectedRevision).toBe(3);
     });
 
+    it("falls back to keeping the current letter when a file chosen after a removal is dropped", async () => {
+      load(withLetter);
+      const user = userEvent.setup();
+      render(<RecruiterOfferForm token="t" applicationId={31} />);
+      await screen.findByLabelText("Start date");
+      await user.click(screen.getByRole("button", { name: "Remove Offer.pdf" }));
+      await user.upload(screen.getByLabelText("Choose a file"), pdf("New.pdf"));
+
+      await user.click(screen.getByRole("button", { name: "Remove New.pdf" }));
+
+      expect(screen.getByText("Offer.pdf (2 KB)", { selector: "[data-letter='current']" })).toBeInTheDocument();
+      expect(screen.queryByText(/will be removed/)).not.toBeInTheDocument();
+    });
+
     it("removes the current letter, previews None, and can take the removal back", async () => {
       load(withLetter);
       const user = userEvent.setup();
