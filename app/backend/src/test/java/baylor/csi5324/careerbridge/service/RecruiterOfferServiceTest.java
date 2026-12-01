@@ -14,6 +14,7 @@ import baylor.csi5324.careerbridge.model.MembershipStatus;
 import baylor.csi5324.careerbridge.model.NotificationStatus;
 import baylor.csi5324.careerbridge.model.NotificationType;
 import baylor.csi5324.careerbridge.model.Offer;
+import baylor.csi5324.careerbridge.model.OfferLetter;
 import baylor.csi5324.careerbridge.model.OfferStatus;
 import baylor.csi5324.careerbridge.model.Organization;
 import baylor.csi5324.careerbridge.model.OrganizationMembership;
@@ -24,6 +25,7 @@ import baylor.csi5324.careerbridge.repository.ApplicantRepository;
 import baylor.csi5324.careerbridge.repository.ApplicationRepository;
 import baylor.csi5324.careerbridge.repository.AuditEntryRepository;
 import baylor.csi5324.careerbridge.repository.JobPostingRepository;
+import baylor.csi5324.careerbridge.repository.OfferLetterRepository;
 import baylor.csi5324.careerbridge.repository.NotificationRepository;
 import baylor.csi5324.careerbridge.repository.OrganizationMembershipRepository;
 import baylor.csi5324.careerbridge.repository.OrganizationRepository;
@@ -43,6 +45,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -63,6 +66,8 @@ class RecruiterOfferServiceTest {
     private JobPostingRepository jobPostingRepository;
     @MockitoSpyBean
     private ApplicationRepository applicationRepository;
+    @Autowired
+    private OfferLetterRepository offerLetterRepository;
     @Autowired
     private OrganizationRepository organizationRepository;
     @Autowired
@@ -206,6 +211,41 @@ class RecruiterOfferServiceTest {
 
         assertEquals("42.50 USD / hour", result.offer().getSalary());
         assertNull(result.offer().getTerms());
+    }
+
+    @Test
+    void extendOfferWithALetterStoresThePdfForTheOffer() {
+        Application application = interviewedWithPassedRound();
+        byte[] pdf = pdf();
+
+        OfferedApplication result = service.extendOffer(RECRUITER, application.getApplicationId(), terms(),
+                LetterChange.attach("Offer.pdf", "application/pdf", pdf));
+
+        OfferLetter letter = offerLetterRepository.findByOfferOfferId(result.offer().getOfferId()).orElseThrow();
+        assertEquals("Offer.pdf", letter.getFileName());
+        assertEquals(pdf.length, letter.getFileSize());
+        assertArrayEquals(pdf, letter.getContent());
+    }
+
+    @Test
+    void extendOfferRefusesALetterThatIsNotAPdfOrIsTooLargeAndSavesNothing() {
+        Application application = interviewedWithPassedRound();
+        Long id = application.getApplicationId();
+        byte[] docx = {'P', 'K', 3, 4, 1, 2};
+        List<LetterChange> bad = List.of(
+                LetterChange.attach("Offer.pdf", "application/pdf", new byte[0]),
+                LetterChange.attach("Offer.pdf", "application/pdf", docx),
+                LetterChange.attach("Offer.docx", "application/pdf", pdf()),
+                LetterChange.attach("Offer.pdf", "image/png", pdf()),
+                LetterChange.attach("Offer.pdf", "application/pdf", oversizedPdf()));
+        for (LetterChange letter : bad) {
+            assertThrows(OfferTermsInvalidException.class, () -> service.extendOffer(RECRUITER, id, terms(), letter),
+                    letter.fileName() + " " + letter.contentType() + " " + letter.content().length);
+        }
+        assertNull(application.getOffer());
+        assertEquals(ApplicationStatus.INTERVIEW, application.getApplicationStatus());
+        assertEquals(0, offerLetterRepository.count());
+        assertTrue(notificationRepository.findByRecipientOrderByNotificationIdAsc(application.getApplicant()).isEmpty());
     }
 
     @Test
@@ -458,6 +498,16 @@ class RecruiterOfferServiceTest {
     }
 
     // ---- fixtures
+
+    private static byte[] pdf() {
+        return "%PDF-1.4\nan offer letter".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
+    }
+
+    private static byte[] oversizedPdf() {
+        byte[] content = new byte[OfferLetter.MAX_FILE_SIZE + 1];
+        System.arraycopy(pdf(), 0, content, 0, pdf().length);
+        return content;
+    }
 
     private OfferTerms terms() {
         return new OfferTerms(today().plusDays(30), new OfferTerms.Compensation(new BigDecimal("95000"), "USD",
