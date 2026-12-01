@@ -8,6 +8,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -22,7 +24,9 @@ public class OfferLetter {
     @GeneratedValue(strategy = GenerationType.AUTO)
     private Long offerLetterId;
 
+    // The letter has no meaning without its offer: the database deletes it with the offer
     @OneToOne(optional = false)
+    @OnDelete(action = OnDeleteAction.CASCADE)
     @JoinColumn(name = "offer_id", nullable = false, unique = true)
     private Offer offer;
 

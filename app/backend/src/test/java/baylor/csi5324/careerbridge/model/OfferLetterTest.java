@@ -61,6 +61,16 @@ class OfferLetterTest {
     }
 
     @Test
+    void deletingTheOfferDeletesItsLetter() {
+        offerLetterRepository.saveAndFlush(new OfferLetter(offer, "Offer_Letter.pdf", new byte[]{1}));
+
+        applicationRepository.delete(offer.getApplication());
+        entityManager.flush();
+
+        assertEquals(0, offerLetterRepository.count());
+    }
+
+    @Test
     void anOfferHasAtMostOneLetter() {
         offerLetterRepository.saveAndFlush(new OfferLetter(offer, "first.pdf", new byte[]{1}));
 
