@@ -106,7 +106,7 @@ export default function PostingForm({ token }: { token: string }) {
     <div className="space-y-6">
       <div>
         <p className="mb-2 text-sm font-semibold text-primary">
-          RECRUITER WORKSPACE / UC-11 &amp; UC-12
+          RECRUITER WORKSPACE
         </p>
 
         <h1 className="font-display text-3xl font-semibold">
