@@ -272,6 +272,19 @@ class RecruiterOfferControllerTest {
         assertArrayEquals(pdf, letter.getValue().content());
     }
 
+    @Test
+    void revisingWithRemoveLetterAsksTheServiceToRemoveTheLetter() throws Exception {
+        when(service.reviseOffer(any(), any(), any(), any(), any())).thenReturn(offered(2));
+
+        mockMvc.perform(multipart(HttpMethod.PUT, URL).file(terms(REVISION)).param("removeLetter", "true")
+                        .principal(() -> RECRUITER))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<LetterChange> letter = ArgumentCaptor.forClass(LetterChange.class);
+        verify(service).reviseOffer(any(), any(), any(), eq(1), letter.capture());
+        assertEquals(LetterChange.Action.REMOVE, letter.getValue().action());
+    }
+
     private static MockMultipartFile terms(String json) {
         return new MockMultipartFile("terms", "", "application/json", json.getBytes(StandardCharsets.UTF_8));
     }

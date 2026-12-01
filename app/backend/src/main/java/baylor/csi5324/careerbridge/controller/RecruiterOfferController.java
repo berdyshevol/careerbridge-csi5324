@@ -90,11 +90,13 @@ public class RecruiterOfferController {
     public ResponseEntity<?> reviseOfferWithLetter(Principal recruiter, @PathVariable Long applicationId,
                                                    @RequestPart("terms") OfferTermsRequest body,
                                                    @RequestPart(value = "letter", required = false)
-                                                   MultipartFile letter) throws IOException {
+                                                   MultipartFile letter,
+                                                   @RequestParam(defaultValue = "false") boolean removeLetter)
+            throws IOException {
         try {
             return ResponseEntity.ok(OfferedApplicationResponse.from(service.reviseOffer(
                     recruiter.getName(), applicationId, body.terms(), body.expectedRevision(),
-                    letterChange(letter))));
+                    removeLetter ? LetterChange.remove() : letterChange(letter))));
         } catch (ApplicationActionRefusedException refused) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(ActionRefusalResponse.from(refused));
         }
