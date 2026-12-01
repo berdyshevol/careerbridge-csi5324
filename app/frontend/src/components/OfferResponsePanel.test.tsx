@@ -4,23 +4,29 @@ import {
   acceptOffer,
   ApplicationActionRefused,
   declineOffer,
+  downloadOfferLetter,
   OfferRevised,
+  SessionEnded,
   type ApplicationDetail,
   type OfferSummary,
 } from "@/lib/api";
+import { saveFile } from "@/lib/saveFile";
 import OfferResponsePanel from "./OfferResponsePanel";
 
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh }),
 }));
+const endSession = vi.fn();
 vi.mock("@/lib/useEndSession", () => ({
-  useEndSession: () => vi.fn(),
+  useEndSession: () => endSession,
 }));
+vi.mock("@/lib/saveFile", () => ({ saveFile: vi.fn() }));
 vi.mock("@/lib/api", async (importActual) => ({
   ...(await importActual<typeof import("@/lib/api")>()),
   acceptOffer: vi.fn(),
   declineOffer: vi.fn(),
+  downloadOfferLetter: vi.fn(),
 }));
 
 const activeOffer: OfferSummary = {
@@ -31,6 +37,7 @@ const activeOffer: OfferSummary = {
   terms: "Full-time on-site at our Waco campus.",
   expirationDate: "2027-06-30",
   offerLetterFileName: "Baylor_IT_Offer_Letter.pdf",
+  offerLetterFileSize: 120 * 1024,
   status: "PENDING",
   responseDate: null,
   revision: 1,
@@ -42,7 +49,80 @@ describe("OfferResponsePanel", () => {
   afterEach(() => {
     vi.mocked(acceptOffer).mockReset();
     vi.mocked(declineOffer).mockReset();
+    vi.mocked(downloadOfferLetter).mockReset();
+    vi.mocked(saveFile).mockReset();
+    endSession.mockReset();
     refresh.mockReset();
+  });
+
+  function renderPanel(offer: OfferSummary | null) {
+    return render(
+      <OfferResponsePanel
+        applicationId={15}
+        title="IT Support Specialist"
+        organizationName="Baylor IT Services"
+        token="t"
+        isOfferStage
+        offer={offer}
+        canAccept
+        canDecline
+      />,
+    );
+  }
+
+  it("offers the letter as a download with its name and size (FR-UC07.1)", async () => {
+    const file = new Blob(["pdf"]);
+    vi.mocked(downloadOfferLetter).mockResolvedValue(file);
+    const user = userEvent.setup();
+    renderPanel(activeOffer);
+
+    expect(screen.getByText(/120 KB/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Download Baylor_IT_Offer_Letter.pdf" }));
+
+    expect(downloadOfferLetter).toHaveBeenCalledWith("t", 15);
+    expect(saveFile).toHaveBeenCalledWith(file, "Baylor_IT_Offer_Letter.pdf");
+  });
+
+  it("shows no letter row when the offer has no letter (FR-UC07.1)", () => {
+    renderPanel({ ...activeOffer, offerLetterFileName: null, offerLetterFileSize: null });
+
+    expect(screen.queryByText("Offer letter")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Download/ })).not.toBeInTheDocument();
+  });
+
+  it("presents the revised letter before any response is recorded (FR-UC07.11, FR-UC07.12)", async () => {
+    vi.mocked(acceptOffer).mockRejectedValue(
+      new OfferRevised("This offer was revised by the recruiter.", {
+        ...activeOffer,
+        offerLetterFileName: "Revised_Letter.pdf",
+        offerLetterFileSize: 2 * 1024 * 1024,
+        revision: 2,
+      }),
+    );
+    const user = userEvent.setup();
+    renderPanel(activeOffer);
+
+    await user.click(screen.getByRole("button", { name: "Accept offer" }));
+    await user.click(screen.getByRole("button", { name: "Accept, final" }));
+
+    expect(screen.queryByRole("button", { name: "Download Baylor_IT_Offer_Letter.pdf" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Download Revised_Letter.pdf" })).toBeInTheDocument();
+    expect(screen.getByText(/2.0 MB/)).toBeInTheDocument();
+  });
+
+  it("says so when the letter cannot be downloaded and ends the session when it is over", async () => {
+    vi.mocked(downloadOfferLetter).mockRejectedValueOnce(new Error("Backend answered 500"));
+    vi.mocked(downloadOfferLetter).mockRejectedValueOnce(new SessionEnded());
+    const user = userEvent.setup();
+    renderPanel(activeOffer);
+
+    await user.click(screen.getByRole("button", { name: "Download Baylor_IT_Offer_Letter.pdf" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("The offer letter could not be downloaded. Try again in a moment.");
+    expect(saveFile).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Download Baylor_IT_Offer_Letter.pdf" }));
+    expect(endSession).toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent("Your session has ended. Log in again to download the offer letter.");
   });
 
   it("displays offer terms and makes no change when confirmation is cancelled (FR-UC07.1, FR-UC07.3)", async () => {
