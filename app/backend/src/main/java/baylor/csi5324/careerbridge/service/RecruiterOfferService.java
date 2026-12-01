@@ -28,6 +28,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 // UC-15 Extend Job Offer: the query behind steps 1-3, CO-15.1 extendOffer and CO-15.2 reviseOffer. Like the other
 // recruiter operations, an application of another organization is "not found" (BR-15) and every attempt and
@@ -157,6 +158,12 @@ public class RecruiterOfferService {
     @Transactional
     public OfferedApplication reviseOffer(String recruiterEmail, Long applicationId, OfferTerms terms,
                                           Integer expectedRevision) {
+        return reviseOffer(recruiterEmail, applicationId, terms, expectedRevision, LetterChange.keep());
+    }
+
+    @Transactional
+    public OfferedApplication reviseOffer(String recruiterEmail, Long applicationId, OfferTerms terms,
+                                          Integer expectedRevision, LetterChange letter) {
         Application application = lockOwnApplication(recruiterEmail, applicationId, AuditAction.REVISE_OFFER);
         ApplicationStatus stage = application.getApplicationStatus();
         if (!holdsUnansweredOffer(application)) {
@@ -179,8 +186,10 @@ public class RecruiterOfferService {
         Instant now = clock.instant();
         LocalDate today = LocalDate.ofInstant(now, posting.getOrganization().getZoneId());
         CleanTerms clean = clean(terms, today);
+        CleanLetter cleanLetter = cleanLetter(letter);
 
         Recruiter recruiter = recruiterRepository.findByEmailIgnoreCase(recruiterEmail).orElseThrow();
+        String letterChange = changeLetter(offer, letter, cleanLetter);
         offer.setStartDate(clean.startDate());
         offer.setSalary(clean.salary());
         offer.setTerms(clean.otherTerms());
@@ -189,11 +198,13 @@ public class RecruiterOfferService {
         application.getStatusHistory().add(StatusHistoryEntry.advancedBy(ApplicationStatus.OFFER, today, now, recruiter,
                 REVISION_NOTE));
         auditLog.done(recruiterEmail, AuditAction.REVISE_OFFER, AuditTarget.APPLICATION, applicationId,
-                "Revision " + offer.getRevision() + ": " + clean.salary() + ", respond by " + clean.deadline());
+                "Revision " + offer.getRevision() + ": " + clean.salary() + ", respond by " + clean.deadline()
+                        + (letterChange == null ? "" : ", letter " + letterChange));
         notificationService.notify(application.getApplicant(), NotificationType.OFFER_REVISED,
                 "The offer for " + posting.getTitle() + " at " + posting.getOrganization().getName()
                         + " was revised: " + clean.salary() + ", starting " + clean.startDate() + ". Respond by "
-                        + clean.deadline() + ".");
+                        + clean.deadline() + "."
+                        + (letterChange == null ? "" : " The offer letter was " + letterChange + "."));
         return offered(application);
     }
 
@@ -254,6 +265,22 @@ public class RecruiterOfferService {
                 : pay.amount().toPlainString();
         String salary = amount + " " + pay.currency().strip().toUpperCase(Locale.ROOT) + " / " + pay.period().getUnit();
         return new CleanTerms(terms.startDate(), salary, other, terms.responseDeadline());
+    }
+
+    // FR-UC15.7: the old file is not kept, and an offer has one letter at most, so the old row goes first. Returns
+    // what happened, for the notice and the audit log, or null when the letter is as it was.
+    private String changeLetter(Offer offer, LetterChange letter, CleanLetter cleanLetter) {
+        if (letter == null || letter.action() == LetterChange.Action.KEEP) {
+            return null;
+        }
+        Optional<OfferLetter> old = offerLetterRepository.findByOfferOfferId(offer.getOfferId());
+        old.ifPresent(offerLetterRepository::delete);
+        if (cleanLetter == null) {
+            return old.isPresent() ? "removed" : null;
+        }
+        offerLetterRepository.flush();
+        offerLetterRepository.save(new OfferLetter(offer, cleanLetter.fileName(), letter.content()));
+        return old.isPresent() ? "replaced" : "added";
     }
 
     // Extension 5a: the same check as a resume (DocumentFormat), for a PDF only. Null when no letter is attached.
