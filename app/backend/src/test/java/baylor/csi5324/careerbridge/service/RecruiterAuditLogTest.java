@@ -209,6 +209,15 @@ class RecruiterAuditLogTest {
     }
 
     @Test
+    void theOfferLetterOfAnUnknownApplicationIsLoggedLikeAForeignOne() {
+        assertThrows(ApplicationNotFoundException.class, () -> offerLetterService.forRecruiter(RECRUITER, unknown));
+
+        AuditEntry entry = onlyEntry(AuditTarget.APPLICATION, unknown);
+        assertEquals(AuditAction.DOWNLOAD_OFFER_LETTER, entry.getAction());
+        assertEquals(AuditOutcome.NOT_FOUND, entry.getOutcome());
+    }
+
+    @Test
     void advancingIsLoggedAndAStaleAdvanceChangesNothingReportsTheCurrentStageAndIsLogged() {
         Long id = ourApplication.getApplicationId();
 

@@ -6,6 +6,7 @@ import baylor.csi5324.careerbridge.model.AuditOutcome;
 import baylor.csi5324.careerbridge.model.AuditTarget;
 import baylor.csi5324.careerbridge.model.Offer;
 import baylor.csi5324.careerbridge.model.OfferLetter;
+import baylor.csi5324.careerbridge.model.Organization;
 import baylor.csi5324.careerbridge.repository.ApplicationRepository;
 import baylor.csi5324.careerbridge.repository.OfferLetterRepository;
 import org.springframework.stereotype.Service;
@@ -48,18 +49,22 @@ public class OfferLetterService {
 
     @Transactional(readOnly = true)
     public OfferLetter forRecruiter(String recruiterEmail, Long applicationId) {
-        Application application = application(applicationId);
-        Long owner = application.getJobPosting().getOrganization().getOrganizationId();
-        boolean actsForOwner = recruiterOrganization.activeOrganizationOf(recruiterEmail)
-                .map(acting -> acting.getOrganizationId().equals(owner))
-                .orElse(false);
-        if (!actsForOwner) {
-            // Written before the exception leaves, as for the resume (FR-UC14.9)
-            auditLog.refused(recruiterEmail, AuditAction.DOWNLOAD_OFFER_LETTER, AuditOutcome.NOT_FOUND,
-                    AuditTarget.APPLICATION, applicationId, null);
-            throw new ApplicationNotFoundException(applicationId);
-        }
+        Application application = applicationRepository.findById(applicationId)
+                .filter(found -> actsFor(recruiterEmail, found.getJobPosting().getOrganization()))
+                .orElseThrow(() -> {
+                    // An unknown id and a foreign one look the same; written before the exception leaves, as for
+                    // the resume (FR-UC14.9)
+                    auditLog.refused(recruiterEmail, AuditAction.DOWNLOAD_OFFER_LETTER, AuditOutcome.NOT_FOUND,
+                            AuditTarget.APPLICATION, applicationId, null);
+                    return new ApplicationNotFoundException(applicationId);
+                });
         return letterOf(application, applicationId);
+    }
+
+    private boolean actsFor(String recruiterEmail, Organization organization) {
+        return recruiterOrganization.activeOrganizationOf(recruiterEmail)
+                .map(acting -> acting.getOrganizationId().equals(organization.getOrganizationId()))
+                .orElse(false);
     }
 
     private Application application(Long applicationId) {
