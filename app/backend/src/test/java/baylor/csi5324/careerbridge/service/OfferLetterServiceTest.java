@@ -171,6 +171,22 @@ class OfferLetterServiceTest {
                 () -> service.forRecruiter(RECRUITER, application.getApplicationId()));
     }
 
+    @Test
+    void aRecruiterIsToldWhenTheApplicationHasNoOffer() {
+        Application application = applicationWithoutOffer();
+
+        assertThrows(ApplicationNotFoundException.class,
+                () -> service.forRecruiter(RECRUITER, application.getApplicationId()));
+    }
+
+    @Test
+    void aRecruiterIsToldWhenTheOfferHasNoLetter() {
+        Application application = applicationWithOffer(OfferStatus.PENDING);
+
+        assertThrows(ApplicationNotFoundException.class,
+                () -> service.forRecruiter(RECRUITER, application.getApplicationId()));
+    }
+
     // ---- fixtures
 
     private static byte[] pdf() {
