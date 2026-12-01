@@ -6,7 +6,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
-// The applicant and the administrator download the letter the same way
+// The applicant, the recruiter and the administrator download the letter the same way
 final class OfferLetterResponses {
 
     private OfferLetterResponses() {
