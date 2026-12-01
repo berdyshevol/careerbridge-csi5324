@@ -161,6 +161,16 @@ class OfferLetterServiceTest {
         assertEquals(stored.getOfferLetterId(), letter.getOfferLetterId());
     }
 
+    @Test
+    void aRecruiterOfAnotherOrganizationIsToldTheApplicationDoesNotExist() {
+        analyst = posting(organizationRepository.save(new Organization("Other Letter Test Org")));
+        Application application = applicationWithOffer(OfferStatus.PENDING);
+        withLetter(application, "offer.pdf");
+
+        assertThrows(ApplicationNotFoundException.class,
+                () -> service.forRecruiter(RECRUITER, application.getApplicationId()));
+    }
+
     // ---- fixtures
 
     private static byte[] pdf() {

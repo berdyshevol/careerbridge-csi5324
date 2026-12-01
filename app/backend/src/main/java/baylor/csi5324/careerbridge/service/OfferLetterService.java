@@ -16,10 +16,13 @@ public class OfferLetterService {
 
     private final ApplicationRepository applicationRepository;
     private final OfferLetterRepository offerLetterRepository;
+    private final RecruiterOrganization recruiterOrganization;
 
     public OfferLetterService(ApplicationRepository applicationRepository,
-                              OfferLetterRepository offerLetterRepository) {
+                              OfferLetterRepository offerLetterRepository,
+                              RecruiterOrganization recruiterOrganization) {
         this.applicationRepository = applicationRepository;
+        this.recruiterOrganization = recruiterOrganization;
         this.offerLetterRepository = offerLetterRepository;
     }
 
@@ -39,7 +42,15 @@ public class OfferLetterService {
 
     @Transactional(readOnly = true)
     public OfferLetter forRecruiter(String recruiterEmail, Long applicationId) {
-        return letterOf(application(applicationId), applicationId);
+        Application application = application(applicationId);
+        Long owner = application.getJobPosting().getOrganization().getOrganizationId();
+        boolean actsForOwner = recruiterOrganization.activeOrganizationOf(recruiterEmail)
+                .map(acting -> acting.getOrganizationId().equals(owner))
+                .orElse(false);
+        if (!actsForOwner) {
+            throw new ApplicationNotFoundException(applicationId);
+        }
+        return letterOf(application, applicationId);
     }
 
     private Application application(Long applicationId) {
