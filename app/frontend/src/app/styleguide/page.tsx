@@ -193,6 +193,26 @@ export default function StyleguidePage() {
             </button>
           </div>
         </Block>
+        <Block title="File with actions" use="A file name once, two lines at most, and btn btn-ghost actions with the file in their aria-label: the usual one text-primary, the rare one not-disabled:text-muted; under the name, to its right on a wide card (@container, @md:)">
+          <div className="@container max-w-lg">
+            <div className="rounded-xl border border-base-300 @md:flex @md:items-center">
+              <div className="min-w-0 px-4 py-3 @md:flex-1">
+                <p title="Pat_Kim_Resume.pdf" className="line-clamp-2 wrap-anywhere text-sm font-semibold">
+                  Pat_Kim_Resume.pdf
+                </p>
+                <p className="text-sm text-muted">Uploaded Nov 29, 2026</p>
+              </div>
+              <div className="grid grid-cols-2 border-t border-base-300 @md:flex @md:border-t-0 @md:pr-2">
+                <button type="button" aria-label="Download Pat_Kim_Resume.pdf" className="btn btn-ghost rounded-none rounded-bl-xl -outline-offset-2 text-primary @md:rounded-field">
+                  Download
+                </button>
+                <button type="button" aria-label="Delete Pat_Kim_Resume.pdf" className="btn btn-ghost rounded-none rounded-br-xl border-l-base-300 -outline-offset-2 not-disabled:text-muted @md:rounded-field @md:border-l-transparent">
+                  Delete
+                </button>
+              </div>
+            </div>
+          </div>
+        </Block>
         <Block title="Links" use="link link-primary; add font-semibold no-underline hover:underline for a link that acts like a small action">
           <div className="flex flex-wrap gap-5">
             <Link href="/styleguide" className="link link-primary">

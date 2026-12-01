@@ -147,7 +147,7 @@ tasks.
    wrong phone number is named with the reason. The email cannot be changed here.
 2. Under **Resume on file**, select **Choose a file** or drop the file on the box. It uploads at once
    and shows its name and date. Another file replaces it. A refused file is named with the reason.
-3. To get a copy, select **Download** with the file name. To remove the resume, select **Delete**,
+3. To get a copy, select **Download** under or beside the file name. To remove the resume, select **Delete**,
    then **Delete resume**; you cannot apply until you upload another.
 
 ![Figure 49: Profile and resume](user-manual/profile-resume.jpg)

@@ -427,6 +427,15 @@ describe("ProfilePreview", () => {
       expect(await screen.findByRole("alert")).toHaveTextContent(/^No resume file is on file\.$/);
     });
 
+    it("writes the file name once, above short Download and Delete buttons", () => {
+      show();
+
+      expect(screen.getAllByText(/Jordan_Lee_CV\.pdf/)).toHaveLength(1);
+      expect(screen.getByText("Jordan_Lee_CV.pdf")).toHaveAttribute("title", "Jordan_Lee_CV.pdf");
+      expect(screen.getByRole("button", { name: "Download Jordan_Lee_CV.pdf" })).toHaveTextContent(/^Download$/);
+      expect(screen.getByRole("button", { name: "Delete Jordan_Lee_CV.pdf" })).toHaveTextContent(/^Delete$/);
+    });
+
     it("offers no download when no resume is on file", () => {
       show({ ...jordan, resume: null });
 
