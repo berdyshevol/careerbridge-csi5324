@@ -86,6 +86,20 @@ public class RecruiterOfferController {
         }
     }
 
+    @PutMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<?> reviseOfferWithLetter(Principal recruiter, @PathVariable Long applicationId,
+                                                   @RequestPart("terms") OfferTermsRequest body,
+                                                   @RequestPart(value = "letter", required = false)
+                                                   MultipartFile letter) throws IOException {
+        try {
+            return ResponseEntity.ok(OfferedApplicationResponse.from(service.reviseOffer(
+                    recruiter.getName(), applicationId, body.terms(), body.expectedRevision(),
+                    letterChange(letter))));
+        } catch (ApplicationActionRefusedException refused) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(ActionRefusalResponse.from(refused));
+        }
+    }
+
     private static LetterChange letterChange(MultipartFile letter) throws IOException {
         return letter == null ? LetterChange.keep()
                 : LetterChange.attach(letter.getOriginalFilename(), letter.getContentType(), letter.getBytes());

@@ -18,6 +18,7 @@ import baylor.csi5324.careerbridge.service.OfferedApplication;
 import baylor.csi5324.careerbridge.service.RecruiterOfferService;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
@@ -31,6 +32,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -49,6 +51,8 @@ class RecruiterOfferControllerTest {
     private static final String URL = "/api/recruiter/applications/31/offer";
     private static final String BODY = "{\"startDate\":\"2027-01-11\",\"compensation\":{\"amount\":95000,"
             + "\"currency\":\"USD\",\"period\":\"YEARLY\"},\"otherTerms\":\"Remote\",\"responseDeadline\":\"2026-12-06\"}";
+
+    private static final String REVISION = BODY.replaceFirst("}$", ",\"expectedRevision\":1}");
 
     private final RecruiterOfferService service = mock(RecruiterOfferService.class);
     private final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new RecruiterOfferController(service))
@@ -248,6 +252,24 @@ class RecruiterOfferControllerTest {
                 .andExpect(content().string("There is no letter to remove from an offer that is being extended."));
 
         verifyNoInteractions(service);
+    }
+
+    @Test
+    void revisingWithALetterHandsTheFileAndTheExpectedRevisionToTheService() throws Exception {
+        when(service.reviseOffer(any(), any(), any(), any(), any())).thenReturn(offered(2));
+        byte[] pdf = "%PDF-1.4\nthe revised letter".getBytes(StandardCharsets.ISO_8859_1);
+
+        mockMvc.perform(multipart(HttpMethod.PUT, URL).file(terms(REVISION))
+                        .file(new MockMultipartFile("letter", "revised.pdf", "application/pdf", pdf))
+                        .principal(() -> RECRUITER))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.offer.terms.revision").value(2));
+
+        ArgumentCaptor<LetterChange> letter = ArgumentCaptor.forClass(LetterChange.class);
+        verify(service).reviseOffer(any(), any(), any(), eq(1), letter.capture());
+        assertEquals(LetterChange.Action.ATTACH, letter.getValue().action());
+        assertEquals("revised.pdf", letter.getValue().fileName());
+        assertArrayEquals(pdf, letter.getValue().content());
     }
 
     private static MockMultipartFile terms(String json) {
