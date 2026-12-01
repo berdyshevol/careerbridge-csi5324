@@ -317,6 +317,8 @@ startOffer(applicationId) only presents the offer form, or the current terms of 
 
 - An Offer instance was created and associated with the Application; its _dateExtended_ became the current date, its _startDate_, _salary_ and _terms_ became the values in offerTerms, its _expirationDate_ became the response deadline, and its _status_ became Pending (awaiting the applicant's answer).
 
+- If offerTerms includes an offer letter, an Offer Letter instance was created with its _fileName_, _fileSize_ and _content_, and associated with the Offer.
+
 - The Application's _applicationStatus_ became Offer, and its _statusHistory_ gained the entry Offer with the current date and the Recruiter.
 
 - A Notification instance was created with _type_ Offer and _status_ Pending, and associated with the Applicant who owns the Application's Resume.
@@ -325,7 +327,7 @@ startOffer(applicationId) only presents the offer form, or the current terms of 
 
 **Exceptions:**
 
-- The application is not at the Interview stage (extension 1a), or a field is missing or invalid (extension 5a): no postcondition holds.
+- The application is not at the Interview stage (extension 1a), or a field is missing or invalid, the offer letter not being a PDF or being over 5 MB included (extension 5a): no postcondition holds.
 
 - Since step 1, the application was withdrawn or rejected, or the posting was filled (extension 5b): no postcondition holds; the current status is shown.
 
@@ -343,6 +345,8 @@ startOffer(applicationId) only presents the offer form, or the current terms of 
 
 - The Offer's _startDate_, _salary_, _terms_ and _expirationDate_ became the values in offerTerms, and its _revision_ rose by one.
 
+- If offerTerms includes an offer letter, the Offer's Offer Letter became a new instance with that letter's _fileName_, _fileSize_ and _content_, and any earlier Offer Letter instance was deleted. If offerTerms removes the letter, the Offer's Offer Letter instance was deleted. A change to the letter alone raises _revision_ and records the revision like any other.
+
 - The Application's _statusHistory_ gained an entry recording the revision, with the current date and the Recruiter.
 
 - A Notification instance was created with _type_ Offer revised and _status_ Pending, and associated with the Applicant who owns the Application's Resume.
@@ -351,7 +355,7 @@ startOffer(applicationId) only presents the offer form, or the current terms of 
 
 **Exceptions:**
 
-- A field is missing or invalid (extension 5a): no postcondition holds.
+- A field is missing or invalid, the offer letter not being a PDF or being over 5 MB included (extension 5a): no postcondition holds.
 
 - Since step 1, the application was withdrawn or rejected, the applicant answered the offer, the offer was revised by someone else (its _revision_ is no longer expectedRevision), or the posting was closed (extension 5b): no postcondition holds; the current status is shown.
 
@@ -469,7 +473,7 @@ If the application does not belong to the logged-in Applicant, no application in
 
 **Postconditions:** None. This is a query operation.
 
-**Output:** The system returns the offer details, including the organization, job title, start date, compensation, other offer terms, and response deadline.
+**Output:** The system returns the offer details, including the organization, job title, start date, compensation, other offer terms, and response deadline, and the Offer Letter's _fileName_ and _fileSize_ with a way to download its _content_ when the Offer has one. Nobody but the Applicant who owns the application, the posting's recruiters and the Administrator can download it.
 
 #### CO-07.2: acceptOffer
 

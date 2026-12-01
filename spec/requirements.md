@@ -82,17 +82,17 @@ The requirements below come from the use cases in section 4.2. Each functional r
 
 - **FR-UC15.1:** The system shall let a Recruiter extend an offer only on an application at the Interview stage, and shall present the offer terms to fill in, with the job title taken from the posting and the posting's openings, accepted offers and outstanding offers. (BR-8; UC-15 steps 1–2, extension 1a)
 
-- **FR-UC15.2:** The system shall collect the start date, compensation, other terms and response deadline, with the deadline defaulting to 7 days, and shall accept an optional offer letter as a PDF of at most 5 MB. (A14; UC-15 step 3, Special Requirements)
+- **FR-UC15.2:** The system shall collect the start date, compensation, other terms and response deadline, with the deadline defaulting to 7 days, and shall accept an optional offer letter as a PDF of at most 5 MB, checked by its file name, content type and content as a resume is. (A14; UC-15 step 3, Special Requirements)
 
 - **FR-UC15.3:** The system shall show the offer as the applicant will see it and require the Recruiter to confirm it; if the Recruiter cancels, nothing shall change. (UC-15 step 4, extension 4a)
 
-- **FR-UC15.4:** The system shall reject an offer with a missing or invalid field, a response deadline that is not in the future, or a start date that is not after the response deadline. (A14; UC-15 step 5, extension 5a)
+- **FR-UC15.4:** The system shall reject an offer with a missing or invalid field, a response deadline that is not in the future, a start date that is not after the response deadline, or an offer letter that is not a PDF or is over 5 MB. (A14; UC-15 step 5, extension 5a)
 
 - **FR-UC15.5:** When the offer is valid, the system shall move the application to the Offer stage and record the terms, the date and the Recruiter. (BR-8, BR-13; UC-15 step 6)
 
 - **FR-UC15.6:** The system shall ask the Notification Service to send the applicant the offer with a link to Respond to Job Offer (UC-07), and confirm to the Recruiter that it was sent. (UC-15 steps 7–8)
 
-- **FR-UC15.7:** The system shall let a Recruiter revise an unanswered offer's terms, response deadline or offer letter, keep the application in the Offer stage, record the revision with the date and the Recruiter, and tell the applicant what changed. (A14; UC-15 extension 1b)
+- **FR-UC15.7:** The system shall let a Recruiter revise an unanswered offer's terms, response deadline or offer letter (adding, replacing or removing the letter, the old one not being kept), keep the application in the Offer stage, record the revision with the date and the Recruiter, and tell the applicant what changed, the offer letter included. (A14; UC-15 extension 1b)
 
 - **FR-UC15.8:** The system shall warn the Recruiter when no interview with the outcome Passed is recorded, and when this offer would bring the posting's accepted plus outstanding offers up to its openings, and shall let the Recruiter continue or cancel. (A2, A3; UC-15 extensions 2a, 2b)
 
@@ -140,7 +140,7 @@ The requirements below come from the use cases in section 4.2. Each functional r
 
 #### UC-07 Respond to Job Offer
 
-- **FR-UC07.1:** The system shall let an Applicant whose application is in the Offer stage view the offer details, including the organization, job title, start date, compensation, other offer terms, and response deadline. (BR-13; UC-07 steps 1–2)
+- **FR-UC07.1:** The system shall let an Applicant whose application is in the Offer stage view the offer details, including the organization, job title, start date, compensation, other offer terms, and response deadline, with the offer letter to download when there is one. (BR-13; UC-07 steps 1–2)
 
 - **FR-UC07.2:** The system shall allow the Applicant to either Accept or Decline an active offer. (BR13; UC-07 step 3, extension 3a)
 
@@ -160,7 +160,9 @@ The requirements below come from the use cases in section 4.2. Each functional r
 
 - **FR-UC07.10:** The system shall prevent the number of accepted offers for a posting from exceeding the posting's number of openings, including when multiple Applicants accept offers at nearly the same time. (A2; UC-07 Special Requirements)
 
-- **FR-UC07.11:** If the recruiter revised the offer after the Applicant viewed it, the system shall present the revised terms and record no response until the Applicant responds to them. (A14; UC-07 extension 6b)
+- **FR-UC07.11:** If the recruiter revised the offer after the Applicant viewed it, the system shall present the revised terms or offer letter and record no response until the Applicant responds to them. (A14; UC-07 extension 6b)
+
+- **FR-UC07.12:** The system shall let the Applicant whose application holds the offer, the posting's recruiters and the Administrator download its offer letter, shall keep the letter with the offer whatever its status, and shall reveal nothing about it to anyone else. (BR-15, A10; UC-07 step 2, Special Requirements of UC-15)
 
 #### UC-08 Register Recruiter and Organization
 
@@ -312,7 +314,7 @@ These are not part of a use case; they come from the minimum scope of the final 
 
 - **NFR-UC15.1 (Performance):** The offer shall be sent to the applicant within 1 minute of the Recruiter's confirmation. (A11; UC-15 Special Requirements)
 
-- **NFR-UC15.2 (Privacy):** Offer terms shall be visible only to the applicant, the posting's recruiters and the Administrator. (BR-15, A10; UC-15 Special Requirements)
+- **NFR-UC15.2 (Privacy):** Offer terms and the offer letter shall be visible only to the applicant, the posting's recruiters and the Administrator. (BR-15, A10; UC-15 Special Requirements)
 
 - **NFR-UC15.3 (Auditability):** 100% of offers and revisions shall be logged with the Recruiter and the date and time. (UC-15 Special Requirements)
 
@@ -519,6 +521,7 @@ Table 4 traces each functional requirement to the use-case steps it cites, the S
 |FR-UC07.9|UC-07 extension 7a|acceptOffer(applicationId),<br/>declineOffer(applicationId, reason)|CO-07.2, CO-07.3|
 |FR-UC07.10|UC-07 Special Requirements|acceptOffer(applicationId)|CO-07.2|
 |FR-UC07.11|UC-07 extension 6b|acceptOffer(applicationId)|CO-07.2|
+|FR-UC07.12|UC-07 step 2, UC-15 Special Requirements|viewOffer(applicationId)|CO-07.1|
 |FR-UC08.1|UC-08 step 4, extension 4a|submitRecruiterRegistration(recruiterData,<br/>organizationData)|CO-08.1|
 |FR-UC08.2|UC-08 step 4, extension 4b|submitRecruiterRegistration(recruiterData,<br/>organizationData)|CO-08.1|
 |FR-UC08.3|UC-08 step 4, extension 4c|submitRecruiterRegistration(recruiterData,<br/>organizationData)|CO-08.1|
