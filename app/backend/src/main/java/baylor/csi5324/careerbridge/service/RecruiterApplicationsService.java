@@ -21,6 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
@@ -119,8 +120,9 @@ public class RecruiterApplicationsService {
 
         Recruiter recruiter = recruiterRepository.findByEmailIgnoreCase(recruiterEmail).orElseThrow();
         application.setApplicationStatus(next);
-        application.getStatusHistory()
-                .add(StatusHistoryEntry.advancedBy(next, LocalDate.now(clock), recruiter, trimmed));
+        Instant now = clock.instant();
+        application.getStatusHistory().add(StatusHistoryEntry.advancedBy(
+                next, LocalDate.ofInstant(now, clock.getZone()), now, recruiter, trimmed));
         auditLog.done(recruiterEmail, AuditAction.ADVANCE, AuditTarget.APPLICATION, applicationId,
                 current.getLabel() + " to " + next.getLabel());
         // The note stays out of the notice: the applicant never sees it (NFR-UC14.3)
@@ -153,8 +155,9 @@ public class RecruiterApplicationsService {
         if (application.getOffer() != null && application.getOffer().getStatus() == OfferStatus.PENDING) {
             application.getOffer().setStatus(OfferStatus.RESCINDED);
         }
-        application.getStatusHistory().add(
-                StatusHistoryEntry.advancedBy(ApplicationStatus.REJECTED, LocalDate.now(clock), recruiter, trimmed));
+        Instant now = clock.instant();
+        application.getStatusHistory().add(StatusHistoryEntry.advancedBy(
+                ApplicationStatus.REJECTED, LocalDate.ofInstant(now, clock.getZone()), now, recruiter, trimmed));
         auditLog.done(recruiterEmail, AuditAction.REJECT, AuditTarget.APPLICATION, applicationId, reason);
         notificationService.notify(application.getApplicant(), NotificationType.REJECTION,
                 "Your application for " + application.getJobPosting().getTitle() + " was not taken further. Reason: "

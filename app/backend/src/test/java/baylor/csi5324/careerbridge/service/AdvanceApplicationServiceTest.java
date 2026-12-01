@@ -86,6 +86,7 @@ class AdvanceApplicationServiceTest {
     @Test
     void movesAnAppliedApplicationToScreeningAndRecordsTheStageDateRecruiterAndNote() {
         Application application = applicationAt(ApplicationStatus.APPLIED);
+        Instant before = StageTime.before();
 
         ApplicationReview review = service.advanceApplication(RECRUITER, application.getApplicationId(),
                 ApplicationStatus.APPLIED, "  Strong SQL test.  ");
@@ -96,6 +97,7 @@ class AdvanceApplicationServiceTest {
         var entry = review.history().get(review.history().size() - 1);
         assertEquals(ApplicationStatus.SCREENING, entry.getStatus());
         assertEquals(LocalDate.now(clock), entry.getDate());
+        StageTime.assertRecordedSince(before, entry);
         assertEquals("Riley", entry.getRecruiter().getFirstName());
         assertEquals("Strong SQL test.", entry.getNote());
     }

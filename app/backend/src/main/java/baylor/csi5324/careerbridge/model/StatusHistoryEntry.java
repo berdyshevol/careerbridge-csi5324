@@ -7,6 +7,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 
+import java.time.Instant;
 import java.time.LocalDate;
 
 @Embeddable
@@ -18,6 +19,10 @@ public class StatusHistoryEntry {
 
     @Column(name = "entry_date", nullable = false)
     private LocalDate date;
+
+    // Beside the date, which is the organization's calendar day. Null for an entry made before the time was kept.
+    @Column(name = "changed_at")
+    private Instant changedAt;
 
     @Column(length = 1000)
     private String reason;
@@ -37,18 +42,32 @@ public class StatusHistoryEntry {
     }
 
     public StatusHistoryEntry(ApplicationStatus status, LocalDate date) {
-        this(status, date, null);
+        this(status, date, null, null);
     }
 
     public StatusHistoryEntry(ApplicationStatus status, LocalDate date, String reason) {
+        this(status, date, reason, null);
+    }
+
+    public StatusHistoryEntry(ApplicationStatus status, LocalDate date, Instant changedAt) {
+        this(status, date, null, changedAt);
+    }
+
+    public StatusHistoryEntry(ApplicationStatus status, LocalDate date, String reason, Instant changedAt) {
         this.status = status;
         this.date = date;
         this.reason = reason;
+        this.changedAt = changedAt;
     }
 
     public static StatusHistoryEntry advancedBy(ApplicationStatus status, LocalDate date, Recruiter recruiter,
                                                 String note) {
-        StatusHistoryEntry entry = new StatusHistoryEntry(status, date);
+        return advancedBy(status, date, null, recruiter, note);
+    }
+
+    public static StatusHistoryEntry advancedBy(ApplicationStatus status, LocalDate date, Instant changedAt,
+                                                Recruiter recruiter, String note) {
+        StatusHistoryEntry entry = new StatusHistoryEntry(status, date, changedAt);
         entry.recruiter = recruiter;
         entry.note = note;
         return entry;
@@ -60,6 +79,10 @@ public class StatusHistoryEntry {
 
     public LocalDate getDate() {
         return date;
+    }
+
+    public Instant getChangedAt() {
+        return changedAt;
     }
 
     public String getReason() {

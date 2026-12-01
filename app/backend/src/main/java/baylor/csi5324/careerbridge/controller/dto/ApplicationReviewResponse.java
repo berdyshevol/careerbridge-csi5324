@@ -8,6 +8,7 @@ import baylor.csi5324.careerbridge.model.ResumeSnapshot;
 import baylor.csi5324.careerbridge.model.StatusHistoryEntry;
 import baylor.csi5324.careerbridge.service.ApplicationReview;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -27,7 +28,7 @@ public record ApplicationReviewResponse(Long applicationId, Long postingId, Stri
 
     // recruiter and note stay null on the entry the applicant made. Only this recruiter-side response carries
     // them: the applicant's history response is a different record (NFR-UC14.3).
-    public record Entry(ApplicationStatus stage, LocalDate date, String recruiter, String note) {
+    public record Entry(ApplicationStatus stage, LocalDate date, Instant changedAt, String recruiter, String note) {
     }
 
     // The recruiter's view of a round, outcome and notes included. The applicant's is InterviewSummaryResponse,
@@ -56,7 +57,7 @@ public record ApplicationReviewResponse(Long applicationId, Long postingId, Stri
 
     private static Entry entryOf(StatusHistoryEntry entry) {
         Recruiter by = entry.getRecruiter();
-        return new Entry(entry.getStatus(), entry.getDate(),
+        return new Entry(entry.getStatus(), entry.getDate(), entry.getChangedAt(),
                 by == null ? null : by.getFirstName() + " " + by.getLastName(), entry.getNote());
     }
 }

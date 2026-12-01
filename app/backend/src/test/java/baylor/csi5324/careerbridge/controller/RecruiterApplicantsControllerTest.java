@@ -97,7 +97,8 @@ class RecruiterApplicantsControllerTest {
         when(service.reviewApplication(RECRUITER, 31L)).thenReturn(new ApplicationReview(31L, 7L, "Data Analyst",
                 "Jordan Lee", ApplicationStatus.SCREENING, jordan,
                 new ResumeSnapshot("jordan-lee.pdf", "application/pdf", 2048L),
-                List.of(new StatusHistoryEntry(ApplicationStatus.APPLIED, LocalDate.of(2026, 10, 9)),
+                List.of(new StatusHistoryEntry(ApplicationStatus.APPLIED, LocalDate.of(2026, 10, 9),
+                                java.time.Instant.parse("2026-10-09T15:04:05Z")),
                         new StatusHistoryEntry(ApplicationStatus.SCREENING, LocalDate.of(2026, 10, 14))), List.of()));
 
         mockMvc.perform(get("/api/recruiter/applications/31").principal(() -> RECRUITER))
@@ -115,7 +116,10 @@ class RecruiterApplicantsControllerTest {
                 .andExpect(jsonPath("$.profile.headline").value("Analyst moving from retail to healthcare"))
                 .andExpect(jsonPath("$.history[0].stage").value("APPLIED"))
                 .andExpect(jsonPath("$.history[0].date").value("2026-10-09"))
+                .andExpect(jsonPath("$.history[0].changedAt").value("2026-10-09T15:04:05Z"))
                 .andExpect(jsonPath("$.history[1].stage").value("SCREENING"))
+                // An entry made before the time was kept has none, and the screen shows its date alone
+                .andExpect(jsonPath("$.history[1].changedAt").value(org.hamcrest.Matchers.nullValue()))
                 .andExpect(jsonPath("$.applications").doesNotExist())
                 .andExpect(jsonPath("$.profile.skills").doesNotExist());
     }

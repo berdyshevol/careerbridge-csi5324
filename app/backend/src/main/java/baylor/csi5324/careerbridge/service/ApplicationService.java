@@ -76,7 +76,7 @@ public class ApplicationService {
         try {
             Application application = applicationRepository.saveAndFlush(
                     new Application(applicant, posting, ResumeSnapshot.of(resume),
-                            LocalDate.ofInstant(now, posting.getOrganization().getZoneId())));
+                            LocalDate.ofInstant(now, posting.getOrganization().getZoneId()), now));
             return new SubmittedApplication(application, active + 1);
         } catch (DataIntegrityViolationException sameMomentDuplicate) {
             // A double click: the other request passed the check above first
@@ -143,7 +143,7 @@ public class ApplicationService {
         application.setApplicationStatus(ApplicationStatus.WITHDRAWN);
         application.setWithdrawnAt(now);
         application.getStatusHistory().add(new StatusHistoryEntry(
-                ApplicationStatus.WITHDRAWN, withdrawnDate, normalizedReason));
+                ApplicationStatus.WITHDRAWN, withdrawnDate, normalizedReason, now));
         applicationRepository.saveAndFlush(application);
         applicationRepository.withInterviews(application);
 
@@ -185,7 +185,7 @@ public class ApplicationService {
 
         LocalDate responseDate = LocalDate.ofInstant(now, posting.getOrganization().getZoneId());
         application.setApplicationStatus(ApplicationStatus.HIRED);
-        application.getStatusHistory().add(new StatusHistoryEntry(ApplicationStatus.HIRED, responseDate));
+        application.getStatusHistory().add(new StatusHistoryEntry(ApplicationStatus.HIRED, responseDate, now));
         offer.setStatus(OfferStatus.ACCEPTED);
         offer.setResponseDate(responseDate);
         applicationRepository.saveAndFlush(application);
@@ -215,7 +215,7 @@ public class ApplicationService {
         for (Application other : remainingActive) {
             other.setApplicationStatus(ApplicationStatus.REJECTED);
             other.setRejectionReason("Posting closed");
-            other.getStatusHistory().add(new StatusHistoryEntry(ApplicationStatus.REJECTED, closedDate));
+            other.getStatusHistory().add(new StatusHistoryEntry(ApplicationStatus.REJECTED, closedDate, now));
             if (other.getOffer() != null && other.getOffer().getStatus() == OfferStatus.PENDING) {
                 other.getOffer().setStatus(OfferStatus.RESCINDED);
             }
@@ -236,7 +236,7 @@ public class ApplicationService {
 
         application.setApplicationStatus(ApplicationStatus.OFFER_DECLINED);
         application.getStatusHistory().add(new StatusHistoryEntry(
-                ApplicationStatus.OFFER_DECLINED, responseDate, normalizedReason));
+                ApplicationStatus.OFFER_DECLINED, responseDate, normalizedReason, now));
         offer.setStatus(OfferStatus.DECLINED);
         offer.setResponseDate(responseDate);
         applicationRepository.saveAndFlush(application);
