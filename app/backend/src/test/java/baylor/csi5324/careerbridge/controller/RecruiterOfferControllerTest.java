@@ -85,7 +85,8 @@ class RecruiterOfferControllerTest {
         when(service.startOffer(RECRUITER, 31L)).thenReturn(new OfferStart(31L, OfferStart.Mode.REVISE,
                 "Backend Engineer", "Brazos Analytics", 2, 0, 1, List.of(),
                 new OfferStart.CurrentTerms(LocalDate.of(2027, 1, 11),
-                "95000 USD / year", "Remote", LocalDate.of(2026, 12, 6), 2), LocalDate.of(2026, 12, 6)));
+                "95000 USD / year", "Remote", LocalDate.of(2026, 12, 6), 2,
+                new OfferStart.CurrentLetter("Offer.pdf", 2048)), LocalDate.of(2026, 12, 6)));
 
         mockMvc.perform(get(URL).principal(() -> RECRUITER))
                 .andExpect(status().isOk())
@@ -97,16 +98,19 @@ class RecruiterOfferControllerTest {
                 .andExpect(jsonPath("$.currentTerms.startDate").value("2027-01-11"))
                 .andExpect(jsonPath("$.currentTerms.otherTerms").value("Remote"))
                 .andExpect(jsonPath("$.currentTerms.responseDeadline").value("2026-12-06"))
-                .andExpect(jsonPath("$.currentTerms.revision").value(2));
+                .andExpect(jsonPath("$.currentTerms.revision").value(2))
+                .andExpect(jsonPath("$.currentTerms.letter.fileName").value("Offer.pdf"))
+                .andExpect(jsonPath("$.currentTerms.letter.fileSize").value(2048));
     }
 
     @Test
     void aStoredCompensationInAnotherFormHasNoObjectButKeepsItsText() throws Exception {
         when(service.startOffer(RECRUITER, 31L)).thenReturn(new OfferStart(31L, OfferStart.Mode.REVISE, "T", "Org", 1, 0, 1,
                 List.of(), new OfferStart.CurrentTerms(LocalDate.of(2027, 1, 11), "$65,000 USD per year", null,
-                LocalDate.of(2026, 12, 6), 1), LocalDate.of(2026, 12, 6)));
+                LocalDate.of(2026, 12, 6), 1, null), LocalDate.of(2026, 12, 6)));
 
         mockMvc.perform(get(URL).principal(() -> RECRUITER))
+                .andExpect(jsonPath("$.currentTerms.letter").value((Object) null))
                 .andExpect(jsonPath("$.currentTerms.compensation").value((Object) null))
                 .andExpect(jsonPath("$.currentTerms.compensationText").value("$65,000 USD per year"));
     }

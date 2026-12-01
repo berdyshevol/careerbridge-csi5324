@@ -69,6 +69,8 @@ class RecruiterOfferServiceTest {
     @Autowired
     private OfferLetterRepository offerLetterRepository;
     @Autowired
+    private jakarta.persistence.EntityManager entityManager;
+    @Autowired
     private OrganizationRepository organizationRepository;
     @Autowired
     private ApplicantRepository applicantRepository;
@@ -147,8 +149,20 @@ class RecruiterOfferServiceTest {
 
         assertEquals(OfferStart.Mode.REVISE, start.mode());
         assertEquals(new OfferStart.CurrentTerms(today().plusDays(40), "90000 USD / year", "Remote",
-                today().plusDays(10), 3), start.currentTerms());
+                today().plusDays(10), 3, null), start.currentTerms());
         assertTrue(start.warnings().isEmpty());
+    }
+
+    @Test
+    void startOfferOfARevisionNamesTheCurrentLetterWithItsSize() {
+        Application application = applicationWithOffer(OfferStatus.PENDING, 1);
+        OfferLetter letter = withLetter(application, "Offer.pdf");
+        // The offer's file columns are formulas; a request starts with the offer read afresh
+        entityManager.clear();
+
+        OfferStart start = service.startOffer(RECRUITER, application.getApplicationId());
+
+        assertEquals(new OfferStart.CurrentLetter("Offer.pdf", letter.getFileSize()), start.currentTerms().letter());
     }
 
     @Test

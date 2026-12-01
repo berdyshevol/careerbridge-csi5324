@@ -21,6 +21,10 @@ public record OfferStart(Long applicationId, Mode mode, String jobTitle, String 
 
     // The compensation is the text kept in Offer.salary, for example "95000 USD / year"
     public record CurrentTerms(LocalDate startDate, String compensation, String otherTerms,
-                               LocalDate responseDeadline, int revision) {
+                               LocalDate responseDeadline, int revision, CurrentLetter letter) {
+    }
+
+    // The letter the offer holds now, null when it has none; the file itself is fetched from the letter endpoint
+    public record CurrentLetter(String fileName, long fileSize) {
     }
 }

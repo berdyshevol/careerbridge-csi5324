@@ -105,7 +105,9 @@ public class RecruiterOfferService {
         }
         Offer offer = application.getOffer();
         OfferStart.CurrentTerms current = revising ? new OfferStart.CurrentTerms(offer.getStartDate(),
-                offer.getSalary(), offer.getTerms(), offer.getExpirationDate(), offer.getRevision()) : null;
+                offer.getSalary(), offer.getTerms(), offer.getExpirationDate(), offer.getRevision(),
+                offer.getOfferLetterFileName() == null ? null
+                        : new OfferStart.CurrentLetter(offer.getOfferLetterFileName(), offer.getOfferLetterFileSize())) : null;
         return new OfferStart(applicationId, revising ? OfferStart.Mode.REVISE : OfferStart.Mode.EXTEND,
                 posting.getTitle(), posting.getOrganization().getName(), posting.getNumberOfOpenings(), accepted, outstanding, List.copyOf(warnings),
                 current, today(posting.getOrganization()).plusDays(DEFAULT_DEADLINE_DAYS));

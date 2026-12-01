@@ -19,6 +19,8 @@ public record OfferedApplicationResponse(ApplicationReviewResponse application, 
         return new OfferedApplicationResponse(ApplicationReviewResponse.from(offered.review()),
                 new Written(offer.getOfferId(), offer.getStatus(), offer.getDateExtended(),
                         OfferStartResponse.termsOf(offer.getStartDate(), offer.getSalary(), offer.getTerms(),
-                                offer.getExpirationDate(), offer.getRevision())));
+                                // The letter is left out: the offer's file columns are formulas, stale in the entity
+                                // that was just written
+                                offer.getExpirationDate(), offer.getRevision(), null)));
     }
 }
