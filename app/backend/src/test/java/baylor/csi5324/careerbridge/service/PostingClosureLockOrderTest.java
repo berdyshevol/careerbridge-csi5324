@@ -5,15 +5,23 @@ import baylor.csi5324.careerbridge.model.Applicant;
 import baylor.csi5324.careerbridge.model.Application;
 import baylor.csi5324.careerbridge.model.ApplicationStatus;
 import baylor.csi5324.careerbridge.model.JobPosting;
+import baylor.csi5324.careerbridge.model.MembershipRequestType;
+import baylor.csi5324.careerbridge.model.MembershipStatus;
 import baylor.csi5324.careerbridge.model.Offer;
 import baylor.csi5324.careerbridge.model.Organization;
+import baylor.csi5324.careerbridge.model.OrganizationMembership;
 import baylor.csi5324.careerbridge.model.PostStatus;
+import baylor.csi5324.careerbridge.model.Recruiter;
 import baylor.csi5324.careerbridge.model.ResumeSnapshot;
 import baylor.csi5324.careerbridge.model.StatusHistoryEntry;
 import baylor.csi5324.careerbridge.repository.ApplicantRepository;
 import baylor.csi5324.careerbridge.repository.ApplicationRepository;
+import baylor.csi5324.careerbridge.repository.AuditEntryRepository;
 import baylor.csi5324.careerbridge.repository.JobPostingRepository;
+import baylor.csi5324.careerbridge.repository.NotificationRepository;
+import baylor.csi5324.careerbridge.repository.OrganizationMembershipRepository;
 import baylor.csi5324.careerbridge.repository.OrganizationRepository;
+import baylor.csi5324.careerbridge.repository.RecruiterRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,6 +30,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -43,6 +53,8 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 @SpringBootTest
 class PostingClosureLockOrderTest {
 
+    private static final String RECRUITER = "riley.chen@example.com";
+
     @Autowired
     private ApplicationService applicationService;
 
@@ -57,6 +69,21 @@ class PostingClosureLockOrderTest {
 
     @Autowired
     private ApplicationRepository applicationRepository;
+
+    @Autowired
+    private RecruiterOfferService recruiterOfferService;
+
+    @Autowired
+    private RecruiterRepository recruiterRepository;
+
+    @Autowired
+    private OrganizationMembershipRepository membershipRepository;
+
+    @Autowired
+    private NotificationRepository notificationRepository;
+
+    @Autowired
+    private AuditEntryRepository auditEntryRepository;
 
     @Autowired
     private PlatformTransactionManager transactionManager;
@@ -119,7 +146,7 @@ class PostingClosureLockOrderTest {
             // Only now does the closing query hold what it is going to hold: on the fixed code nothing yet and it
             // waits for the lower row, on the old code the higher row and it waits for the lower one. The holder
             // then asks for the higher row: it is free on the fixed code and held on the old, a deadlock
-            awaitBlockedBy(holderPid.get(), accept);
+            awaitBlockedBy(holderPid.get(), 1, accept);
             acceptIsBlocked.countDown();
 
             accept.get(30, TimeUnit.SECONDS);
@@ -137,6 +164,165 @@ class PostingClosureLockOrderTest {
             jobPostingRepository.deleteAllById(List.of(posting.getJobPostId(), otherPosting.getJobPostId()));
             organizationRepository.deleteById(org.getOrganizationId());
             applicantRepository.deleteAllById(List.of(winner.getUserId(), low.getUserId(), high.getUserId()));
+        }
+    }
+
+    // Both acceptances must queue on the posting lock before touching their own application. If an application is
+    // locked first, each waits for the posting while holding the row the other's closing needs, and they deadlock
+    // once the holder lets go. Starting them together and hoping they overlap would not show that every time
+    @Test
+    @Timeout(60)
+    void concurrentAcceptancesQueueOnThePostingLockAndTheSecondIsRefused() throws Exception {
+        assumeTrue(onPostgresql(), "needs pg_stat_activity and pg_blocking_pids");
+        String suffix = String.valueOf(System.nanoTime());
+        Organization org = organizationRepository.save(new Organization("Two Winners Org " + suffix));
+        JobPosting posting = savePosting(org, "Two Winners Role " + suffix);
+        Applicant first = saveApplicant("first-" + suffix + "@example.com");
+        Applicant second = saveApplicant("second-" + suffix + "@example.com");
+        Application firstApp = saveApplication(first, posting);
+        Application secondApp = saveApplication(second, posting);
+
+        ExecutorService pool = Executors.newFixedThreadPool(3);
+        CountDownLatch release = new CountDownLatch(1);
+        try {
+            CountDownLatch holderHoldsPosting = new CountDownLatch(1);
+            AtomicInteger holderPid = new AtomicInteger();
+            TransactionTemplate tx = new TransactionTemplate(transactionManager);
+            Future<?> holder = pool.submit(() -> tx.executeWithoutResult(status -> {
+                jobPostingRepository.findByIdForUpdate(posting.getJobPostId()).orElseThrow();
+                holderPid.set(jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class));
+                holderHoldsPosting.countDown();
+                awaitUninterruptibly(release);
+            }));
+            holderHoldsPosting.await();
+            Future<Boolean> acceptFirst = pool.submit(() -> accepts(firstApp, first));
+            Future<Boolean> acceptSecond = pool.submit(() -> accepts(secondApp, second));
+
+            awaitBlockedBy(holderPid.get(), 2, acceptFirst, acceptSecond);
+            release.countDown();
+
+            holder.get(30, TimeUnit.SECONDS);
+            boolean firstAccepted = acceptFirst.get(30, TimeUnit.SECONDS);
+            boolean secondAccepted = acceptSecond.get(30, TimeUnit.SECONDS);
+
+            assertEquals(1, (firstAccepted ? 1 : 0) + (secondAccepted ? 1 : 0));
+            Application winnerApp = applicationRepository
+                    .findWithDetailsByApplicationId((firstAccepted ? firstApp : secondApp).getApplicationId())
+                    .orElseThrow();
+            Application loserApp = applicationRepository
+                    .findWithDetailsByApplicationId((firstAccepted ? secondApp : firstApp).getApplicationId())
+                    .orElseThrow();
+            assertEquals(ApplicationStatus.HIRED, winnerApp.getApplicationStatus());
+            assertEquals(ApplicationStatus.REJECTED, loserApp.getApplicationStatus());
+            assertEquals(PostStatus.CLOSED,
+                    jobPostingRepository.findById(posting.getJobPostId()).orElseThrow().getPostStatus());
+        } finally {
+            release.countDown();
+            pool.shutdownNow();
+            // Deleting while a call is still running can deadlock with it and hide the failure that stopped the test
+            pool.awaitTermination(30, TimeUnit.SECONDS);
+            applicationRepository.deleteAllById(List.of(firstApp.getApplicationId(), secondApp.getApplicationId()));
+            jobPostingRepository.deleteById(posting.getJobPostId());
+            organizationRepository.deleteById(org.getOrganizationId());
+            applicantRepository.deleteAllById(List.of(first.getUserId(), second.getUserId()));
+        }
+    }
+
+    // The recruiter's extendOffer must take the posting lock before its application, as acceptOffer does. With the
+    // acceptance first in the queue behind the held posting, an extension that locked its application first would
+    // hold the row the acceptance's closing wants while waiting for the posting, and they would deadlock
+    @Test
+    @Timeout(60)
+    void anAcceptanceAndAnOfferExtensionOnOnePostingRunOneAfterTheOther() throws Exception {
+        assumeTrue(onPostgresql(), "needs pg_stat_activity and pg_blocking_pids");
+        String suffix = String.valueOf(System.nanoTime());
+        Organization org = organizationRepository.save(new Organization("Extend Org " + suffix));
+        JobPosting posting = savePosting(org, "Extend Role " + suffix);
+        Applicant accepting = saveApplicant("accepting-" + suffix + "@example.com");
+        Applicant interviewed = saveApplicant("interviewed-" + suffix + "@example.com");
+        Application offerApp = saveApplication(accepting, posting);
+        Application interviewApp = saveInterviewApplication(interviewed, posting);
+        Recruiter recruiter = recruiterRepository.findByEmailIgnoreCase(RECRUITER).orElseThrow();
+        // The recruiter acts for the first active membership by request date, so this one must come before theirs
+        OrganizationMembership membership = membershipRepository.save(new OrganizationMembership(recruiter, org,
+                MembershipStatus.ACTIVE, MembershipRequestType.NEW_RECRUITER_EXISTING_ORGANIZATION, Instant.EPOCH));
+        OfferTerms terms = new OfferTerms(LocalDate.now().plusDays(30), new OfferTerms.Compensation(
+                new BigDecimal("95000"), "USD", OfferTerms.Period.YEARLY), null, LocalDate.now().plusDays(7));
+
+        ExecutorService pool = Executors.newFixedThreadPool(3);
+        CountDownLatch release = new CountDownLatch(1);
+        try {
+            CountDownLatch holderHoldsPosting = new CountDownLatch(1);
+            AtomicInteger holderPid = new AtomicInteger();
+            TransactionTemplate tx = new TransactionTemplate(transactionManager);
+            Future<?> holder = pool.submit(() -> tx.executeWithoutResult(status -> {
+                jobPostingRepository.findByIdForUpdate(posting.getJobPostId()).orElseThrow();
+                holderPid.set(jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class));
+                holderHoldsPosting.countDown();
+                awaitUninterruptibly(release);
+            }));
+            holderHoldsPosting.await();
+            Future<?> accept = pool.submit(() -> applicationService
+                    .acceptOffer(offerApp.getApplicationId(), accepting.getEmail(), 1));
+            // The acceptance joins the queue first, so it is the one that gets the posting when the holder lets go
+            awaitBlockedBy(holderPid.get(), 1, accept);
+            Future<?> extend = pool.submit(() -> extendsOffer(interviewApp, terms));
+            awaitBlockedBy(holderPid.get(), 2, accept, extend);
+            release.countDown();
+
+            holder.get(30, TimeUnit.SECONDS);
+            accept.get(30, TimeUnit.SECONDS);
+            extend.get(30, TimeUnit.SECONDS);
+
+            assertEquals(ApplicationStatus.HIRED, applicationRepository
+                    .findWithDetailsByApplicationId(offerApp.getApplicationId()).orElseThrow().getApplicationStatus());
+            assertEquals(ApplicationStatus.REJECTED, applicationRepository
+                    .findWithDetailsByApplicationId(interviewApp.getApplicationId()).orElseThrow()
+                    .getApplicationStatus());
+            assertEquals(PostStatus.CLOSED,
+                    jobPostingRepository.findById(posting.getJobPostId()).orElseThrow().getPostStatus());
+        } finally {
+            release.countDown();
+            pool.shutdownNow();
+            pool.awaitTermination(30, TimeUnit.SECONDS);
+            membershipRepository.delete(membership);
+            notificationRepository.deleteAll(notificationRepository.findByRecipientOrderByNotificationIdAsc(interviewed));
+            auditEntryRepository.deleteAll(auditEntryRepository.findAll().stream()
+                    .filter(entry -> interviewApp.getApplicationId().equals(entry.getTargetId())).toList());
+            applicationRepository.deleteAllById(List.of(offerApp.getApplicationId(), interviewApp.getApplicationId()));
+            jobPostingRepository.deleteById(posting.getJobPostId());
+            organizationRepository.deleteById(org.getOrganizationId());
+            applicantRepository.deleteAllById(List.of(accepting.getUserId(), interviewed.getUserId()));
+        }
+    }
+
+    // After the acceptance has closed the posting the extension is refused, which is a clean end for it
+    private void extendsOffer(Application application, OfferTerms terms) {
+        try {
+            recruiterOfferService.extendOffer(RECRUITER, application.getApplicationId(), terms);
+        } catch (ApplicationActionRefusedException refused) {
+            // expected once the posting is closed
+        }
+    }
+
+    private Application saveInterviewApplication(Applicant applicant, JobPosting posting) {
+        LocalDate today = LocalDate.now();
+        Application application = new Application(
+                applicant,
+                posting,
+                new ResumeSnapshot("cv.pdf", "application/pdf", 512L),
+                today);
+        application.setApplicationStatus(ApplicationStatus.INTERVIEW);
+        application.getStatusHistory().add(new StatusHistoryEntry(ApplicationStatus.INTERVIEW, today));
+        return applicationRepository.save(application);
+    }
+
+    private boolean accepts(Application application, Applicant applicant) {
+        try {
+            applicationService.acceptOffer(application.getApplicationId(), applicant.getEmail(), 1);
+            return true;
+        } catch (ApplicationActionRefusedException refused) {
+            return false;
         }
     }
 
@@ -159,22 +345,30 @@ class PostingClosureLockOrderTest {
         }
     }
 
-    private void awaitBlockedBy(int holderPid, Future<?> accept) throws Exception {
+    private void awaitBlockedBy(int holderPid, int waiters, Future<?>... callers) throws Exception {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
         while (System.nanoTime() < deadline) {
+            // Callers queueing for one row lock do not all wait on the holder: the first waits on it and each
+            // later one on the caller ahead, so the sessions are counted along the chain
             Integer blocked = jdbc.queryForObject(
-                    "SELECT count(*) FROM pg_stat_activity WHERE ? = ANY (pg_blocking_pids(pid))",
+                    "WITH RECURSIVE waiting(pid) AS ("
+                            + " SELECT pid FROM pg_stat_activity WHERE ? = ANY (pg_blocking_pids(pid))"
+                            + " UNION"
+                            + " SELECT a.pid FROM pg_stat_activity a JOIN waiting w ON w.pid = ANY (pg_blocking_pids(a.pid)))"
+                            + " SELECT count(*) FROM waiting",
                     Integer.class, holderPid);
-            if (blocked != null && blocked > 0) {
+            if (blocked != null && blocked >= waiters) {
                 return;
             }
-            if (accept.isDone()) {
-                accept.get();
-                fail("The accept finished without waiting for the held row");
+            for (Future<?> caller : callers) {
+                if (caller.isDone()) {
+                    caller.get();
+                    fail("A call finished without waiting for the lock the holder keeps");
+                }
             }
             Thread.sleep(20);
         }
-        fail("The accept never waited for the row the holder keeps");
+        fail("Fewer than " + waiters + " calls waited for the lock the holder keeps");
     }
 
     private static void awaitUninterruptibly(CountDownLatch latch) {
