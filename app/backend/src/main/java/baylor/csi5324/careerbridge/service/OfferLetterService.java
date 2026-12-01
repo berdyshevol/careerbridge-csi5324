@@ -1,0 +1,48 @@
+package baylor.csi5324.careerbridge.service;
+
+import baylor.csi5324.careerbridge.model.Application;
+import baylor.csi5324.careerbridge.model.Offer;
+import baylor.csi5324.careerbridge.model.OfferLetter;
+import baylor.csi5324.careerbridge.repository.ApplicationRepository;
+import baylor.csi5324.careerbridge.repository.OfferLetterRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+// The letter is served whatever the offer's status (FR-UC07.12). Every refusal is the same not-found, so a caller
+// learns nothing about applications that are not theirs (NFR-UC15.2). ApplicationService.viewOffer stays limited
+// to the Offer stage because accepting and declining depend on it.
+@Service
+public class OfferLetterService {
+
+    private final ApplicationRepository applicationRepository;
+    private final OfferLetterRepository offerLetterRepository;
+
+    public OfferLetterService(ApplicationRepository applicationRepository,
+                              OfferLetterRepository offerLetterRepository) {
+        this.applicationRepository = applicationRepository;
+        this.offerLetterRepository = offerLetterRepository;
+    }
+
+    @Transactional(readOnly = true)
+    public OfferLetter forApplicant(String applicantEmail, Long applicationId) {
+        Application application = application(applicationId);
+        if (!application.getApplicant().getEmail().equalsIgnoreCase(applicantEmail)) {
+            throw new ApplicationNotFoundException(applicationId);
+        }
+        return letterOf(application, applicationId);
+    }
+
+    private Application application(Long applicationId) {
+        return applicationRepository.findById(applicationId)
+                .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
+    }
+
+    private OfferLetter letterOf(Application application, Long applicationId) {
+        Offer offer = application.getOffer();
+        if (offer == null) {
+            throw new ApplicationNotFoundException(applicationId);
+        }
+        return offerLetterRepository.findByOfferOfferId(offer.getOfferId())
+                .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
+    }
+}
