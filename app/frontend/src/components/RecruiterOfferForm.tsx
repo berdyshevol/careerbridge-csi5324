@@ -16,6 +16,7 @@ import {
   reviseOffer,
   type ApplicationReview,
   type OfferForm,
+  type OfferLetterChange,
   type OfferTerms,
   type OfferWarning,
 } from "@/lib/api";
@@ -23,7 +24,9 @@ import AccessNotice from "./AccessNotice";
 import BackLink from "./BackLink";
 import DialogShell from "./DialogShell";
 import EmptyState from "./EmptyState";
+import FileDrop from "./FileDrop";
 import FormField, { SelectField, TextAreaField } from "./FormField";
+import { fileSize } from "@/lib/fileSize";
 import Loading from "./Loading";
 import PageTitle from "./PageTitle";
 
@@ -40,6 +43,18 @@ function warningText(warning: OfferWarning) {
       will be rejected automatically with the reason &quot;Posting closed&quot;. You can still send the offer.
     </span>
   );
+}
+
+// The refusals of RecruiterOfferService, so a file is turned down before it travels
+const LETTER_MAX_BYTES = 5 * 1024 * 1024;
+const LETTER_ACCEPTED = " Choose a PDF file of at most 5 MB.";
+
+function letterRefusal(file: File) {
+  if (file.size === 0) return `The offer letter is empty.${LETTER_ACCEPTED}`;
+  if (file.size > LETTER_MAX_BYTES) return `The offer letter is larger than 5 MB.${LETTER_ACCEPTED}`;
+  // A browser that does not know the type declares none; the backend checks the first bytes as well
+  const typeOk = file.type === "" || file.type === "application/pdf" || file.type === "application/octet-stream";
+  return file.name.toLowerCase().endsWith(".pdf") && typeOk ? null : `The offer letter is not a PDF.${LETTER_ACCEPTED}`;
 }
 
 function periodLabel(period: string) {
@@ -157,6 +172,11 @@ function OfferEditor({
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState("");
   const [sentStage, setSentStage] = useState<string | null>(null);
+  // chosen replaces or adds the letter; removing applies to the letter the offer holds now. Choosing a file
+  // clears a removal, so the two are never sent together.
+  const [chosen, setChosen] = useState<File | null>(null);
+  const [removeCurrent, setRemoveCurrent] = useState(false);
+  const [letterError, setLetterError] = useState("");
 
   const parsed = Number(amount);
   const terms: OfferTerms = {
@@ -169,6 +189,23 @@ function OfferEditor({
   const unreadablePay = revising && current?.compensation === null && !!current.compensationText;
   const name = review.applicantName;
   const verb = revising ? "Revise" : "Extend";
+  const currentLetter = revising ? (current?.letter ?? null) : null;
+  const letterChange: OfferLetterChange = chosen ?? (removeCurrent ? "remove" : undefined);
+  // What the applicant will find on the offer once this is sent
+  const previewLetter = chosen
+    ? `${chosen.name} (${fileSize(chosen.size)})`
+    : currentLetter && !removeCurrent
+      ? `${currentLetter.fileName} (${fileSize(currentLetter.fileSize)})`
+      : null;
+
+  function chooseLetter(file: File) {
+    const refusal = letterRefusal(file);
+    setLetterError(refusal ?? "");
+    if (!refusal) {
+      setChosen(file);
+      setRemoveCurrent(false);
+    }
+  }
 
   function check() {
     const found: Record<string, string> = {};
@@ -185,8 +222,8 @@ function OfferEditor({
     try {
       const answer =
         revising && current
-          ? await reviseOffer(token, review.applicationId, terms, current.revision)
-          : await extendOffer(token, review.applicationId, terms);
+          ? await reviseOffer(token, review.applicationId, terms, current.revision, letterChange)
+          : await extendOffer(token, review.applicationId, terms, chosen ?? undefined);
       setSentStage(answer.stage);
     } catch (err) {
       setConfirming(false);
@@ -196,6 +233,8 @@ function OfferEditor({
         onMissing();
       } else if (err instanceof ApplicationActionRefused) {
         setActionError(`${err.message} Current status: ${err.currentStage}. No offer was changed.`);
+      } else if (err instanceof OfferInvalid && err.message.startsWith("The offer letter")) {
+        setLetterError(err.message);
       } else if (err instanceof OfferInvalid) {
         setActionError(err.message);
       } else {
@@ -347,6 +386,52 @@ function OfferEditor({
                 value={otherTerms}
                 onChange={(event) => setOtherTerms(event.target.value)}
               />
+              <div className="flex flex-col gap-2">
+                <span className="text-sm font-semibold">Offer letter, optional</span>
+                {currentLetter && !chosen && (
+                  <div className="flex flex-wrap items-center gap-3 text-sm">
+                    {removeCurrent ? (
+                      <>
+                        <span>The letter {currentLetter.fileName} will be removed when you send the revision.</span>
+                        <button type="button" className="btn btn-sm" onClick={() => setRemoveCurrent(false)}>
+                          Keep {currentLetter.fileName}
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <span data-letter="current">
+                          {currentLetter.fileName} ({fileSize(currentLetter.fileSize)})
+                        </span>
+                        <button type="button" className="btn btn-sm" onClick={() => setRemoveCurrent(true)}>
+                          Remove {currentLetter.fileName}
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
+                {chosen && (
+                  <div className="flex flex-wrap items-center gap-3 text-sm">
+                    <span data-letter="chosen">
+                      {chosen.name} ({fileSize(chosen.size)})
+                    </span>
+                    <button type="button" className="btn btn-sm" onClick={() => setChosen(null)}>
+                      Remove {chosen.name}
+                    </button>
+                  </div>
+                )}
+                <FileDrop
+                  id="offer-letter"
+                  accept=".pdf"
+                  hint={currentLetter && !removeCurrent ? "PDF, up to 5 MB. It replaces the letter above." : "PDF, up to 5 MB."}
+                  errorId={letterError ? "offer-letter-refusal" : undefined}
+                  onFile={chooseLetter}
+                />
+                {letterError && (
+                  <div id="offer-letter-refusal" role="alert" className="alert alert-soft alert-error">
+                    <span className="wrap-anywhere">{letterError}</span>
+                  </div>
+                )}
+              </div>
               <div className="flex flex-wrap justify-end gap-3">
                 <Link href={backHref} className="btn">
                   Cancel
@@ -374,6 +459,8 @@ function OfferEditor({
                   <dd>{Number.isFinite(parsed) && parsed > 0 ? pay(terms) : "Not set"}</dd>
                   <dt>Other terms</dt>
                   <dd className="break-words">{otherTerms.trim() || "None"}</dd>
+                  <dt>Offer letter</dt>
+                  <dd className="break-words">{previewLetter ?? "None"}</dd>
                 </dl>
               </section>
             </aside>
