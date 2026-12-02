@@ -198,6 +198,8 @@ tasks.
 2. Select **Accept offer**, then **Accept, final**: the application moves to Hired. Or select
    **Decline**, give a reason if you wish, then **Decline, final**: it moves to Offer Declined and
    frees a slot. **Go back** changes nothing; both answers are final.
+3. If the recruiter attached a letter, the **Offer letter** line of the offer offers **Download** and the
+   file name. After a revision it holds the revised letter. It stays available after you answer.
 
 ![Figure 53: An offer to answer](../demo/screenshots/F6c-offer-accept-decline.jpg)
 
@@ -327,11 +329,15 @@ one you asked to join first. A recruiter with no approved organization cannot cr
    fill the openings, the page warns you; select **Continue** or **Cancel**.
 2. Enter **Start date**, **Respond by** (7 days from today unless you change it), **Amount**,
    **Currency**, **Period** and, if you wish, **Other terms**. The start date must come after the date to
-   respond by. The preview shows what the applicant will see.
+   respond by. Under **Offer letter, optional**, you may attach a PDF of at most 5 MB. The preview shows
+   what the applicant will see, the letter included.
 3. Select **Send offer**, and **Send offer** again to confirm. The application moves to Offer, and the
    applicant is told at once.
 4. Until the applicant answers, **Revise offer** opens the same form with the current terms. Change them,
    select **Revise offer**, then **Send revised offer**.
+5. In the same form you can attach another letter, which replaces the current one, or select
+   **Remove** followed by the file name to send the offer without a letter. A revision may change only
+   the letter. The old letter is not kept, and the applicant is told that the letter changed.
 
 ![Figure 61: An offer and its preview](user-manual/offer.jpg)
 
@@ -365,7 +371,6 @@ one you asked to join first. A recruiter with no approved organization cannot cr
 
 If you belong to more than one organization, the name of the one you act for sits in the header. Choose another from that list to switch; every screen then shows only that organization's postings and applications, and you return to the postings list. The choice is kept when you log out.
 
-Not yet available: attaching an offer letter.
 
 ### 12.5 Administrator
 

@@ -59,7 +59,7 @@ The main functional, non-functional and documentation changes of each iteration,
 - UC-08 to UC-10: recruiter and organization registration, memberships in further organizations, and the Administrator's decision on each request.
 - UC-11 to UC-13: a recruiter edits their own draft or returned posting and closes their own published one.
 - UC-14 Screen Applications: applicants by stage, application review, moving an application forward, interviews and their outcomes, rejection with a reason.
-- UC-15 Extend Job Offer: a recruiter extends an offer and revises it until it is answered.
+- UC-15 Extend Job Offer: a recruiter extends an offer, with a PDF offer letter if they wish, and revises the terms or the letter until it is answered; the applicant downloads the current letter.
 - Administrator: the list of users, and deactivating or reactivating a recruiter.
 - Navigation shows only what the logged-in role may use, which answers the Iteration II feedback.
 - Password reset, summary cards on the home pages, a color for each role, and the applicant's help assistant.
