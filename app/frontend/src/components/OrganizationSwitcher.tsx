@@ -4,6 +4,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { switchOrganization, viewActingOrganization, type ActingOrganization } from "@/lib/api";
 
+// Sent on window after a switch: router.push() to the page already open keeps its client components
+// mounted with the old organization's data, so a page that shows organization data reloads on it
+export const ORGANIZATION_SWITCHED = "careerbridge:organization-switched";
+
 // FR-UC14.11, mockup recruiter-postings (.orgsw): the organization the recruiter acts for, in the header
 export default function OrganizationSwitcher({ token }: { token: string }) {
   const router = useRouter();
@@ -55,6 +59,7 @@ export default function OrganizationSwitcher({ token }: { token: string }) {
     try {
       setState(await switchOrganization(token, organizationId));
       setFailed(false);
+      window.dispatchEvent(new Event(ORGANIZATION_SWITCHED));
       // A page of the other organization would answer "not found": start again from the postings list
       router.push("/recruiter/postings");
       router.refresh();

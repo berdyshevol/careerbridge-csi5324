@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import OrganizationSwitcher from "./OrganizationSwitcher";
+import OrganizationSwitcher, { ORGANIZATION_SWITCHED } from "./OrganizationSwitcher";
 
 const push = vi.fn();
 const refresh = vi.fn();
@@ -61,12 +61,17 @@ describe("OrganizationSwitcher", () => {
       { acting: brazos, organizations: [brazos, waco] },
       { acting: waco, organizations: [brazos, waco] },
     );
+    const switched = vi.fn();
+    window.addEventListener(ORGANIZATION_SWITCHED, switched);
     render(<OrganizationSwitcher token="t" />);
 
     fireEvent.click(await screen.findByRole("button", { name: /Acting for Brazos Health/ }));
     fireEvent.click(screen.getByRole("menuitemradio", { name: "Waco Analytics" }));
 
     expect(await screen.findByRole("button", { name: /Acting for Waco Analytics/ })).toBeInTheDocument();
+    // The postings page may already be open, and then push() keeps its list as it was
+    expect(switched).toHaveBeenCalledTimes(1);
+    window.removeEventListener(ORGANIZATION_SWITCHED, switched);
     const [url, init] = fetchMock.mock.calls[1];
     expect(String(url)).toMatch(/\/api\/recruiter\/acting-organization$/);
     expect(init.method).toBe("PUT");
