@@ -12,6 +12,7 @@ import {
 import { STAGES } from "@/lib/stages";
 import AccessNotice from "./AccessNotice";
 import EmptyState from "./EmptyState";
+import { ORGANIZATION_SWITCHED } from "./OrganizationSwitcher";
 import Loading from "./Loading";
 import PageTitle from "./PageTitle";
 import ClosePostingAction from "./ClosePostingAction";
@@ -88,6 +89,15 @@ export default function RecruiterPostingList({ token }: { token: string }) {
       cancelled = true;
     };
   }, [token, reload]);
+
+  useEffect(() => {
+    const reloadForOtherOrganization = () => {
+      setRefusals({});
+      setReload((count) => count + 1);
+    };
+    window.addEventListener(ORGANIZATION_SWITCHED, reloadForOtherOrganization);
+    return () => window.removeEventListener(ORGANIZATION_SWITCHED, reloadForOtherOrganization);
+  }, []);
 
   if (ended) {
     return (

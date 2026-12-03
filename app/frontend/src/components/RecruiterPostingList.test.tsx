@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { RecruiterPostings } from "@/lib/api";
+import { ORGANIZATION_SWITCHED } from "./OrganizationSwitcher";
 import RecruiterPostingList from "./RecruiterPostingList";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
@@ -248,5 +249,27 @@ describe("RecruiterPostingList", () => {
 
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(within(row("Data Analyst")).getByRole("button", { name: "Close" })).toHaveFocus();
+  });
+
+  // FR-UC14.11: switching while on this page keeps it mounted, so the list must load the new organization itself
+  it("loads the other organization's postings when the recruiter switches while on the page", async () => {
+    fetchMock
+      .mockResolvedValueOnce(reply(200, answer))
+      .mockResolvedValueOnce(
+        reply(200, {
+          organizationId: 2,
+          organizationName: "Brazos Analytics",
+          postings: [{ ...answer.postings[0], postingId: 20, title: "Data Engineer" }],
+        }),
+      );
+
+    render(<RecruiterPostingList token="t" />);
+    expect(await screen.findByText("Every posting of Brazos Health, with its status.")).toBeInTheDocument();
+
+    window.dispatchEvent(new Event(ORGANIZATION_SWITCHED));
+
+    expect(await screen.findByText("Every posting of Brazos Analytics, with its status.")).toBeInTheDocument();
+    expect(screen.getByText("Data Engineer")).toBeInTheDocument();
+    expect(screen.queryByText("Data Analyst")).not.toBeInTheDocument();
   });
 });

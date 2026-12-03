@@ -9,12 +9,14 @@ test("a recruiter of two organizations switches the one they act for", async ({ 
   test.skip(testInfo.project.name !== "laptop", "the switch is stored on the account; one project runs it");
   await logIn(page, ACCOUNTS.switcher);
   await expect(page.getByRole("button", { name: "Acting for Waco Health Partners. Switch organization" })).toBeVisible();
+  // Switch from the postings page itself: it stays mounted, so the list must reload without a page refresh
+  await page.getByRole("navigation", { name: "Navigation" }).getByRole("link", { name: "Postings" }).first().click();
+  await expect(page.getByText("Every posting of Waco Health Partners, with its status.")).toBeVisible();
 
   await page.getByRole("button", { name: /^Acting for Waco Health Partners/ }).click();
   await page.getByRole("menuitemradio", { name: "Brazos Analytics" }).click();
 
   await expect(page.getByRole("button", { name: "Acting for Brazos Analytics. Switch organization" })).toBeVisible();
-  await page.getByRole("navigation", { name: "Navigation" }).getByRole("link", { name: "Postings" }).first().click();
   await expect(page.getByText("Every posting of Brazos Analytics, with its status.")).toBeVisible();
 
   // The choice outlasts the session
