@@ -980,6 +980,195 @@ sequenceDiagram
 
 **Figure 37: SD-11b Recruiter closes a posting (UC-13 extension \*a)**
 
+### UC-15 Extend Job Offer
+
+The Recruiter opens the offer form (SD-21), then extends the offer (SD-22, CO-15.1) or revises an
+unanswered one (SD-23, CO-15.2). All three go to `/api/recruiter/applications/{applicationId}/offer`,
+which only a logged-in Recruiter reaches (ADR-0010). As in UC-14, an application of an organization
+the Recruiter is not acting for is answered 404 and looks the same as one that does not exist
+(extension \*a, BR-15), and every refusal and change is written to the audit log (FR-UC14.9,
+FR-UC14.10).
+
+**SD-21.** startOffer changes nothing, so it has no contract. It finds the application with its
+posting and interviews and decides the mode: Revise if the application holds an unanswered offer,
+Extend if it is at the Interview stage, otherwise a 409 with the current stage (extension 1a). It
+counts the posting's accepted (Hired) and outstanding (Offer) applications for step 2 and, when
+extending, adds the warnings of extensions 2a and 2b. When revising, the answer carries the current
+terms, their revision and the current letter, if any (1b). The default response deadline is 7 days
+from today in the organization's time zone (A14).
+
+```mermaid
+sequenceDiagram
+    actor R as Recruiter
+    participant OC as RecruiterOffer<br/>Controller
+    participant OS as RecruiterOffer<br/>Service
+    participant RO as Recruiter<br/>Organization
+    participant AR as Application<br/>Repository
+    participant A as :Application
+
+    R->>OC: GET /api/recruiter/applications/{applicationId}/offer<br/>(bearer token)
+    OC->>OS: startOffer(recruiterEmail, applicationId)
+    OS->>AR: findWithDetailsByApplicationId(applicationId)
+    AR-->>OS: Optional<Application>
+    OS->>RO: activeOrganizationOf(recruiterEmail)
+    RO-->>OS: Optional<Organization>
+    break no such application, or of another organization (ext. *a)
+        OS->>OS: auditLog.refused(START_OFFER, NOT_FOUND)
+        OS-->>OC: throw ApplicationNotFoundException
+        OC-->>R: handleNotFound(): 404
+    end
+    OS->>AR: withInterviews(application)
+    OS->>A: getApplicationStatus(), getOffer()
+    A-->>OS: stage, Offer or null
+    break neither at Interview nor holding an unanswered offer (ext. 1a)
+        OS->>OS: auditLog.refused(START_OFFER, STALE_STAGE)
+        OS-->>OC: throw ApplicationActionRefusedException(stage)
+        OC-->>R: 409 ActionRefusalResponse {currentStage, message}
+    end
+    OS->>AR: countByJobPostingAndApplicationStatus(posting, HIRED)
+    AR-->>OS: accepted
+    OS->>AR: countByJobPostingAndApplicationStatus(posting, OFFER)
+    AR-->>OS: outstanding
+    alt at Interview: mode EXTEND
+        OS->>OS: NO_PASSED_INTERVIEW if no round Passed (ext. 2a),<br/>POSTING_WOULD_FILL if accepted + outstanding + 1<br/>reaches the openings (ext. 2b)
+    else unanswered offer: mode REVISE (ext. 1b)
+        OS->>OS: CurrentTerms from the Offer: startDate, salary,<br/>terms, expirationDate, revision, letter
+    end
+    OS-->>OC: OfferStart(mode, title, organization, openings,<br/>accepted, outstanding, warnings, current,<br/>defaultDeadline = today + 7 days)
+    OC-->>R: 200 OfferStartResponse
+```
+
+**Figure 85: SD-21 Open the offer form (UC-15 steps 1–2)**
+
+**SD-22.** The request carries the terms as JSON, or as a multipart form with the terms as one part
+and the PDF letter as another (FR-UC15.7). The service locks the posting before the application, in
+the order `ApplicationService.acceptOffer` uses, so an extension and an acceptance or a withdrawal
+at the same moment are decided one after the other (5b). It then checks, in this order: the
+application is at Interview (1a, 5b); the posting is not Closed and has fewer Hired applications
+than openings (5b); the terms (5a: start date, an amount above zero, the currency and period, a
+response deadline in the future, a start date after it, other terms of at most the length allowed);
+and the letter (5a: not empty, at most 5 MB, a file name of at most 255 characters, a PDF). A
+refused stage or posting is a 409 with the current stage; refused terms or letter are a 400 with the
+reason in plain text. Nothing is saved before every check has passed.
+
+```mermaid
+sequenceDiagram
+    actor R as Recruiter
+    participant OC as RecruiterOffer<br/>Controller
+    participant OS as RecruiterOffer<br/>Service
+    participant AR as Application<br/>Repository
+    participant JR as JobPosting<br/>Repository
+    participant LR as OfferLetter<br/>Repository
+    participant A as :Application
+    participant NS as Notification<br/>Service
+
+    R->>OC: POST /api/recruiter/applications/{applicationId}/offer<br/>OfferTermsRequest, or multipart "terms" + "letter"
+    alt JSON
+        OC->>OS: extendOffer(recruiterEmail, applicationId, terms)
+    else multipart
+        OC->>OC: letterChange(letter): attach, or keep if none
+        OC->>OS: extendOffer(recruiterEmail, applicationId, terms, letter)
+    end
+    Note over OS,JR: lockOwnApplication: the posting is locked before the application
+    OS->>AR: findJobPostIdByApplicationId(applicationId)
+    AR-->>OS: postingId
+    OS->>JR: findByIdForUpdate(postingId)
+    OS->>AR: findByIdForUpdate(applicationId)
+    AR-->>OS: Optional<Application>
+    break none, or of another organization (ext. *a)
+        OS-->>OC: throw ApplicationNotFoundException
+        OC-->>R: handleNotFound(): 404
+    end
+    break not at Interview (ext. 1a, 5b)
+        OS-->>OC: throw ApplicationActionRefusedException(stage)
+        OC-->>R: 409 ActionRefusalResponse, nothing changed
+    end
+    OS->>AR: countByJobPostingAndApplicationStatus(posting, HIRED)
+    AR-->>OS: accepted
+    break posting Closed, or accepted reaches the openings (ext. 5b)
+        OS-->>OC: throw ApplicationActionRefusedException(stage)
+        OC-->>R: 409 "This posting is closed/filled", nothing changed
+    end
+    OS->>OS: clean(terms, today), cleanLetter(letter)
+    break a field or the letter is invalid (ext. 5a)
+        OS-->>OC: throw OfferTermsInvalidException(reason)
+        OC-->>R: handleOfferTermsInvalid(): 400 and the reason, nothing changed
+    end
+    create participant O as :Offer
+    OS->>O: new Offer(application, today, startDate,<br/>salary, otherTerms, deadline)
+    OS->>A: setOffer(offer)
+    opt a letter is attached
+        OS->>AR: flush()
+        OS->>LR: save(new OfferLetter(offer, fileName, content))
+    end
+    OS->>A: setApplicationStatus(OFFER)
+    OS->>A: statusHistory.add(StatusHistoryEntry.advancedBy(OFFER, today, now, recruiter))
+    OS->>OS: auditLog.done(EXTEND_OFFER, salary and deadline)
+    OS->>NS: notify(applicant, OFFER, title, organization,<br/>pay, start date, respond-by date)
+    OS-->>OC: OfferedApplication(review, offer)
+    OC-->>R: 200 OfferedApplicationResponse (stage Offer, the terms, the letter)
+```
+
+**Figure 86: SD-22 Extend an offer (UC-15, CO-15.1)**
+
+**SD-23.** A revision is a PUT to the same address with the terms, the expectedRevision the form was
+opened at and, as a multipart form, a new letter or `removeLetter=true`. Asking for both is a 400
+before the service is called. The posting and the application are locked as in SD-22. The offer
+must be unanswered (Pending, at the Offer stage), the posting not Closed, and its revision still
+the expected one, so one recruiter's revision never silently replaces a colleague's (5b); each
+refusal is a 409. The terms and letter are checked as in SD-22. The old letter is deleted, not kept,
+when the letter is replaced or removed (1b). The revision rises by one, the history gains an Offer
+entry with the note "Offer revised", and the applicant is told what changed, the letter included.
+
+```mermaid
+sequenceDiagram
+    actor R as Recruiter
+    participant OC as RecruiterOffer<br/>Controller
+    participant OS as RecruiterOffer<br/>Service
+    participant AR as Application<br/>Repository
+    participant LR as OfferLetter<br/>Repository
+    participant O as :Offer
+    participant NS as Notification<br/>Service
+
+    R->>OC: PUT /api/recruiter/applications/{applicationId}/offer<br/>terms + expectedRevision [+ letter | removeLetter]
+    break multipart with a letter and removeLetter
+        OC-->>R: 400 "Attach a new letter or remove the current one, not both."
+    end
+    OC->>OS: reviseOffer(recruiterEmail, applicationId, terms,<br/>expectedRevision, letter: keep, attach or remove)
+    Note over OS,AR: lockOwnApplication as in SD-22, 404 for none or another organization (ext. *a)
+    break no unanswered offer, posting Closed, or revision is not expectedRevision (ext. 5b)
+        OS-->>OC: throw ApplicationActionRefusedException(stage)
+        OC-->>R: 409 ActionRefusalResponse, nothing changed
+    end
+    OS->>OS: clean(terms, today), cleanLetter(letter)
+    break a field or the letter is invalid (ext. 5a)
+        OS-->>OC: throw OfferTermsInvalidException(reason)
+        OC-->>R: 400 and the reason, nothing changed
+    end
+    opt letter attached or removed: changeLetter
+        OS->>LR: findByOfferOfferId(offerId)
+        LR-->>OS: Optional<OfferLetter>
+        OS->>LR: delete(old letter), if any
+        opt a new letter is attached
+            OS->>LR: flush(), save(new OfferLetter(offer, fileName, content))
+        end
+    end
+    OS->>O: setStartDate, setSalary, setTerms,<br/>setExpirationDate, setRevision(revision + 1)
+    OS->>OS: statusHistory gains advancedBy(OFFER, ..., "Offer revised")
+    OS->>OS: auditLog.done(REVISE_OFFER, revision, pay, deadline, letter added/replaced/removed)
+    OS->>NS: notify(applicant, OFFER_REVISED, the new terms<br/>and what happened to the letter)
+    OS-->>OC: OfferedApplication(review, offer)
+    OC-->>R: 200 OfferedApplicationResponse (new revision)
+```
+
+**Figure 87: SD-23 Revise an unanswered offer (UC-15 extension 1b, CO-15.2)**
+
+The recruiter downloads the current letter with `GET .../offer/letter`
+(`RecruiterOfferLetterController.downloadOfferLetter`, `OfferLetterService.forRecruiter`): a query
+that changes nothing, answered 404 for an application of another organization or an offer without a
+letter (NFR-UC15.2). There is no mail service yet, so each Notification stays Pending and the log shows
+what would be sent (extension 7a).
+
 ## 7. Design Class Diagram (DCD)
 
 The design class diagram, drawn from the code and consistent with the [domain model](domain-model.md);
@@ -1029,6 +1218,9 @@ the code. The DCD contains each of them, except what the list above leaves out a
 | SD-13 | `RecruiterRegistrationController.verifyRecruiterEmail` | `RecruiterRegistrationService.verifyRecruiterEmail`; `Recruiter.markEmailVerified`; `NotificationService.notifyAdministrators` | `RecruiterRepository.findByVerificationTokenHash`; `OrganizationMembershipRepository.findByRecruiterAndStatus` |
 | SD-14 | `RecruiterMembershipController.submitMembershipRequest` | `MembershipService.submitMembershipRequest`; `AccountRules.required`; `NotificationService.notify`, `notifyAdministrators` | `RecruiterRepository.lockByEmail`; `OrganizationRepository.findById`; `OrganizationMembershipRepository.findByRecruiterAndStatus`, `findByRecruiterOrderByRequestedAtAscMembershipIdAsc`, `save` |
 | SD-15 | `AdminMembershipRequestController.approveRequest` | `MembershipApprovalService.approveRequest`; `OrganizationRules.registeredDuplicate`; `OrganizationMembership.approve`; `NotificationService.notify` | `OrganizationMembershipRepository.lockById`, `findByOrganization`; `OrganizationRepository.findAll`, `delete` |
+| SD-21 | `RecruiterOfferController.startOffer`; `OfferStartResponse.from`, `ActionRefusalResponse.from` | `RecruiterOfferService.startOffer`; `RecruiterOrganization.activeOrganizationOf`; `AuditLog.refused` | `ApplicationRepository.findWithDetailsByApplicationId`, `withInterviews`, `countByJobPostingAndApplicationStatus` |
+| SD-22 | `RecruiterOfferController.extendOffer`, `extendOfferWithLetter`; `OfferedApplicationResponse.from` | `RecruiterOfferService.extendOffer`; `RecruiterOrganization.activeOrganizationOf`; `StatusHistoryEntry.advancedBy`; `AuditLog.done`, `refused`; `NotificationService.notify` | `ApplicationRepository.findJobPostIdByApplicationId`, `findByIdForUpdate`, `countByJobPostingAndApplicationStatus`, `flush`; `JobPostingRepository.findByIdForUpdate`; `RecruiterRepository.findByEmailIgnoreCase`; `OfferLetterRepository.save` |
+| SD-23 | `RecruiterOfferController.reviseOffer`, `reviseOfferWithLetter`; `OfferedApplicationResponse.from` | `RecruiterOfferService.reviseOffer`; `RecruiterOrganization.activeOrganizationOf`; `StatusHistoryEntry.advancedBy`; `AuditLog.done`, `refused`; `NotificationService.notify` | `ApplicationRepository.findJobPostIdByApplicationId`, `findByIdForUpdate`; `JobPostingRepository.findByIdForUpdate`; `RecruiterRepository.findByEmailIgnoreCase`; `OfferLetterRepository.findByOfferOfferId`, `delete`, `flush`, `save` |
 
 ### 7.2 Job-posting side: UC-11, UC-12 and UC-13
 
