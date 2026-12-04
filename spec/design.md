@@ -980,6 +980,301 @@ sequenceDiagram
 
 **Figure 37: SD-11b Recruiter closes a posting (UC-13 extension \*a)**
 
+### UC-14 Screen Applications
+
+The Recruiter opens their organization's postings, a posting's applicants and one application
+(SD-16, CO-14.1), then advances it (SD-17, CO-14.2, with several at once in extension 5d), rejects it
+(SD-18, CO-14.3) or records an interview (SD-19, CO-14.4). A recruiter in several organizations
+switches the one they act for (SD-20, CO-14.5). Every address is under `/api/recruiter`, which only a
+logged-in Recruiter reaches (ADR-0010). A posting or application of an organization the Recruiter is
+not acting for is answered 404, the same as one that does not exist, and the attempt is written to
+the audit log (extension \*a, BR-15, FR-UC14.9). A change, and a refusal because the application
+moved (6a), is written there too (FR-UC14.10, NFR-UC14.4). Each action locks the application's row
+before reading its stage, so two recruiters, or a recruiter and the applicant, are decided one after
+the other.
+
+**SD-16.** `RecruiterOrganization.activeOrganizationOf` gives the organization the Recruiter acts for:
+the one chosen in the header, or else the Active membership joined first (A16). listPostings and
+viewPosting are queries without a contract. The list counts each posting's active applications by
+stage. A recruiter with no Active membership gets an empty list. A posting with no applications has
+an empty applicant list, and the screen says there are none (3a).
+
+```mermaid
+sequenceDiagram
+    actor R as Recruiter
+    participant PC as RecruiterPostings<br/>Controller
+    participant PS as RecruiterPostings<br/>Service
+    participant AC as RecruiterApplicants<br/>Controller
+    participant AS as RecruiterApplications<br/>Service
+    participant RO as Recruiter<br/>Organization
+    participant JR as JobPosting<br/>Repository
+    participant AR as Application<br/>Repository
+
+    R->>PC: GET /api/recruiter/postings
+    PC->>PS: listPostings(recruiterEmail)
+    PS->>RO: activeOrganizationOf(recruiterEmail)
+    RO-->>PS: Optional<Organization>
+    alt no Active membership
+        PS-->>PC: RecruiterPostings(null, [])
+    else acting for an organization
+        PS->>AR: countByPostingAndStage(organization, ACTIVE)
+        AR-->>PS: List<StageCount>
+        PS->>JR: findByOrganizationOrderByDatePostedDescJobPostIdDesc(organization)
+        JR-->>PS: List<JobPosting>
+        PS-->>PC: RecruiterPostings(organization, postings with counts<br/>and wasCreatedBy(recruiterEmail))
+    end
+    PC-->>R: 200 RecruiterPostingsResponse
+
+    R->>AC: GET /api/recruiter/postings/{postingId}
+    AC->>AS: viewPosting(recruiterEmail, postingId)
+    AS->>JR: findById(postingId)
+    JR-->>AS: Optional<JobPosting>
+    AS->>RO: activeOrganizationOf(recruiterEmail)
+    RO-->>AS: Optional<Organization>
+    break none, or of another organization (ext. *a)
+        AS->>AS: auditLog.refused(VIEW_POSTING, NOT_FOUND)
+        AS-->>AC: throw PostingNotFoundException
+        AC-->>R: handleNotFound(): 404
+    end
+    AS->>AR: findByJobPostingAndApplicationStatusIn(posting, ACTIVE)
+    AR-->>AS: List<Application>, sorted by stage,<br/>date applied and id
+    AS-->>AC: PostingApplicants(posting, applicants)
+    AC-->>R: 200 PostingApplicantsResponse (empty list: ext. 3a)
+
+    R->>AC: GET /api/recruiter/applications/{applicationId}
+    AC->>AS: reviewApplication(recruiterEmail, applicationId)
+    AS->>AR: findWithDetailsByApplicationId(applicationId)
+    AR-->>AS: Optional<Application>
+    break none, or of another organization (ext. *a)
+        AS->>AS: auditLog.refused(REVIEW_APPLICATION, NOT_FOUND)
+        AS-->>AC: throw ApplicationNotFoundException
+        AC-->>R: 404
+    end
+    AS->>AR: withHistoryRecruiters(application), withInterviews(application)
+    AS-->>AC: ApplicationReview(stage, applicant, resume snapshot,<br/>status history, interviews)
+    AC-->>R: 200 ApplicationReviewResponse
+```
+
+**Figure 80: SD-16 Open the postings, a posting's applicants and an application (UC-14 steps 1–4, CO-14.1)**
+
+**SD-17.** The request names the stage the recruiter saw (fromStage); without it the controller
+answers 400, so a replayed request cannot move an application twice. The pipeline is fixed: Applied
+goes to Screening and Screening to Interview; from Interview the next step is an offer (UC-15) or a
+rejection, so advancing is refused (5b). The note is for the team and stays out of the applicant's
+notice (NFR-UC14.3). Extension 5d sends up to 50 applications in one request. `BatchAdvance` calls
+advanceApplication for each one in its own transaction, so a refusal leaves the others alone, and
+answers 200 with the result of each.
+
+```mermaid
+sequenceDiagram
+    actor R as Recruiter
+    participant AC as RecruiterApplicants<br/>Controller
+    participant BA as BatchAdvance
+    participant AS as RecruiterApplications<br/>Service
+    participant AR as Application<br/>Repository
+    participant A as :Application
+    participant NS as Notification<br/>Service
+
+    R->>AC: POST /api/recruiter/applications/{applicationId}/advance<br/>{fromStage, note}
+    break no fromStage
+        AC-->>R: 400 "Say which stage the application is at."
+    end
+    AC->>AS: advanceApplication(recruiterEmail, applicationId, fromStage, note)
+    AS->>AR: findByIdForUpdate(applicationId)
+    AR-->>AS: Optional<Application> (row locked)
+    break none, or of another organization (ext. *a)
+        AS-->>AC: throw ApplicationNotFoundException
+        AC-->>R: 404, attempt audited
+    end
+    break stage is no longer fromStage (ext. 6a)
+        AS->>AS: auditLog.refused(ADVANCE, STALE_STAGE)
+        AS-->>AC: throw ApplicationActionRefusedException(current)
+        AC-->>R: 409 ActionRefusalResponse {currentStage, message}
+    end
+    AS->>AS: nextStage(current), cleanNote(note)
+    break no next stage (ext. 5b), or the note is too long
+        AS->>AS: auditLog.refused(ADVANCE, REFUSED)
+        AS-->>AC: ApplicationActionRefusedException: 409,<br/>or StageNoteTooLongException: 400
+        AC-->>R: 409 or 400 and the reason
+    end
+    AS->>A: setApplicationStatus(next)
+    AS->>A: statusHistory.add(StatusHistoryEntry.advancedBy(next, today, now, recruiter, note))
+    AS->>AS: auditLog.done(ADVANCE, "Applied to Screening")
+    AS->>NS: notify(applicant, STAGE_CHANGE, title and new stage)
+    AS-->>AC: ApplicationReview
+    AC-->>R: 200 ApplicationReviewResponse
+
+    R->>AC: POST /api/recruiter/applications/advance<br/>{items: [{applicationId, fromStage}]} (ext. 5d)
+    break empty, over 50, an item without fromStage, or an id twice
+        AC-->>R: 400 and the reason
+    end
+    AC->>BA: advance(recruiterEmail, items)
+    loop each item, in its own transaction
+        BA->>AS: advanceApplication(recruiterEmail, applicationId, fromStage, null)
+        alt moved
+            AS-->>BA: ApplicationReview
+        else refused (ext. 5b, 6a)
+            AS-->>BA: ApplicationActionRefusedException(current)
+        else not found (ext. *a)
+            AS-->>BA: ApplicationNotFoundException
+        end
+    end
+    BA-->>AC: List<Result(applicationId, moved, stage, reason)>
+    AC-->>R: 200 AdvanceApplicationsResponse
+```
+
+**Figure 81: SD-17 Advance an application, or several together (UC-14 steps 5–7, extension 5d, CO-14.2)**
+
+**SD-18.** A rejection is final (A8) and frees the applicant's slot (BR-4). It is refused for an
+application that is no longer active, or not at the stage the recruiter saw (6a). The reason must be
+one of the list (A18); the comment is optional and goes to the applicant. At the Offer stage a
+pending offer becomes Rescinded.
+
+```mermaid
+sequenceDiagram
+    actor R as Recruiter
+    participant AC as RecruiterApplicants<br/>Controller
+    participant AS as RecruiterApplications<br/>Service
+    participant AR as Application<br/>Repository
+    participant A as :Application
+    participant NS as Notification<br/>Service
+
+    R->>AC: POST /api/recruiter/applications/{applicationId}/reject<br/>{fromStage, reason, comment}
+    break no fromStage
+        AC-->>R: 400
+    end
+    AC->>AS: rejectApplication(recruiterEmail, applicationId,<br/>fromStage, reason, comment)
+    AS->>AR: findByIdForUpdate(applicationId)
+    AR-->>AS: Optional<Application> (row locked)
+    break none, or of another organization (ext. *a)
+        AS-->>AC: throw ApplicationNotFoundException
+        AC-->>R: 404, attempt audited
+    end
+    break no longer active, or not at fromStage (ext. 6a)
+        AS->>AS: auditLog.refused(REJECT, STALE_STAGE)
+        AS-->>AC: throw ApplicationActionRefusedException(current)
+        AC-->>R: 409 ActionRefusalResponse
+    end
+    break reason not in RejectionReasons.ALL, or comment too long
+        AS-->>AC: RejectionReasonInvalidException or StageNoteTooLongException
+        AC-->>R: 400 and the reason
+    end
+    AS->>A: setApplicationStatus(REJECTED), setRejectionReason(reason)
+    opt the application holds a Pending offer (ext. 5a at the Offer stage)
+        AS->>A: getOffer().setStatus(RESCINDED)
+    end
+    AS->>A: statusHistory.add(advancedBy(REJECTED, today, now, recruiter, comment))
+    AS->>AS: auditLog.done(REJECT, reason)
+    AS->>NS: notify(applicant, REJECTION, title, reason and comment)
+    AS-->>AC: ApplicationReview
+    AC-->>R: 200 ApplicationReviewResponse (Rejected)
+```
+
+**Figure 82: SD-18 Reject an application (UC-14 extension 5a, CO-14.3)**
+
+**SD-19.** At the Interview stage the recruiter records a round already arranged with the applicant,
+two at most (A13), and later its outcome (5c). The applicant is told when and where a new round is,
+but never the interviewers, the outcome or the notes (A12). An outcome, once recorded, cannot be
+changed.
+
+```mermaid
+sequenceDiagram
+    actor R as Recruiter
+    participant AC as RecruiterApplicants<br/>Controller
+    participant AS as RecruiterApplications<br/>Service
+    participant AR as Application<br/>Repository
+    participant A as :Application
+    participant NS as Notification<br/>Service
+
+    R->>AC: POST /api/recruiter/applications/{applicationId}/interviews<br/>{scheduledTime, format, location, interviewers}
+    AC->>AS: recordInterview(recruiterEmail, applicationId, InterviewDetails)
+    AS->>AR: findByIdForUpdate(applicationId)
+    AR-->>AS: Optional<Application> (row locked)
+    break none, or of another organization (ext. *a)
+        AS-->>AC: throw ApplicationNotFoundException
+        AC-->>R: 404, attempt audited
+    end
+    break not at Interview (ext. 6a), or already 2 rounds (A13)
+        AS-->>AC: throw ApplicationActionRefusedException(current)
+        AC-->>R: 409 ActionRefusalResponse
+    end
+    AS->>AS: cleanInterview(details)
+    break no time, format or location, or a field too long
+        AS-->>AC: throw InterviewDetailsInvalidException
+        AC-->>R: handleInterviewInvalid(): 400 and the reason
+    end
+    create participant I as :Interview
+    AS->>I: new Interview(application, round, scheduledTime,<br/>format, location, interviewers)
+    AS->>A: interviews.add(interview)
+    AS->>AS: auditLog.done(RECORD_INTERVIEW, "Round n")
+    AS->>NS: notify(applicant, INTERVIEW_DETAILS,<br/>round, time, format, location)
+    AS-->>AC: ApplicationReview
+    AC-->>R: 200 ApplicationReviewResponse
+
+    R->>AC: PUT /api/recruiter/applications/{applicationId}/interviews/{interviewId}/outcome<br/>{outcome, notes}
+    AC->>AS: recordInterview(recruiterEmail, applicationId,<br/>interviewId, outcome, notes)
+    AS->>AR: findByIdForUpdate(applicationId)
+    AR-->>AS: Optional<Application> (row locked)
+    break not at Interview (ext. 6a)
+        AS-->>AC: throw ApplicationActionRefusedException(current)
+        AC-->>R: 409, attempt audited
+    end
+    break no such round of this application
+        AS-->>AC: throw InterviewNotFoundException
+        AC-->>R: 404
+    end
+    break the outcome of the round is already recorded
+        AS-->>AC: throw ApplicationActionRefusedException(current)
+        AC-->>R: 409
+    end
+    break no outcome, or the notes are too long
+        AS-->>AC: throw InterviewDetailsInvalidException
+        AC-->>R: 400 and the reason
+    end
+    AS->>I: setOutcome(outcome), setNotes(notes)
+    AS->>AS: auditLog.done(RECORD_OUTCOME, "Round n: Passed")
+    AS-->>AC: ApplicationReview
+    AC-->>R: 200 ApplicationReviewResponse
+```
+
+**Figure 83: SD-19 Record an interview and its outcome (UC-14 extension 5c, CO-14.4)**
+
+**SD-20.** CO-14.5 switchOrganization is realized by `RecruiterOrganization.switchTo`. The organization
+named must be one of the Recruiter's Active memberships; otherwise it is answered 404, whether it
+exists or not (BR-15). Every later view and action is for the organization chosen.
+
+```mermaid
+sequenceDiagram
+    actor R as Recruiter
+    participant OC as RecruiterActingOrganization<br/>Controller
+    participant RO as Recruiter<br/>Organization
+    participant RR as Recruiter<br/>Repository
+    participant MR as OrganizationMembership<br/>Repository
+    participant RC as :Recruiter
+
+    R->>OC: PUT /api/recruiter/acting-organization<br/>{organizationId}
+    OC->>RO: switchTo(recruiterEmail, organizationId)
+    RO->>RR: findByEmailIgnoreCase(recruiterEmail)
+    RR-->>RO: Recruiter (Active account)
+    RO->>MR: findByRecruiterOrderByRequestedAtAscMembershipIdAsc(recruiter)
+    MR-->>RO: memberships, kept if Active
+    break not an Active membership of the Recruiter (BR-15)
+        RO-->>OC: throw OrganizationNotFoundForRecruiterException
+        OC-->>R: handleOrganizationNotFound(): 404
+    end
+    RO->>RC: setActingOrganization(organization)
+    RO->>RR: save(recruiter)
+    RO-->>OC: Organization
+    OC->>RO: activeOrganizationOf(recruiterEmail),<br/>activeOrganizationsOf(recruiterEmail)
+    RO-->>OC: the acting organization and the Active ones
+    OC-->>R: 200 ActingOrganizationResponse
+```
+
+**Figure 84: SD-20 Switch the organization the recruiter acts for (UC-14 extension 2a, CO-14.5)**
+
+There is no mail service yet, so each Notification stays Pending and the log shows what would be
+sent (extension 7a).
+
 ### UC-15 Extend Job Offer
 
 The Recruiter opens the offer form (SD-21), then extends the offer (SD-22, CO-15.1) or revises an
@@ -1218,6 +1513,11 @@ the code. The DCD contains each of them, except what the list above leaves out a
 | SD-13 | `RecruiterRegistrationController.verifyRecruiterEmail` | `RecruiterRegistrationService.verifyRecruiterEmail`; `Recruiter.markEmailVerified`; `NotificationService.notifyAdministrators` | `RecruiterRepository.findByVerificationTokenHash`; `OrganizationMembershipRepository.findByRecruiterAndStatus` |
 | SD-14 | `RecruiterMembershipController.submitMembershipRequest` | `MembershipService.submitMembershipRequest`; `AccountRules.required`; `NotificationService.notify`, `notifyAdministrators` | `RecruiterRepository.lockByEmail`; `OrganizationRepository.findById`; `OrganizationMembershipRepository.findByRecruiterAndStatus`, `findByRecruiterOrderByRequestedAtAscMembershipIdAsc`, `save` |
 | SD-15 | `AdminMembershipRequestController.approveRequest` | `MembershipApprovalService.approveRequest`; `OrganizationRules.registeredDuplicate`; `OrganizationMembership.approve`; `NotificationService.notify` | `OrganizationMembershipRepository.lockById`, `findByOrganization`; `OrganizationRepository.findAll`, `delete` |
+| SD-16 | `RecruiterPostingsController.listPostings`; `RecruiterApplicantsController.viewPosting`, `reviewApplication`; `RecruiterPostingsResponse.from`, `PostingApplicantsResponse.from`, `ApplicationReviewResponse.from` | `RecruiterPostingsService.listPostings`; `RecruiterApplicationsService.viewPosting`, `reviewApplication`; `RecruiterOrganization.activeOrganizationOf`; `JobPosting.wasCreatedBy`; `AuditLog.refused` | `ApplicationRepository.countByPostingAndStage`, `findByJobPostingAndApplicationStatusIn`, `findWithDetailsByApplicationId`, `withHistoryRecruiters`, `withInterviews`; `JobPostingRepository.findByOrganizationOrderByDatePostedDescJobPostIdDesc`, `findById` |
+| SD-17 | `RecruiterApplicantsController.advanceApplication`, `advanceApplications`; `AdvanceApplicationsResponse.from` | `RecruiterApplicationsService.advanceApplication`; `BatchAdvance.advance`; `StatusHistoryEntry.advancedBy`; `AuditLog.done`, `refused`; `NotificationService.notify` | `ApplicationRepository.findByIdForUpdate`; `RecruiterRepository.findByEmailIgnoreCase` |
+| SD-18 | `RecruiterApplicantsController.rejectApplication` | `RecruiterApplicationsService.rejectApplication`; `StatusHistoryEntry.advancedBy`; `AuditLog.done`, `refused`; `NotificationService.notify` | `ApplicationRepository.findByIdForUpdate`; `RecruiterRepository.findByEmailIgnoreCase` |
+| SD-19 | `RecruiterApplicantsController.recordInterview`, `recordInterviewOutcome` | `RecruiterApplicationsService.recordInterview` (a new round, and an outcome); `AuditLog.done`; `NotificationService.notify` | `ApplicationRepository.findByIdForUpdate` |
+| SD-20 | `RecruiterActingOrganizationController.switchOrganization` | `RecruiterOrganization.switchTo`, `activeOrganizationOf`, `activeOrganizationsOf` | `RecruiterRepository.findByEmailIgnoreCase`, `save`; `OrganizationMembershipRepository.findByRecruiterOrderByRequestedAtAscMembershipIdAsc` |
 | SD-21 | `RecruiterOfferController.startOffer`; `OfferStartResponse.from`, `ActionRefusalResponse.from` | `RecruiterOfferService.startOffer`; `RecruiterOrganization.activeOrganizationOf`; `AuditLog.refused` | `ApplicationRepository.findWithDetailsByApplicationId`, `withInterviews`, `countByJobPostingAndApplicationStatus` |
 | SD-22 | `RecruiterOfferController.extendOffer`, `extendOfferWithLetter`; `OfferedApplicationResponse.from` | `RecruiterOfferService.extendOffer`; `RecruiterOrganization.activeOrganizationOf`; `StatusHistoryEntry.advancedBy`; `AuditLog.done`, `refused`; `NotificationService.notify` | `ApplicationRepository.findJobPostIdByApplicationId`, `findByIdForUpdate`, `countByJobPostingAndApplicationStatus`, `flush`; `JobPostingRepository.findByIdForUpdate`; `RecruiterRepository.findByEmailIgnoreCase`; `OfferLetterRepository.save` |
 | SD-23 | `RecruiterOfferController.reviseOffer`, `reviseOfferWithLetter`; `OfferedApplicationResponse.from` | `RecruiterOfferService.reviseOffer`; `RecruiterOrganization.activeOrganizationOf`; `StatusHistoryEntry.advancedBy`; `AuditLog.done`, `refused`; `NotificationService.notify` | `ApplicationRepository.findJobPostIdByApplicationId`, `findByIdForUpdate`; `JobPostingRepository.findByIdForUpdate`; `RecruiterRepository.findByEmailIgnoreCase`; `OfferLetterRepository.findByOfferOfferId`, `delete`, `flush`, `save` |
