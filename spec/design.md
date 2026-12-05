@@ -1191,17 +1191,23 @@ sequenceDiagram
     AS->>AR: findByIdForUpdate(applicationId)
     AR-->>AS: Optional<Application> (row locked)
     break none, or of another organization (ext. *a)
+        AS->>AS: auditLog.refused(RECORD_INTERVIEW, NOT_FOUND)
         AS-->>AC: throw ApplicationNotFoundException
-        AC-->>R: 404, attempt audited
+        AC-->>R: 404
     end
-    break not at Interview (ext. 6a), or already 2 rounds (A13)
+    break not at Interview (ext. 6a)
+        AS->>AS: auditLog.refused(RECORD_INTERVIEW, STALE_STAGE)
+        AS-->>AC: throw ApplicationActionRefusedException(current)
+        AC-->>R: 409 ActionRefusalResponse
+    end
+    break already 2 rounds (A13), not audited
         AS-->>AC: throw ApplicationActionRefusedException(current)
         AC-->>R: 409 ActionRefusalResponse
     end
     AS->>AS: cleanInterview(details)
     break no time, format or location, or a field too long
         AS-->>AC: throw InterviewDetailsInvalidException
-        AC-->>R: handleInterviewInvalid(): 400 and the reason
+        AC-->>R: handleInterviewInvalid(): 400 and the reason, not audited
     end
     create participant I as :Interview
     AS->>I: new Interview(application, round, scheduledTime,<br/>format, location, interviewers)
@@ -1215,19 +1221,25 @@ sequenceDiagram
     AC->>AS: recordInterview(recruiterEmail, applicationId,<br/>interviewId, outcome, notes)
     AS->>AR: findByIdForUpdate(applicationId)
     AR-->>AS: Optional<Application> (row locked)
-    break not at Interview (ext. 6a)
-        AS-->>AC: throw ApplicationActionRefusedException(current)
-        AC-->>R: 409, attempt audited
+    break none, or of another organization (ext. *a)
+        AS->>AS: auditLog.refused(RECORD_OUTCOME, NOT_FOUND)
+        AS-->>AC: throw ApplicationNotFoundException
+        AC-->>R: 404
     end
-    break no such round of this application
+    break not at Interview (ext. 6a)
+        AS->>AS: auditLog.refused(RECORD_OUTCOME, STALE_STAGE)
+        AS-->>AC: throw ApplicationActionRefusedException(current)
+        AC-->>R: 409 ActionRefusalResponse
+    end
+    break no such round of this application, not audited
         AS-->>AC: throw InterviewNotFoundException
         AC-->>R: 404
     end
-    break the outcome of the round is already recorded
+    break the outcome of the round is already recorded, not audited
         AS-->>AC: throw ApplicationActionRefusedException(current)
         AC-->>R: 409
     end
-    break no outcome, or the notes are too long
+    break no outcome, or the notes are too long, not audited
         AS-->>AC: throw InterviewDetailsInvalidException
         AC-->>R: 400 and the reason
     end
@@ -1520,7 +1532,7 @@ the code. The DCD contains each of them, except what the list above leaves out a
 | SD-16 | `RecruiterPostingsController.listPostings`; `RecruiterApplicantsController.viewPosting`, `reviewApplication`; `RecruiterPostingsResponse.from`, `PostingApplicantsResponse.from`, `ApplicationReviewResponse.from` | `RecruiterPostingsService.listPostings`; `RecruiterApplicationsService.viewPosting`, `reviewApplication`; `RecruiterOrganization.activeOrganizationOf`; `JobPosting.wasCreatedBy`; `AuditLog.refused` | `ApplicationRepository.countByPostingAndStage`, `findByJobPostingAndApplicationStatusIn`, `findWithDetailsByApplicationId`, `withHistoryRecruiters`, `withInterviews`; `JobPostingRepository.findByOrganizationOrderByDatePostedDescJobPostIdDesc`, `findById` |
 | SD-17 | `RecruiterApplicantsController.advanceApplication`, `advanceApplications`; `AdvanceApplicationsResponse.from` | `RecruiterApplicationsService.advanceApplication`; `BatchAdvance.advance`; `StatusHistoryEntry.advancedBy`; `AuditLog.done`, `refused`; `NotificationService.notify` | `ApplicationRepository.findByIdForUpdate`; `RecruiterRepository.findByEmailIgnoreCase` |
 | SD-18 | `RecruiterApplicantsController.rejectApplication` | `RecruiterApplicationsService.rejectApplication`; `StatusHistoryEntry.advancedBy`; `AuditLog.done`, `refused`; `NotificationService.notify` | `ApplicationRepository.findByIdForUpdate`; `RecruiterRepository.findByEmailIgnoreCase` |
-| SD-19 | `RecruiterApplicantsController.recordInterview`, `recordInterviewOutcome` | `RecruiterApplicationsService.recordInterview` (a new round, and an outcome); `AuditLog.done`; `NotificationService.notify` | `ApplicationRepository.findByIdForUpdate` |
+| SD-19 | `RecruiterApplicantsController.recordInterview`, `recordInterviewOutcome` | `RecruiterApplicationsService.recordInterview` (a new round, and an outcome); `AuditLog.done`, `refused`; `NotificationService.notify` | `ApplicationRepository.findByIdForUpdate` |
 | SD-20 | `RecruiterActingOrganizationController.switchOrganization` | `RecruiterOrganization.switchTo`, `activeOrganizationOf`, `activeOrganizationsOf` | `RecruiterRepository.findByEmailIgnoreCase`, `save`; `OrganizationMembershipRepository.findByRecruiterOrderByRequestedAtAscMembershipIdAsc` |
 | SD-21 | `RecruiterOfferController.startOffer`; `OfferStartResponse.from`, `ActionRefusalResponse.from` | `RecruiterOfferService.startOffer`; `RecruiterOrganization.activeOrganizationOf`; `AuditLog.refused` | `ApplicationRepository.findWithDetailsByApplicationId`, `withInterviews`, `countByJobPostingAndApplicationStatus` |
 | SD-22 | `RecruiterOfferController.extendOffer`, `extendOfferWithLetter`; `OfferedApplicationResponse.from` | `RecruiterOfferService.extendOffer`; `RecruiterOrganization.activeOrganizationOf`; `StatusHistoryEntry.advancedBy`; `AuditLog.done`, `refused`; `NotificationService.notify` | `ApplicationRepository.findJobPostIdByApplicationId`, `findByIdForUpdate`, `countByJobPostingAndApplicationStatus`, `flush`; `JobPostingRepository.findByIdForUpdate`; `RecruiterRepository.findByEmailIgnoreCase`; `OfferLetterRepository.save` |
