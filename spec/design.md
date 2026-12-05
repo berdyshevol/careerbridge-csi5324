@@ -1373,10 +1373,13 @@ sequenceDiagram
     alt JSON
         OC->>OS: extendOffer(recruiterEmail, applicationId, terms)
     else multipart
+        break removeLetter=true
+            OC-->>R: 400 "There is no letter to remove from an offer that is being extended."
+        end
         OC->>OC: letterChange(letter): attach, or keep if none
         OC->>OS: extendOffer(recruiterEmail, applicationId, terms, letter)
     end
-    Note over OS,JR: lockOwnApplication: the posting is locked before the application
+    Note over OS,JR: lockOwnApplication: the posting is locked before the application,<br/>then activeOrganizationOf(recruiterEmail) must own it
     OS->>AR: findJobPostIdByApplicationId(applicationId)
     AR-->>OS: postingId
     OS->>JR: findByIdForUpdate(postingId)
@@ -1415,6 +1418,7 @@ sequenceDiagram
     OS->>A: statusHistory.add(StatusHistoryEntry.advancedBy(OFFER, today, now, recruiter))
     OS->>OS: auditLog.done(EXTEND_OFFER, salary and deadline)
     OS->>NS: notify(applicant, OFFER, title, organization,<br/>pay, start date, respond-by date)
+    OS->>AR: withHistoryRecruiters(application), withInterviews(application)
     OS-->>OC: OfferedApplication(review, offer)
     OC-->>R: 200 OfferedApplicationResponse (stage Offer, the terms, the letter)
 ```
@@ -1468,6 +1472,7 @@ sequenceDiagram
     OS->>OS: statusHistory gains advancedBy(OFFER, ..., "Offer revised")
     OS->>OS: auditLog.done(REVISE_OFFER, revision, pay, deadline, letter added/replaced/removed)
     OS->>NS: notify(applicant, OFFER_REVISED, the new terms<br/>and what happened to the letter)
+    OS->>AR: withHistoryRecruiters(application), withInterviews(application)
     OS-->>OC: OfferedApplication(review, offer)
     OC-->>R: 200 OfferedApplicationResponse (new revision)
 ```
@@ -1535,8 +1540,8 @@ the code. The DCD contains each of them, except what the list above leaves out a
 | SD-19 | `RecruiterApplicantsController.recordInterview`, `recordInterviewOutcome` | `RecruiterApplicationsService.recordInterview` (a new round, and an outcome); `AuditLog.done`, `refused`; `NotificationService.notify` | `ApplicationRepository.findByIdForUpdate` |
 | SD-20 | `RecruiterActingOrganizationController.switchOrganization` | `RecruiterOrganization.switchTo`, `activeOrganizationOf`, `activeOrganizationsOf` | `RecruiterRepository.findByEmailIgnoreCase`, `save`; `OrganizationMembershipRepository.findByRecruiterOrderByRequestedAtAscMembershipIdAsc` |
 | SD-21 | `RecruiterOfferController.startOffer`; `OfferStartResponse.from`, `ActionRefusalResponse.from` | `RecruiterOfferService.startOffer`; `RecruiterOrganization.activeOrganizationOf`; `AuditLog.refused` | `ApplicationRepository.findWithDetailsByApplicationId`, `withInterviews`, `countByJobPostingAndApplicationStatus` |
-| SD-22 | `RecruiterOfferController.extendOffer`, `extendOfferWithLetter`; `OfferedApplicationResponse.from` | `RecruiterOfferService.extendOffer`; `RecruiterOrganization.activeOrganizationOf`; `StatusHistoryEntry.advancedBy`; `AuditLog.done`, `refused`; `NotificationService.notify` | `ApplicationRepository.findJobPostIdByApplicationId`, `findByIdForUpdate`, `countByJobPostingAndApplicationStatus`, `flush`; `JobPostingRepository.findByIdForUpdate`; `RecruiterRepository.findByEmailIgnoreCase`; `OfferLetterRepository.save` |
-| SD-23 | `RecruiterOfferController.reviseOffer`, `reviseOfferWithLetter`; `OfferedApplicationResponse.from` | `RecruiterOfferService.reviseOffer`; `RecruiterOrganization.activeOrganizationOf`; `StatusHistoryEntry.advancedBy`; `AuditLog.done`, `refused`; `NotificationService.notify` | `ApplicationRepository.findJobPostIdByApplicationId`, `findByIdForUpdate`; `JobPostingRepository.findByIdForUpdate`; `RecruiterRepository.findByEmailIgnoreCase`; `OfferLetterRepository.findByOfferOfferId`, `delete`, `flush`, `save` |
+| SD-22 | `RecruiterOfferController.extendOffer`, `extendOfferWithLetter`; `OfferedApplicationResponse.from` | `RecruiterOfferService.extendOffer`; `RecruiterOrganization.activeOrganizationOf`; `StatusHistoryEntry.advancedBy`; `AuditLog.done`, `refused`; `NotificationService.notify` | `ApplicationRepository.findJobPostIdByApplicationId`, `findByIdForUpdate`, `countByJobPostingAndApplicationStatus`, `flush`, `withHistoryRecruiters`, `withInterviews`; `JobPostingRepository.findByIdForUpdate`; `RecruiterRepository.findByEmailIgnoreCase`; `OfferLetterRepository.save` |
+| SD-23 | `RecruiterOfferController.reviseOffer`, `reviseOfferWithLetter`; `OfferedApplicationResponse.from` | `RecruiterOfferService.reviseOffer`; `RecruiterOrganization.activeOrganizationOf`; `StatusHistoryEntry.advancedBy`; `AuditLog.done`, `refused`; `NotificationService.notify` | `ApplicationRepository.findJobPostIdByApplicationId`, `findByIdForUpdate`, `withHistoryRecruiters`, `withInterviews`; `JobPostingRepository.findByIdForUpdate`; `RecruiterRepository.findByEmailIgnoreCase`; `OfferLetterRepository.findByOfferOfferId`, `delete`, `flush`, `save` |
 
 ### 7.2 Job-posting side: UC-11, UC-12 and UC-13
 
