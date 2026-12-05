@@ -1108,7 +1108,7 @@ sequenceDiagram
         OS->>LR: save(new OfferLetter(offer, fileName, content))
     end
     OS->>A: setApplicationStatus(OFFER)
-    OS->>A: statusHistory.add(StatusHistoryEntry.advancedBy(OFFER, today, now, recruiter))
+    OS->>A: statusHistory.add(StatusHistoryEntry.advancedBy(OFFER, today, now, recruiter, null))
     OS->>OS: auditLog.done(EXTEND_OFFER, salary and deadline)
     OS->>NS: notify(applicant, OFFER, title, organization,<br/>pay, start date, respond-by date)
     OS->>AR: withHistoryRecruiters(application), withInterviews(application)
