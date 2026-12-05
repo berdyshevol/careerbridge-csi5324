@@ -1371,21 +1371,24 @@ sequenceDiagram
     OS->>AR: findByIdForUpdate(applicationId)
     AR-->>OS: Optional<Application>
     break none, or of another organization (ext. *a)
+        OS->>OS: auditLog.refused(EXTEND_OFFER, NOT_FOUND)
         OS-->>OC: throw ApplicationNotFoundException
         OC-->>R: handleNotFound(): 404
     end
     break not at Interview (ext. 1a, 5b)
+        OS->>OS: auditLog.refused(EXTEND_OFFER, STALE_STAGE)
         OS-->>OC: throw ApplicationActionRefusedException(stage)
         OC-->>R: 409 ActionRefusalResponse, nothing changed
     end
     OS->>AR: countByJobPostingAndApplicationStatus(posting, HIRED)
     AR-->>OS: accepted
     break posting Closed, or accepted reaches the openings (ext. 5b)
+        OS->>OS: auditLog.refused(EXTEND_OFFER, STALE_STAGE)
         OS-->>OC: throw ApplicationActionRefusedException(stage)
         OC-->>R: 409 "This posting is closed/filled", nothing changed
     end
     OS->>OS: clean(terms, today), cleanLetter(letter)
-    break a field or the letter is invalid (ext. 5a)
+    break a field or the letter is invalid (ext. 5a), not audited
         OS-->>OC: throw OfferTermsInvalidException(reason)
         OC-->>R: handleOfferTermsInvalid(): 400 and the reason, nothing changed
     end
@@ -1430,13 +1433,14 @@ sequenceDiagram
         OC-->>R: 400 "Attach a new letter or remove the current one, not both."
     end
     OC->>OS: reviseOffer(recruiterEmail, applicationId, terms,<br/>expectedRevision, letter: keep, attach or remove)
-    Note over OS,AR: lockOwnApplication as in SD-22, 404 for none or another organization (ext. *a)
+    Note over OS,LR: lockOwnApplication as in SD-22, auditLog.refused(REVISE_OFFER, NOT_FOUND)<br/>and 404 for none or another organization (ext. *a)
     break no unanswered offer, posting Closed, or revision is not expectedRevision (ext. 5b)
+        OS->>OS: auditLog.refused(REVISE_OFFER, STALE_STAGE)
         OS-->>OC: throw ApplicationActionRefusedException(stage)
         OC-->>R: 409 ActionRefusalResponse, nothing changed
     end
     OS->>OS: clean(terms, today), cleanLetter(letter)
-    break a field or the letter is invalid (ext. 5a)
+    break a field or the letter is invalid (ext. 5a), not audited
         OS-->>OC: throw OfferTermsInvalidException(reason)
         OC-->>R: 400 and the reason, nothing changed
     end
