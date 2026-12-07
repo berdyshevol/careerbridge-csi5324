@@ -31,6 +31,13 @@ draft the cases and match each one to its automated test. All cases were run on 
 confirmation notice of step 6 and the limit of 5 under submissions at the same moment (NFR-UC04.1) are not
 built yet, so they have no case.
 
+**UC-05 Track Application Status (TC-05).** Written and reviewed by Rabeya Nazara. Claude  helped draft the cases and match each one to its automated test. All cases were run on December 6, 2026, on main (JUnit 333, Vitest 370, Playwright 181 passed; 1 PostgreSQL-only JUnit test skipped locally on H2); the Actual Result names the test that checked it. The 2-second load-time benchmark for 200 applications (NFR-UC05.1) is not built yet, so it has no case.
+**UC-06 Withdraw Application (TC-06).** Written and reviewed by Rabeya Nazara. Claude  helped draft the cases and match each one to its automated test. All cases were run on December 6, 2026, on main (JUnit 333, Vitest 370, Playwright 181 passed; 1 PostgreSQL-only JUnit test skipped locally on H2); the Actual Result names the test that checked it. The recruiter and applicant notifications of step 6 and their retry queue (ext. 6a, FR-UC06.7–FR-UC06.8, NFR-UC06.3) are not built yet, so they have no case.
+**UC-07 Respond to Job Offer (TC-07).** Written and reviewed by Rabeya Nazara. Claude  helped draft the cases and match each one to its automated test. All cases were run on December 6, 2026, on main (JUnit 333, Vitest 370, Playwright 181 passed; 1 PostgreSQL-only JUnit test skipped locally on H2); the Actual Result names the test that checked it. The notifications of step 7, ext. 6c and ext. 7a (FR-UC07.8–FR-UC07.9, NFR-UC07.3) and offer-letter PDF downloads (variation 2a) are not built yet, so they have no case.
+**Applicant Help Assistant (TC-AI).** Written and reviewed by Rabeya Nazara. Claude  helped draft the cases and match each one to its automated test. All cases were run on December 6, 2026, on main (JUnit 333, Vitest 370, Playwright 181 passed; 1 PostgreSQL-only JUnit test skipped locally on H2); the Actual Result names the test that checked it. All requirements of ADR-0016 are covered.
+
+
+
 **UC-11 to UC-13, the administrator's list of users (TC-ADM) and the forgotten password of Log In (TC-LI).** Written and reviewed by Zeba Tusnia Towshi. Claude Code (Anthropic) helped
 draft the cases and match each one to its automated test. All cases were rerun on November 25, 2026,
 on `main` (JUnit 289, Vitest 323, Playwright 154 passed); the Actual Result
