@@ -840,7 +840,7 @@ sequenceDiagram
     end
 ```
 
-**Figure 11: SD-12 Register a recruiter and organization (UC-08)**
+**Figure 15: SD-12 Register a recruiter and organization (UC-08)**
 
 ```mermaid
 sequenceDiagram
@@ -890,7 +890,7 @@ sequenceDiagram
     end
 ```
 
-**Figure 12: SD-13 Verify a recruiter's email, or ask for a new link (UC-08)**
+**Figure 16: SD-13 Verify a recruiter's email, or ask for a new link (UC-08)**
 
 
 ### UC-09 Join Additional Organization
@@ -977,7 +977,7 @@ sequenceDiagram
     MC-->>R: 201 MembershipResponse {status: PENDING}
 ```
 
-**Figure 13: SD-14 Ask to join another organization (UC-09)**
+**Figure 17: SD-14 Ask to join another organization (UC-09)**
 
 ### UC-10 Approve Recruiter/Organization Request
 
@@ -1078,7 +1078,7 @@ sequenceDiagram
     AC-->>A: 200 MembershipResponse {status, statusLabel, decisionNote}
 ```
 
-**Figure 14: SD-15 Approve, deny or ask about a recruiter or organization request (UC-10)**
+**Figure 18: SD-15 Approve, deny or ask about a recruiter or organization request (UC-10)**
 
 
 ### UC-11 Create Job Posting
