@@ -619,9 +619,15 @@ sequenceDiagram
     AAC->>AS: viewOffer(applicationId, applicantEmail)
     AS->>APR: findByEmailIgnoreCase(applicantEmail)
     AS->>AR: findWithDetailsByApplicationId(applicationId)
-    AR-->>AS: Application (ownership and Offer stage checked)
-    AS-->>AAC: Application
-    AAC-->>AP: 200 OfferDetailResponse
+    alt not at Offer stage or no offer
+        AR-->>AS: Application (ownership checked)
+        AS-->>AAC: ApplicationActionRefusedException(stage, message)
+        AAC-->>AP: 409 ActionRefusalResponse {currentStage, message}
+    else at Offer stage
+        AR-->>AS: Application (ownership checked)
+        AS-->>AAC: Application
+        AAC-->>AP: 200 OfferDetailResponse
+    end
 
     Note over AP,OLR: FR-UC07.12 downloadOfferLetter (step 2, variation 2a)
     AP->>AAC: GET /api/applicant/applications/{applicationId}/offer/letter
@@ -632,48 +638,55 @@ sequenceDiagram
     OLS-->>AAC: OfferLetter
     AAC-->>AP: 200 application/pdf (attachment) or 404 Not Found
 
-    Note over AP,NS: CO-07.2 acceptOffer (steps 3–8, ext. 6a, 6b, 6c, FR-UC07.10)
+    Note over AP,NS: CO-07.2 acceptOffer (steps 3–8, ext. 6a, 6b, 6c, FR-UC07.10, 400 if revision missing)
     AP->>AAC: POST /api/applicant/applications/{applicationId}/offer/accept<br/>{expectedRevision}
     AAC->>AS: acceptOffer(applicationId, applicantEmail, expectedRevision)
     AS->>APR: findByEmailIgnoreCase(applicantEmail)
     AS->>AR: findJobPostIdByApplicationId(applicationId)
-    AR-->>AS: jobPostId
+    AR-->>AS: jobPostId (or 404 if missing)
     AS->>JR: findByIdForUpdate(jobPostId)
     JR-->>AS: JobPosting (locked)
     AS->>AR: findByIdForUpdate(applicationId)
-    AR-->>AS: Application (locked, ownership checked)
+    AR-->>AS: Application (locked, ownership checked, 404 if foreign)
     AS->>AS: requireRespondableOffer(app, now, expectedRevision)
     alt offer revised (ext. 6b)
         AS-->>AAC: OfferRevisedException(offer)
         AAC-->>AP: 409 OfferRevisedResponse {code: OFFER_REVISED, offer}
-    else expired, closed, rescinded or openings full (ext. 6a)
+    else expired, closed or rescinded (ext. 6a)
         AS-->>AAC: ApplicationActionRefusedException(stage, message)
         AAC-->>AP: 409 ActionRefusalResponse, nothing changed
-    else open offer and slot available
+    else respondable offer
         AS->>AR: countByJobPostingAndApplicationStatus(posting, HIRED)
         AR-->>AS: alreadyHired
-        AS->>AS: setStatus(HIRED), offer.setStatus(ACCEPTED),<br/>append StatusHistoryEntry(HIRED, date, now)
-        AS->>AR: saveAndFlush(application)
-        opt alreadyHired + 1 >= posting.numberOfOpenings (ext. 6c)
-            AS->>AR: findByJobPostingAndApplicationStatusInForUpdate(posting, ACTIVE)
-            AR-->>AS: remainingActive (locked by ascending id)
-            AS->>JR: save(posting: CLOSED, "Filled", closedAt)
-            AS->>AR: reject each ("Posting closed"), rescind pending offers, flush()
+        alt alreadyHired >= posting.numberOfOpenings (ext. 6a, FR-UC07.10)
+            AS-->>AAC: ApplicationActionRefusedException(stage, message)
+            AAC-->>AP: 409 ActionRefusalResponse, nothing changed
+        else opening available
+            AS->>AS: setStatus(HIRED), offer.setStatus(ACCEPTED),<br/>append StatusHistoryEntry(HIRED, date, now)
+            AS->>AR: saveAndFlush(application)
+            opt alreadyHired + 1 >= posting.numberOfOpenings (ext. 6c)
+                AS->>AR: findByJobPostingAndApplicationStatusInForUpdate(posting, ACTIVE)
+                AR-->>AS: remainingActive (locked by ascending id)
+                AS->>JR: save(posting: CLOSED, "Filled", closedAt)
+                AS->>AR: reject each ("Posting closed"), rescind pending offers, flush()
+            end
+            AS->>AR: withInterviews(application)
+            AS->>AR: countActiveByApplicant(applicant)
+            AR-->>AS: activeCount
+            Note over AS,NS: Step 7 / ext. 6c, 7a (designed, not built yet): notify recruiters and applicants
+            AS-->>AAC: OfferResponseResult(application, activeCount, now)
+            AAC-->>AP: 200 OfferResponsePayload {application, activeApplicationCount}
         end
-        AS->>AR: withInterviews(application)
-        AS->>AR: countActiveByApplicant(applicant)
-        AR-->>AS: activeCount
-        Note over AS,NS: Step 7 / ext. 6c, 7a (designed, not built yet): notify recruiters and applicants
-        AS-->>AAC: OfferResponseResult(application, activeCount, now)
-        AAC-->>AP: 200 OfferResponsePayload {application, activeApplicationCount}
     end
 
-    Note over AP,NS: CO-07.3 declineOffer (ext. 3a, checks same 6a/6b guards, posting stays open)
+    Note over AP,NS: CO-07.3 declineOffer (ext. 3a, same 400/6a/6b guards, posting stays open)
     AP->>AAC: POST /api/applicant/applications/{applicationId}/offer/decline<br/>{reason, expectedRevision}
     AAC->>AS: declineOffer(applicationId, applicantEmail, reason, expectedRevision)
+    AS->>APR: findByEmailIgnoreCase(applicantEmail)
     AS->>AR: findByIdForUpdate(applicationId)
+    AR-->>AS: Application (locked, ownership checked, 404 if foreign)
     AS->>AS: requireRespondableOffer(app, now, expectedRevision),<br/>setStatus(OFFER_DECLINED), offer.setStatus(DECLINED)
-    AS->>AR: saveAndFlush(application), countActiveByApplicant(applicant)
+    AS->>AR: saveAndFlush(application), withInterviews(application),<br/>countActiveByApplicant(applicant)
     AS-->>AAC: OfferResponseResult(application, activeCount, now)
     AAC-->>AP: 200 OfferResponsePayload {application, activeApplicationCount}
 ```
@@ -2683,7 +2696,7 @@ classDiagram
 ### 7.5 Recruiters and organizations: UC-08 to UC-10
 
 Figure 41 shows recruiter registration and email verification (SD-12, SD-13). `AccountRules` of
-Figure 37 checks the fields here and in Figures 34, 38 and 39, and `PasswordEncoder` of Figure 37
+Figure 37 checks the fields here and in Figures 38, 42 and 43, and `PasswordEncoder` of Figure 37
 hashes the password.
 
 ```mermaid
