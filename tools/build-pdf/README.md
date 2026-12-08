@@ -94,7 +94,7 @@ bookmark. A paragraph that opens with a bold `**Figure N: …**` or `**Table N: 
    before the table of contents into plain titles.
 4. Paged.js (`pagedjs-cli`, pinned, through `npx`) lays out US Letter pages with `style.css`, which
    holds the template's styles: Times New Roman 11pt, line height 1.15, margins 1in left and right
-   and 0.75in top and bottom, the header "Baylor CSI 5324 Software Engineering I", the footer
+   and 0.75in top and bottom, the header "Baylor CSI 5324 Software Engineering", the footer
    "Confidential | Baylor University | Page N", blue headings, dot leaders in the table of
    contents, thin black table lines with a light-blue header row. Tall diagrams shrink to one page;
    bookmarks come from `##` and `###`.
