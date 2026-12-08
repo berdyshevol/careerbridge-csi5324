@@ -456,6 +456,285 @@ sequenceDiagram
 
 **Figure 10: SD-3 Apply for a job (UC-04)**
 
+### UC-05 Track Application Status
+
+Both system operations of UC-05 are read-only and belong to `ApplicantApplicationsController` under
+`/api/applicant/applications` (`ROLE_APPLICANT`, ADR-0010); the logged-in Applicant comes from the
+session token (`Principal.getName()`). `viewApplications` (CO-05.1) loads every application of that
+Applicant, sorts active applications ahead of closed ones by most recent stage change (newest first),
+and counts how many of the 5 active slots are in use (FR-UC05.1, FR-UC05.8). Filtering to active or
+closed applications (extension 2b, FR-UC05.7) happens on the returned list in the frontend.
+`viewApplication` (CO-05.2) loads one application with its posting, stage history, offer and
+interviews (`ApplicationRepository.withInterviews`), checks ownership, and turns the entity into an
+`ApplicationDetailResponse` that omits recruiter-only fields (`Interview.outcome`, `Interview.notes`,
+`Interview.interviewers`, and `StatusHistoryEntry.recruiter` / `note`; BR-12, A12, NFR-UC05.4) while
+computing the allowed actions for the current stage (`Application.availableActions`; FR-UC05.5).
+Asking for another applicant's application logs a warning and throws `ApplicationNotFoundException`
+(`404`, extension \*a, FR-UC05.6, NFR-UC05.2), revealing nothing.
+
+```mermaid
+sequenceDiagram
+    actor AP as Applicant
+    participant AAC as ApplicantApplications<br/>Controller
+    participant AS as Application<br/>Service
+    participant APR as Applicant<br/>Repository
+    participant AR as Application<br/>Repository
+
+    Note over AP,AR: CO-05.1 viewApplications (steps 1–2)
+    AP->>AAC: GET /api/applicant/applications<br/>(Bearer token)
+    AAC->>AS: viewApplications(applicantEmail)
+    AS->>APR: findByEmailIgnoreCase(applicantEmail)
+    APR-->>AS: Applicant
+    AS->>AR: findByApplicant(applicant)
+    AR-->>AS: List<Application>
+    AS->>AS: sort active first by lastStageChangeDate desc,<br/>count active applications
+    AS-->>AAC: ApplicantApplications(sorted, activeCount)
+    AAC-->>AP: 200 ApplicantApplicationsResponse<br/>{applications, activeApplicationCount, applicationLimit}
+
+    Note over AP,AR: CO-05.2 viewApplication (steps 3–5, ext. *a, 4a–4c, 5a–5b)
+    AP->>AAC: GET /api/applicant/applications/{applicationId}<br/>(Bearer token)
+    AAC->>AS: viewApplication(applicationId, applicantEmail)
+    AS->>APR: findByEmailIgnoreCase(applicantEmail)
+    APR-->>AS: Applicant
+    AS->>AR: findWithDetailsByApplicationId(applicationId)
+    alt not found or belongs to another applicant (ext. *a, BR-15)
+        AR-->>AS: empty or different applicant
+        Note over AS: logs warning when non-owner<br/>requests application
+        AS-->>AAC: ApplicationNotFoundException
+        AAC-->>AP: 404 Not Found (no details revealed)
+    else owned by applicant
+        AR-->>AS: Application
+        AS->>AR: withInterviews(application)
+        AR-->>AS: Application (interviews initialized)
+        AS-->>AAC: Application
+        AAC->>AAC: ApplicationDetailResponse.from(app, now)<br/>(omits outcome, notes, interviewers and recruiter note)
+        AAC-->>AP: 200 ApplicationDetailResponse
+    end
+```
+
+**Figure 11: SD-24 Track application status (UC-05)**
+
+### UC-06 Withdraw Application
+
+Withdrawal uses two operations on `ApplicantApplicationsController`: `requestWithdrawal` (CO-06.1,
+read-only) returns the posting title, organization, current stage, the final-withdrawal / no-reapply
+warning (A5), and the standard reason list (FR-UC06.2); `withdrawApplication` (CO-06.2) locks the
+application row (`ApplicationRepository.findByIdForUpdate`), re-verifies ownership and that the stage
+is still `APPLIED`, `SCREENING` or `INTERVIEW` (`Application.isWithdrawable`, FR-UC06.1, FR-UC06.4),
+moves the application to `WITHDRAWN`, stamps `withdrawnAt`, appends a `StatusHistoryEntry` with the
+optional normalized reason (FR-UC06.5), flushes the change, and recounts active applications so the
+freed slot is returned in the confirmation (FR-UC06.6, NFR-UC06.1). The application row stays in the
+database for audit and continues to block reapplying to the same posting (FR-UC06.9, A5). Recruiter
+and applicant notifications (step 6, extension 6a, FR-UC06.7, FR-UC06.8) are shown as designed and
+are not wired into `ApplicationService.withdrawApplication` yet.
+
+```mermaid
+sequenceDiagram
+    actor AP as Applicant
+    participant AAC as ApplicantApplications<br/>Controller
+    participant AS as Application<br/>Service
+    participant APR as Applicant<br/>Repository
+    participant AR as Application<br/>Repository
+    participant NS as NotificationService<br/>(designed)
+
+    Note over AP,AR: CO-06.1 requestWithdrawal (steps 1–2)
+    AP->>AAC: GET /api/applicant/applications/{applicationId}/withdrawal
+    AAC->>AS: requestWithdrawal(applicationId, applicantEmail)
+    AS->>APR: findByEmailIgnoreCase(applicantEmail)
+    APR-->>AS: Applicant
+    AS->>AR: findWithDetailsByApplicationId(applicationId)
+    AR-->>AS: Application (ownership checked)
+    AS->>AS: requireWithdrawable(application)
+    alt Offer or terminal stage (ext. 4a, 4b)
+        AS-->>AAC: ApplicationActionRefusedException(stage, message)
+        AAC-->>AP: 409 ActionRefusalResponse {currentStage, message}
+    else Applied, Screening or Interview
+        AS-->>AAC: WithdrawalPrompt(application, WARNING, REASONS)
+        AAC-->>AP: 200 WithdrawalPromptResponse
+    end
+
+    Note over AP,NS: CO-06.2 withdrawApplication (steps 3–7, ext. 3a cancels before request)
+    AP->>AAC: POST /api/applicant/applications/{applicationId}/withdraw<br/>{reason}
+    AAC->>AS: withdrawApplication(applicationId, applicantEmail, reason)
+    AS->>APR: findByEmailIgnoreCase(applicantEmail)
+    APR-->>AS: Applicant
+    AS->>AR: findByIdForUpdate(applicationId)
+    AR-->>AS: Application (locked, ownership checked)
+    AS->>AS: requireWithdrawable(application)
+    alt Offer or terminal stage (ext. 4a, 4b)
+        AS-->>AAC: ApplicationActionRefusedException(stage, message)
+        AAC-->>AP: 409 ActionRefusalResponse, nothing changed
+    else eligible active stage
+        AS->>AS: setStatus(WITHDRAWN), setWithdrawnAt(now),<br/>append StatusHistoryEntry(WITHDRAWN, date, reason, now)
+        AS->>AR: saveAndFlush(application)
+        AS->>AR: withInterviews(application)
+        AS->>AR: countActiveByApplicant(applicant)
+        AR-->>AS: activeCount
+        Note over AS,NS: Step 6 / ext. 6a (designed, not built yet): notify recruiters and applicant
+        AS-->>AAC: WithdrawnApplication(application, activeCount)
+        AAC-->>AP: 200 WithdrawalResponse {application, activeApplicationCount}
+    end
+```
+
+**Figure 12: SD-25 Withdraw an application (UC-06)**
+
+### UC-07 Respond to Job Offer
+
+Offer responses use four operations on `ApplicantApplicationsController`: `viewOffer` (CO-07.1,
+read-only), `downloadOfferLetter` (FR-UC07.12, through `OfferLetterService.forApplicant`),
+`acceptOffer` (CO-07.2), and `declineOffer` (CO-07.3). Both response endpoints require
+`expectedRevision` in the request body (`400` if omitted) so stale clicks after a recruiter revises
+an offer are caught and answered with `409 OFFER_REVISED` carrying the updated terms (extension 6b,
+FR-UC07.11). To guarantee a posting never exceeds its `numberOfOpenings` under concurrent
+acceptances (FR-UC07.10, NFR-UC07.1, A2), `acceptOffer` looks up the posting ID first and acquires a
+pessimistic write lock on the `JobPosting` (`JobPostingRepository.findByIdForUpdate`) before locking
+the `Application` (`ApplicationRepository.findByIdForUpdate`), preventing lock-order deadlocks. After
+checking that the offer is still `PENDING`, the posting is not `CLOSED`, the response deadline has
+not passed in the organization's time zone (`Offer.isExpired`, extension 6a, FR-UC07.6), and hires are
+still below `numberOfOpenings`, `acceptOffer` moves the application to `HIRED` and marks the offer
+`ACCEPTED`. When `alreadyHired + 1 >= numberOfOpenings` (extension 6c, FR-UC07.7),
+`closeFilledPosting` locks the remaining active applications by ascending ID
+(`findByJobPostingAndApplicationStatusInForUpdate`), closes the posting with reason `"Filled"`,
+rejects every remaining active application with reason `"Posting closed"` (A3), and sets any other
+pending offers on that posting to `RESCINDED`. `declineOffer` (extension 3a, FR-UC07.5) moves the
+application to `OFFER_DECLINED` with the optional reason, marks the offer `DECLINED`, leaves the
+posting open, and returns the updated active slot count. Recruiter/applicant offer-response
+notifications and rejection notices on posting closure (step 7, ext. 6c notices, ext. 7a,
+FR-UC07.8, FR-UC07.9) are shown as designed and are not wired into `ApplicationService` yet.
+
+```mermaid
+sequenceDiagram
+    actor AP as Applicant
+    participant AAC as ApplicantApplications<br/>Controller
+    participant AS as Application<br/>Service
+    participant OLS as OfferLetter<br/>Service
+    participant APR as Applicant<br/>Repository
+    participant JR as JobPosting<br/>Repository
+    participant AR as Application<br/>Repository
+    participant OLR as OfferLetter<br/>Repository
+    participant NS as NotificationService<br/>(designed)
+
+    Note over AP,AR: CO-07.1 viewOffer (steps 1–2)
+    AP->>AAC: GET /api/applicant/applications/{applicationId}/offer
+    AAC->>AS: viewOffer(applicationId, applicantEmail)
+    AS->>APR: findByEmailIgnoreCase(applicantEmail)
+    AS->>AR: findWithDetailsByApplicationId(applicationId)
+    AR-->>AS: Application (ownership and Offer stage checked)
+    AS-->>AAC: Application
+    AAC-->>AP: 200 OfferDetailResponse
+
+    Note over AP,OLR: FR-UC07.12 downloadOfferLetter (step 2, variation 2a)
+    AP->>AAC: GET /api/applicant/applications/{applicationId}/offer/letter
+    AAC->>OLS: forApplicant(applicantEmail, applicationId)
+    OLS->>AR: findById(applicationId)
+    OLS->>OLR: findByOfferOfferId(offerId)
+    OLR-->>OLS: OfferLetter
+    OLS-->>AAC: OfferLetter
+    AAC-->>AP: 200 application/pdf (attachment) or 404 Not Found
+
+    Note over AP,NS: CO-07.2 acceptOffer (steps 3–8, ext. 6a, 6b, 6c, FR-UC07.10)
+    AP->>AAC: POST /api/applicant/applications/{applicationId}/offer/accept<br/>{expectedRevision}
+    AAC->>AS: acceptOffer(applicationId, applicantEmail, expectedRevision)
+    AS->>APR: findByEmailIgnoreCase(applicantEmail)
+    AS->>AR: findJobPostIdByApplicationId(applicationId)
+    AR-->>AS: jobPostId
+    AS->>JR: findByIdForUpdate(jobPostId)
+    JR-->>AS: JobPosting (locked)
+    AS->>AR: findByIdForUpdate(applicationId)
+    AR-->>AS: Application (locked, ownership checked)
+    AS->>AS: requireRespondableOffer(app, now, expectedRevision)
+    alt offer revised (ext. 6b)
+        AS-->>AAC: OfferRevisedException(offer)
+        AAC-->>AP: 409 OfferRevisedResponse {code: OFFER_REVISED, offer}
+    else expired, closed, rescinded or openings full (ext. 6a)
+        AS-->>AAC: ApplicationActionRefusedException(stage, message)
+        AAC-->>AP: 409 ActionRefusalResponse, nothing changed
+    else open offer and slot available
+        AS->>AR: countByJobPostingAndApplicationStatus(posting, HIRED)
+        AR-->>AS: alreadyHired
+        AS->>AS: setStatus(HIRED), offer.setStatus(ACCEPTED),<br/>append StatusHistoryEntry(HIRED, date, now)
+        AS->>AR: saveAndFlush(application)
+        opt alreadyHired + 1 >= posting.numberOfOpenings (ext. 6c)
+            AS->>AR: findByJobPostingAndApplicationStatusInForUpdate(posting, ACTIVE)
+            AR-->>AS: remainingActive (locked by ascending id)
+            AS->>JR: save(posting: CLOSED, "Filled", closedAt)
+            AS->>AR: reject each ("Posting closed"), rescind pending offers, flush()
+        end
+        AS->>AR: withInterviews(application)
+        AS->>AR: countActiveByApplicant(applicant)
+        AR-->>AS: activeCount
+        Note over AS,NS: Step 7 / ext. 6c, 7a (designed, not built yet): notify recruiters and applicants
+        AS-->>AAC: OfferResponseResult(application, activeCount, now)
+        AAC-->>AP: 200 OfferResponsePayload {application, activeApplicationCount}
+    end
+
+    Note over AP,NS: CO-07.3 declineOffer (ext. 3a, checks same 6a/6b guards, posting stays open)
+    AP->>AAC: POST /api/applicant/applications/{applicationId}/offer/decline<br/>{reason, expectedRevision}
+    AAC->>AS: declineOffer(applicationId, applicantEmail, reason, expectedRevision)
+    AS->>AR: findByIdForUpdate(applicationId)
+    AS->>AS: requireRespondableOffer(app, now, expectedRevision),<br/>setStatus(OFFER_DECLINED), offer.setStatus(DECLINED)
+    AS->>AR: saveAndFlush(application), countActiveByApplicant(applicant)
+    AS-->>AAC: OfferResponseResult(application, activeCount, now)
+    AAC-->>AP: 200 OfferResponsePayload {application, activeApplicationCount}
+```
+
+**Figure 13: SD-26 Respond to a job offer (UC-07)**
+
+### Applicant Help Assistant (ADR-0016)
+
+The read-only applicant help assistant is exposed at `POST /api/applicant/assistant/chat`
+(`ROLE_APPLICANT`, ADR-0010) and executes inside `@Transactional(readOnly = true)` so it never writes
+database state. `ApplicantAssistantService.chat` rejects blank messages (`400`,
+`AssistantRefusedException`), loads the logged-in Applicant, calls
+`ApplicationService.viewApplications`, and initializes interviews through
+`ApplicationRepository.withInterviews` without ever reading recruiter-only fields (`Interview.outcome`,
+`Interview.notes`; A12, BR-15). When `GeminiChatClient` is configured (`GEMINI_API_KEY`), it builds a
+grounded system instruction from those allowed fields and calls Gemini (`mode="gemini"`); when no key
+is configured or Gemini returns empty, it falls back automatically to deterministic CareerBridge
+guidance (`mode="guided"`) and returns direct navigation links so applicants always perform state
+changes through the standard confirmation dialogs of UC-06 and UC-07.
+
+```mermaid
+sequenceDiagram
+    actor AP as Applicant
+    participant ASC as ApplicantAssistant<br/>Controller
+    participant AAS as ApplicantAssistant<br/>Service
+    participant APR as Applicant<br/>Repository
+    participant AS as Application<br/>Service
+    participant AR as Application<br/>Repository
+    participant GC as GeminiChatClient
+
+    AP->>ASC: POST /api/applicant/assistant/chat<br/>{message, history}
+    ASC->>AAS: chat(applicantEmail, message, history)
+    alt blank message
+        AAS-->>ASC: AssistantRefusedException
+        ASC-->>AP: 400 "Enter a question for the assistant."
+    else non-empty message
+        AAS->>APR: findByEmailIgnoreCase(applicantEmail)
+        APR-->>AAS: Applicant
+        AAS->>AS: viewApplications(applicantEmail)
+        AS-->>AAS: ApplicantApplications
+        loop each application
+            AAS->>AR: withInterviews(application)
+        end
+        AAS->>AAS: sanitizeHistory(history),<br/>suggestedLinks(applicant, applications, now)
+        AAS->>GC: isConfigured()
+        alt Gemini configured and answers
+            GC-->>AAS: true
+            AAS->>AAS: buildSystemInstruction (omits outcome and notes, A12)
+            AAS->>GC: generateReply(systemInstruction, history, message)
+            GC-->>AAS: Optional<String> (present)
+            AAS-->>ASC: AssistantReply(reply, "gemini", links)
+        else not configured or Gemini unavailable
+            AAS->>AAS: builtInReply(applicant, applications, message, now)
+            AAS-->>ASC: AssistantReply(reply, "guided", links)
+        end
+        ASC-->>AP: 200 AssistantChatResponse {reply, mode, links}
+    end
+```
+
+**Figure 14: SD-27 Applicant help assistant (ADR-0016)**
+
 ### UC-08 Register Recruiter and Organization
 
 Registration creates the Recruiter as Pending Approval, the Organization as Pending Approval unless
@@ -520,7 +799,7 @@ sequenceDiagram
     end
 ```
 
-**Figure 11: SD-12 Register a recruiter and organization (UC-08)**
+**Figure 15: SD-12 Register a recruiter and organization (UC-08)**
 
 ```mermaid
 sequenceDiagram
@@ -551,7 +830,7 @@ sequenceDiagram
     end
 ```
 
-**Figure 12: SD-13 Verify a recruiter's email (UC-08)**
+**Figure 16: SD-13 Verify a recruiter's email (UC-08)**
 
 ### UC-09 Join Additional Organization
 
@@ -607,7 +886,7 @@ sequenceDiagram
     end
 ```
 
-**Figure 13: SD-14 Ask to join another organization (UC-09)**
+**Figure 17: SD-14 Ask to join another organization (UC-09)**
 
 ### UC-10 Approve Recruiter/Organization Request
 
@@ -658,7 +937,7 @@ sequenceDiagram
     end
 ```
 
-**Figure 14: SD-15 Approve a recruiter or organization request (UC-10)**
+**Figure 18: SD-15 Approve a recruiter or organization request (UC-10)**
 
 ### UC-11 Create Job Posting
 
@@ -710,7 +989,7 @@ sequenceDiagram
     end
 ```
 
-**Figure 15: SD-4 Create a job posting (UC-11)**
+**Figure 19: SD-4 Create a job posting (UC-11)**
 
 ```mermaid
 sequenceDiagram
@@ -757,7 +1036,7 @@ sequenceDiagram
     end
 ```
 
-**Figure 16: SD-5 Submit a posting for approval (UC-11)**
+**Figure 20: SD-5 Submit a posting for approval (UC-11)**
 
 A Draft or a Returned posting can be opened and changed before it is submitted (SD-5b, CO-11.2,
 extensions 3b and 6a). Only the Recruiter who created it can do this, and only while it is a Draft
@@ -807,7 +1086,7 @@ sequenceDiagram
     end
 ```
 
-**Figure 17: SD-5b Reopen and change a posting (UC-11 extensions 3b, 6a)**
+**Figure 21: SD-5b Reopen and change a posting (UC-11 extensions 3b, 6a)**
 
 ### UC-12 Approve Job Posting
 
@@ -835,7 +1114,7 @@ sequenceDiagram
     AC-->>A: 200 List<PostingResponse> (empty: ext. 2a)
 ```
 
-**Figure 18: SD-6 Open the posting approval queue (UC-12)**
+**Figure 22: SD-6 Open the posting approval queue (UC-12)**
 
 ```mermaid
 sequenceDiagram
@@ -884,7 +1163,7 @@ sequenceDiagram
     AC-->>A: 200, PostingResponse with its new status
 ```
 
-**Figure 19: SD-7 Approve, return or reject a posting (UC-12)**
+**Figure 23: SD-7 Approve, return or reject a posting (UC-12)**
 
 ### UC-13 Expire Job Posting
 
@@ -937,7 +1216,7 @@ sequenceDiagram
     ES-->>SC: number of postings closed
 ```
 
-**Figure 20: SD-11 Expire job postings (UC-13)**
+**Figure 24: SD-11 Expire job postings (UC-13)**
 
 The Recruiter who created a Published posting can also close it before its deadline (SD-11b,
 extension \*a, CO-13.2). The posting is closed with the reason Closed by recruiter, and existing
@@ -983,7 +1262,7 @@ sequenceDiagram
     end
 ```
 
-**Figure 21: SD-11b Recruiter closes a posting (UC-13 extension \*a)**
+**Figure 25: SD-11b Recruiter closes a posting (UC-13 extension \*a)**
 
 ### UC-14 Screen Applications
 
@@ -1060,7 +1339,7 @@ sequenceDiagram
     AC-->>R: 200 ApplicationReviewResponse
 ```
 
-**Figure 22: SD-16 Open the postings, a posting's applicants and an application (UC-14 steps 1–4, CO-14.1)**
+**Figure 26: SD-16 Open the postings, a posting's applicants and an application (UC-14 steps 1–4, CO-14.1)**
 
 **SD-17.** The request names the stage the recruiter saw (fromStage); without it the controller
 answers 400, so a replayed request cannot move an application twice. The pipeline is fixed: Applied
@@ -1128,7 +1407,7 @@ sequenceDiagram
     AC-->>R: 200 AdvanceApplicationsResponse
 ```
 
-**Figure 23: SD-17 Advance an application, or several together (UC-14 steps 5–7, extension 5d, CO-14.2)**
+**Figure 27: SD-17 Advance an application, or several together (UC-14 steps 5–7, extension 5d, CO-14.2)**
 
 **SD-18.** A rejection is final (A8) and frees the applicant's slot (BR-4). It is refused for an
 application that is no longer active, or not at the stage the recruiter saw (6a). The reason must be
@@ -1175,7 +1454,7 @@ sequenceDiagram
     AC-->>R: 200 ApplicationReviewResponse (Rejected)
 ```
 
-**Figure 24: SD-18 Reject an application (UC-14 extension 5a, CO-14.3)**
+**Figure 28: SD-18 Reject an application (UC-14 extension 5a, CO-14.3)**
 
 **SD-19.** At the Interview stage the recruiter records a round already arranged with the applicant,
 two at most (A13), and later its outcome (5c). The applicant is told when and where a new round is,
@@ -1254,7 +1533,7 @@ sequenceDiagram
     AC-->>R: 200 ApplicationReviewResponse
 ```
 
-**Figure 25: SD-19 Record an interview and its outcome (UC-14 extension 5c, CO-14.4)**
+**Figure 29: SD-19 Record an interview and its outcome (UC-14 extension 5c, CO-14.4)**
 
 **SD-20.** CO-14.5 switchOrganization is realized by `RecruiterOrganization.switchTo`. The organization
 named must be one of the Recruiter's Active memberships; otherwise it is answered 404, whether it
@@ -1287,7 +1566,7 @@ sequenceDiagram
     OC-->>R: 200 ActingOrganizationResponse
 ```
 
-**Figure 26: SD-20 Switch the organization the recruiter acts for (UC-14 extension 2a, CO-14.5)**
+**Figure 30: SD-20 Switch the organization the recruiter acts for (UC-14 extension 2a, CO-14.5)**
 
 There is no mail service yet, so each Notification stays Pending and the log shows what would be
 sent (extension 7a).
@@ -1350,7 +1629,7 @@ sequenceDiagram
     OC-->>R: 200 OfferStartResponse
 ```
 
-**Figure 27: SD-21 Open the offer form (UC-15 steps 1–2)**
+**Figure 31: SD-21 Open the offer form (UC-15 steps 1–2)**
 
 **SD-22.** The request carries the terms as JSON, or as a multipart form with the terms as one part
 and the PDF letter as another (FR-UC15.7). The service locks the posting before the application, in
@@ -1428,7 +1707,7 @@ sequenceDiagram
     OC-->>R: 200 OfferedApplicationResponse (stage Offer, the terms, the letter)
 ```
 
-**Figure 28: SD-22 Extend an offer (UC-15, CO-15.1)**
+**Figure 32: SD-22 Extend an offer (UC-15, CO-15.1)**
 
 **SD-23.** A revision is a PUT to the same address with the terms, the expectedRevision the form was
 opened at and, as a multipart form, a new letter or `removeLetter=true`. Asking for both is a 400
@@ -1482,7 +1761,7 @@ sequenceDiagram
     OC-->>R: 200 OfferedApplicationResponse (new revision)
 ```
 
-**Figure 29: SD-23 Revise an unanswered offer (UC-15 extension 1b, CO-15.2)**
+**Figure 33: SD-23 Revise an unanswered offer (UC-15 extension 1b, CO-15.2)**
 
 The recruiter downloads the current letter with `GET .../offer/letter`
 (`RecruiterOfferLetterController.downloadOfferLetter`, `OfferLetterService.forRecruiter`): a query
@@ -1547,10 +1826,14 @@ enum `DocumentFormat` that `ApplicantProfileService` and `RecruiterOfferService`
 | SD-21 | `RecruiterOfferController.startOffer`; `OfferStartResponse.from`, `ActionRefusalResponse.from` | `RecruiterOfferService.startOffer`; `RecruiterOrganization.activeOrganizationOf`; `AuditLog.refused` | `ApplicationRepository.findWithDetailsByApplicationId`, `withInterviews`, `countByJobPostingAndApplicationStatus` |
 | SD-22 | `RecruiterOfferController.extendOffer`, `extendOfferWithLetter`; `OfferedApplicationResponse.from` | `RecruiterOfferService.extendOffer`; `RecruiterOrganization.activeOrganizationOf`; `StatusHistoryEntry.advancedBy`; `AuditLog.done`, `refused`; `NotificationService.notify` | `ApplicationRepository.findJobPostIdByApplicationId`, `findByIdForUpdate`, `countByJobPostingAndApplicationStatus`, `flush`, `withHistoryRecruiters`, `withInterviews`; `JobPostingRepository.findByIdForUpdate`; `RecruiterRepository.findByEmailIgnoreCase`; `OfferLetterRepository.save` |
 | SD-23 | `RecruiterOfferController.reviseOffer`, `reviseOfferWithLetter`; `OfferedApplicationResponse.from` | `RecruiterOfferService.reviseOffer`; `RecruiterOrganization.activeOrganizationOf`; `StatusHistoryEntry.advancedBy`; `AuditLog.done`, `refused`; `NotificationService.notify` | `ApplicationRepository.findJobPostIdByApplicationId`, `findByIdForUpdate`, `withHistoryRecruiters`, `withInterviews`; `JobPostingRepository.findByIdForUpdate`; `RecruiterRepository.findByEmailIgnoreCase`; `OfferLetterRepository.findByOfferOfferId`, `delete`, `flush`, `save` |
+| SD-24 | `ApplicantApplicationsController.viewApplications`, `viewApplication`; `ApplicantApplicationsResponse.from`, `ApplicationDetailResponse.from` | `ApplicationService.viewApplications`, `viewApplication`; `Application.availableActions` | `ApplicantRepository.findByEmailIgnoreCase`; `ApplicationRepository.findByApplicant`, `findWithDetailsByApplicationId`, `withInterviews` |
+| SD-25 | `ApplicantApplicationsController.requestWithdrawal`, `withdrawApplication`; `WithdrawalPromptResponse.from`, `WithdrawalResponse.from`, `ActionRefusalResponse.from` | `ApplicationService.requestWithdrawal`, `withdrawApplication`; `Application.isWithdrawable` | `ApplicantRepository.findByEmailIgnoreCase`; `ApplicationRepository.findWithDetailsByApplicationId`, `findByIdForUpdate`, `saveAndFlush`, `withInterviews`, `countActiveByApplicant` |
+| SD-26 | `ApplicantApplicationsController.viewOffer`, `downloadOfferLetter`, `acceptOffer`, `declineOffer`; `OfferDetailResponse.from`, `OfferResponsePayload.from`, `OfferRevisedResponse.from`, `ActionRefusalResponse.from` | `ApplicationService.viewOffer`, `acceptOffer`, `declineOffer`; `OfferLetterService.forApplicant`; `Offer.isExpired` | `ApplicantRepository.findByEmailIgnoreCase`; `JobPostingRepository.findByIdForUpdate`, `save`; `ApplicationRepository.findById`, `findWithDetailsByApplicationId`, `findJobPostIdByApplicationId`, `findByIdForUpdate`, `countByJobPostingAndApplicationStatus`, `findByJobPostingAndApplicationStatusInForUpdate`, `save`, `saveAndFlush`, `flush`, `withInterviews`, `countActiveByApplicant`; `OfferLetterRepository.findByOfferOfferId` |
+| SD-27 | `ApplicantAssistantController.chat`; `AssistantChatResponse.from` | `ApplicantAssistantService.chat`; `ApplicationService.viewApplications`; `GeminiChatClient.isConfigured`, `generateReply` | `ApplicantRepository.findByEmailIgnoreCase`; `ApplicationRepository.withInterviews` |
 
 ### 7.2 Job-posting side: UC-11, UC-12 and UC-13
 
-Figure 30 shows creating, changing and submitting a posting, and the Administrator's decisions
+Figure 34 shows creating, changing and submitting a posting, and the Administrator's decisions
 (SD-4 to SD-7, SD-5b). `RecruiterOrganization` checks that the recruiter is an active member of the
 posting's organization.
 
@@ -1682,9 +1965,9 @@ classDiagram
     Organization "1" -- "*" JobPosting : organization
 ```
 
-**Figure 30: DCD, create and approve a job posting (UC-11, UC-12)**
+**Figure 34: DCD, create and approve a job posting (UC-11, UC-12)**
 
-Figure 31 shows how a posting closes: the expiry job (SD-11), whose three classes keep one failing
+Figure 35 shows how a posting closes: the expiry job (SD-11), whose three classes keep one failing
 posting from undoing the others, and the recruiter closing it early (SD-11b).
 
 ```mermaid
@@ -1778,11 +2061,11 @@ classDiagram
     JobPosting --> PostStatus
 ```
 
-**Figure 31: DCD, expire and close a job posting (UC-13)**
+**Figure 35: DCD, expire and close a job posting (UC-13)**
 
 ### 7.3 Search, registration, profile and log-in: UC-01, UC-02, UC-03, Log In
 
-Figure 32 shows the search of open postings (SD-1) and the applicant's profile and resume (SD-9,
+Figure 36 shows the search of open postings (SD-1) and the applicant's profile and resume (SD-9,
 SD-10).
 
 ```mermaid
@@ -1893,9 +2176,9 @@ classDiagram
     Applicant "1" -- "0..1" Resume : resume
 ```
 
-**Figure 32: DCD, search job postings and update the applicant profile (UC-01, UC-03)**
+**Figure 36: DCD, search job postings and update the applicant profile (UC-01, UC-03)**
 
-Figure 33 shows registration as an applicant (SD-8) and Log In, with the three kinds of User.
+Figure 37 shows registration as an applicant (SD-8) and Log In, with the three kinds of User.
 `PasswordEncoder` is Spring Security's interface. Log In reads a recruiter's memberships to say why
 they cannot act yet.
 
@@ -2022,9 +2305,9 @@ classDiagram
     User --> AccountStatus
 ```
 
-**Figure 33: DCD, register as applicant and log in (UC-02, Log In)**
+**Figure 37: DCD, register as applicant and log in (UC-02, Log In)**
 
-Figure 34 shows the password reset and the Administrator's list of users, where a recruiter's account
+Figure 38 shows the password reset and the Administrator's list of users, where a recruiter's account
 can be deactivated and reactivated.
 
 ```mermaid
@@ -2140,12 +2423,12 @@ classDiagram
     Notification "*" -- "1" User : recipient
 ```
 
-**Figure 34: DCD, password reset and the Administrator’s users**
+**Figure 38: DCD, password reset and the Administrator’s users**
 
 ### 7.4 Applications: UC-04 to UC-07
 
-Figure 35 shows applying (SD-3), tracking and withdrawing applications, and answering an offer.
-`Interview` and `Offer` are created in 7.6.
+Figure 39 shows applying (SD-3), tracking (SD-24), withdrawing (SD-25) and answering an offer
+(SD-26). `Interview` and `Offer` are created in 7.6.
 
 ```mermaid
 %%{init: {"fontSize": 18, "class": {"padding": 8}, "state": {"nodeSpacing": 30, "rankSpacing": 50}}}%%
@@ -2328,10 +2611,10 @@ classDiagram
     Offer --> OfferStatus
 ```
 
-**Figure 35: DCD, applications (UC-04 to UC-07)**
+**Figure 39: DCD, applications (UC-04 to UC-07)**
 
-Figure 36 shows the applicant's help assistant, which answers from the applicant's own applications,
-through the Gemini service when it is configured.
+Figure 40 shows the applicant's help assistant (SD-27), which answers from the applicant's own
+applications, through the Gemini service when it is configured.
 
 ```mermaid
 %%{init: {"fontSize": 18, "class": {"padding": 8}, "state": {"nodeSpacing": 30, "rankSpacing": 75}}}%%
@@ -2395,12 +2678,12 @@ classDiagram
     Applicant "1" -- "*" Application : applicant
 ```
 
-**Figure 36: DCD, the applicant’s help assistant**
+**Figure 40: DCD, the applicant’s help assistant**
 
 ### 7.5 Recruiters and organizations: UC-08 to UC-10
 
-Figure 37 shows recruiter registration and email verification (SD-12, SD-13). `AccountRules` of
-Figure 33 checks the fields here and in Figures 34, 38 and 39, and `PasswordEncoder` of Figure 33
+Figure 41 shows recruiter registration and email verification (SD-12, SD-13). `AccountRules` of
+Figure 37 checks the fields here and in Figures 34, 38 and 39, and `PasswordEncoder` of Figure 37
 hashes the password.
 
 ```mermaid
@@ -2536,9 +2819,9 @@ classDiagram
     Organization --> OrganizationStatus
 ```
 
-**Figure 37: DCD, register recruiter and organization (UC-08)**
+**Figure 41: DCD, register recruiter and organization (UC-08)**
 
-Figure 38 shows asking to join another organization (SD-14).
+Figure 42 shows asking to join another organization (SD-14).
 
 ```mermaid
 %%{init: {"fontSize": 18, "class": {"padding": 8}, "state": {"nodeSpacing": 30, "rankSpacing": 75}}}%%
@@ -2640,9 +2923,9 @@ classDiagram
     OrganizationMembership "*" -- "1" Organization : organization
 ```
 
-**Figure 38: DCD, join additional organization (UC-09)**
+**Figure 42: DCD, join additional organization (UC-09)**
 
-Figure 39 shows the Administrator's decision on a request (SD-15) and the notification it sends.
+Figure 43 shows the Administrator's decision on a request (SD-15) and the notification it sends.
 
 ```mermaid
 %%{init: {"fontSize": 18, "class": {"padding": 8}, "state": {"nodeSpacing": 30, "rankSpacing": 50}}}%%
@@ -2789,11 +3072,11 @@ classDiagram
     Notification --> NotificationType
 ```
 
-**Figure 39: DCD, approve recruiter or organization request (UC-10)**
+**Figure 43: DCD, approve recruiter or organization request (UC-10)**
 
 ### 7.6 Screening and offers: UC-14 and UC-15
 
-Figure 40 shows the recruiter's list of their organization's postings and the switch to another
+Figure 44 shows the recruiter's list of their organization's postings and the switch to another
 organization the recruiter acts for (UC-14 extension 2a).
 
 ```mermaid
@@ -2911,11 +3194,11 @@ classDiagram
     Recruiter "*" -- "0..1" Organization : actingOrganization
 ```
 
-**Figure 40: DCD, open the organization’s postings (UC-14)**
+**Figure 44: DCD, open the organization’s postings (UC-14)**
 
-Figure 41 shows reviewing, advancing and rejecting an application and recording interviews.
+Figure 45 shows reviewing, advancing and rejecting an application and recording interviews.
 `BatchAdvance` advances several applications, each in its own transaction.
-`NotificationService` is drawn with its repository in Figure 39.
+`NotificationService` is drawn with its repository in Figure 43.
 
 ```mermaid
 %%{init: {"fontSize": 18, "class": {"padding": 8}, "state": {"nodeSpacing": 40, "rankSpacing": 50}}}%%
@@ -3070,9 +3353,9 @@ classDiagram
     Interview --> InterviewOutcome
 ```
 
-**Figure 41: DCD, screen applications (UC-14)**
+**Figure 45: DCD, screen applications (UC-14)**
 
-Figure 42 shows extending and revising an offer.
+Figure 46 shows extending and revising an offer.
 
 ```mermaid
 %%{init: {"fontSize": 18, "class": {"padding": 8}, "state": {"nodeSpacing": 30, "rankSpacing": 75}}}%%
@@ -3220,9 +3503,9 @@ classDiagram
     StatusHistoryEntry "*" -- "0..1" Recruiter : recruiter
 ```
 
-**Figure 42: DCD, extend an offer (UC-15)**
+**Figure 46: DCD, extend an offer (UC-15)**
 
-Figure 43 shows the audit log both use cases write to.
+Figure 47 shows the audit log both use cases write to.
 
 ```mermaid
 %%{init: {"fontSize": 18, "class": {"padding": 8}, "state": {"nodeSpacing": 30, "rankSpacing": 60}}}%%
@@ -3315,4 +3598,4 @@ classDiagram
     AuditEntry --> AuditOutcome
 ```
 
-**Figure 43: DCD, the audit log (UC-14, UC-15)**
+**Figure 47: DCD, the audit log (UC-14, UC-15)**

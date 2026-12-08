@@ -59,18 +59,18 @@ what the application is and links the team website.
    select **Save new password**. The old password no longer works.
 4. A link works once, for 30 minutes. A link that no longer works offers **Ask for a new link**.
 
-![Figure 44: Reset link sent](../demo/screenshots/F5c-link-sent.jpg)
+![Figure 48: Reset link sent](../demo/screenshots/F5c-link-sent.jpg)
 
-**Figure 44: Reset link sent**
+**Figure 48: Reset link sent**
 
 ### 12.2 Visitor
 
 **Key features:** search the open postings of every organization, read a posting, register as an
 applicant, register as a recruiter with an organization.
 
-![Figure 45: Front page](../demo/screenshots/00-start.jpg)
+![Figure 49: Front page](../demo/screenshots/00-start.jpg)
 
-**Figure 45: Front page**
+**Figure 49: Front page**
 
 **Workflow: find a job.**
 
@@ -85,9 +85,9 @@ applicant, register as a recruiter with an organization.
 4. To apply, select **Log in to apply**, or **Register as an applicant** under it. Afterwards you
    come back to the same posting.
 
-![Figure 46: Job search with filters](user-manual/search.jpg)
+![Figure 50: Job search with filters](user-manual/search.jpg)
 
-**Figure 46: Job search with filters**
+**Figure 50: Job search with filters**
 
 **Workflow: register as an applicant.**
 
@@ -97,9 +97,9 @@ applicant, register as a recruiter with an organization.
    reason; if the email is already used, the form offers **Log in instead**.
 3. You are logged in at once and land on **Profile and resume**, or on the posting you came from.
 
-![Figure 47: Applicant registration](../demo/screenshots/A1a-register-form.jpg)
+![Figure 51: Applicant registration](../demo/screenshots/A1a-register-form.jpg)
 
-**Figure 47: Applicant registration**
+**Figure 51: Applicant registration**
 
 **Workflow: register as a recruiter and organization.**
 
@@ -115,9 +115,9 @@ applicant, register as a recruiter with an organization.
 4. The administrator decides on the request (12.5). Until then, logging in only tells you that it is
    under review.
 
-![Figure 48: Recruiter registration](../demo/screenshots/F6a-recruiter-register.jpg)
+![Figure 52: Recruiter registration](../demo/screenshots/F6a-recruiter-register.jpg)
 
-**Figure 48: Recruiter registration**
+**Figure 52: Recruiter registration**
 
 ### 12.3 Applicant
 
@@ -128,9 +128,9 @@ offer, ask the help assistant.
 counts your **Active applications** (out of 5) and your **Offers to answer**, and links to the three
 tasks.
 
-![Figure 49: Applicant home](../demo/screenshots/A2-logged-in-home.jpg)
+![Figure 53: Applicant home](../demo/screenshots/A2-logged-in-home.jpg)
 
-**Figure 49: Applicant home**
+**Figure 53: Applicant home**
 
 **Rules the screens enforce:**
 
@@ -150,9 +150,9 @@ tasks.
 3. To get a copy, select **Download** under or beside the file name. To remove the resume, select **Delete**,
    then **Delete resume**; you cannot apply until you upload another.
 
-![Figure 50: Profile and resume](user-manual/profile-resume.jpg)
+![Figure 54: Profile and resume](user-manual/profile-resume.jpg)
 
-**Figure 50: Profile and resume**
+**Figure 54: Profile and resume**
 
 **Workflow: apply for a job.**
 
@@ -165,9 +165,9 @@ tasks.
 4. **Application submitted** shows the new count, for example "1 of 5 active applications". Select
    **Track application status** to follow it.
 
-![Figure 51: Applying for a job](../demo/screenshots/A6a-apply-page.jpg)
+![Figure 55: Applying for a job](../demo/screenshots/A6a-apply-page.jpg)
 
-**Figure 51: Applying for a job**
+**Figure 55: Applying for a job**
 
 **Workflow: follow your applications.**
 
@@ -176,9 +176,9 @@ tasks.
 2. Select **View** to see one application: its stage, the **Stage history** with the date and time of each change, in your own time zone, and any
    scheduled interviews. A rejected application shows the reason.
 
-![Figure 52: Applications, with an offer to answer](../demo/screenshots/F6b-applications-limit-and-offer.jpg)
+![Figure 56: Applications, with an offer to answer](../demo/screenshots/F6b-applications-limit-and-offer.jpg)
 
-**Figure 52: Applications, with an offer to answer**
+**Figure 56: Applications, with an offer to answer**
 
 **Workflow: withdraw an application.**
 
@@ -187,9 +187,9 @@ tasks.
 2. Choose a reason and add a comment if you wish, then select **Withdraw, final**, or **Go back**. The
    page confirms the new count of active applications.
 
-![Figure 53: Withdrawing an application](../demo/screenshots/A9a-withdraw-confirm.jpg)
+![Figure 57: Withdrawing an application](../demo/screenshots/A9a-withdraw-confirm.jpg)
 
-**Figure 53: Withdrawing an application**
+**Figure 57: Withdrawing an application**
 
 **Workflow: answer an offer.**
 
@@ -201,9 +201,9 @@ tasks.
 3. If the recruiter attached a letter, the **Offer letter** line of the offer offers **Download** and the
    file name. After a revision it holds the revised letter. It stays available after you answer.
 
-![Figure 54: An offer to answer](../demo/screenshots/F6c-offer-accept-decline.jpg)
+![Figure 58: An offer to answer](../demo/screenshots/F6c-offer-accept-decline.jpg)
 
-**Figure 54: An offer to answer**
+**Figure 58: An offer to answer**
 
 **Workflow: ask the help assistant.**
 
@@ -212,9 +212,9 @@ tasks.
    your own applications and links to the right pages. It never changes anything.
 3. Select **Close**, or press `Escape`, to leave it.
 
-![Figure 55: Help assistant](../demo/screenshots/AI1-help-assistant.jpg)
+![Figure 59: Help assistant](../demo/screenshots/AI1-help-assistant.jpg)
 
-**Figure 55: Help assistant**
+**Figure 59: Help assistant**
 
 ### 12.4 Recruiter
 
@@ -240,9 +240,9 @@ one you asked to join first. A recruiter with no approved organization cannot cr
    between 1 and 90 days away; otherwise the page says so and the posting stays a draft.
 4. A submitted posting waits for the administrator and is not on the job board yet.
 
-![Figure 56: Draft saved](../demo/screenshots/R2b-draft-saved.jpg)
+![Figure 60: Draft saved](../demo/screenshots/R2b-draft-saved.jpg)
 
-**Figure 56: Draft saved**
+**Figure 60: Draft saved**
 
 **Workflow: follow and change postings.**
 
@@ -254,13 +254,13 @@ one you asked to join first. A recruiter with no approved organization cannot cr
    again.
 3. Only the recruiter who created a posting sees **Continue**, **Revise** and **Close** on it.
 
-![Figure 57: Postings of the organization](user-manual/postings.jpg)
+![Figure 61: Postings of the organization](user-manual/postings.jpg)
 
-**Figure 57: Postings of the organization**
+**Figure 61: Postings of the organization**
 
-![Figure 58: A posting returned with the administrator's comment](../demo/screenshots/F6e-returned-with-comments.jpg)
+![Figure 62: A posting returned with the administrator's comment](../demo/screenshots/F6e-returned-with-comments.jpg)
 
-**Figure 58: A posting returned with the administrator's comment**
+**Figure 62: A posting returned with the administrator's comment**
 
 **Workflow: close a posting.**
 
@@ -279,13 +279,13 @@ one you asked to join first. A recruiter with no approved organization cannot cr
    contact details and headline, and the **Stage history**. It shows nothing about the applicant's other
    applications.
 
-![Figure 59: Applicants by stage](../demo/screenshots/J1-applicants-by-stage.jpg)
+![Figure 63: Applicants by stage](../demo/screenshots/J1-applicants-by-stage.jpg)
 
-**Figure 59: Applicants by stage**
+**Figure 63: Applicants by stage**
 
-![Figure 60: Reviewing an application](user-manual/application-review.jpg)
+![Figure 64: Reviewing an application](user-manual/application-review.jpg)
 
-**Figure 60: Reviewing an application**
+**Figure 64: Reviewing an application**
 
 **Workflow: move an application to the next stage.**
 
@@ -319,9 +319,9 @@ one you asked to join first. A recruiter with no approved organization cannot cr
    notes, and an outcome cannot be changed.
 3. An application has at most two rounds; recording a second interview makes round 2.
 
-![Figure 61: An interview recorded](user-manual/interview-recorded.jpg)
+![Figure 65: An interview recorded](user-manual/interview-recorded.jpg)
 
-**Figure 61: An interview recorded**
+**Figure 65: An interview recorded**
 
 **Workflow: extend or revise an offer.**
 
@@ -339,9 +339,9 @@ one you asked to join first. A recruiter with no approved organization cannot cr
    **Remove** followed by the file name to send the offer without a letter. A revision may change only
    the letter. The old letter is not kept, and the applicant is told that the letter changed.
 
-![Figure 62: An offer and its preview](user-manual/offer.jpg)
+![Figure 66: An offer and its preview](user-manual/offer.jpg)
 
-**Figure 62: An offer and its preview**
+**Figure 66: An offer and its preview**
 
 **Workflow: reject an application.**
 
@@ -352,9 +352,9 @@ one you asked to join first. A recruiter with no approved organization cannot cr
 3. Select **Reject application**, or **Cancel**. A rejection is final, and the applicant is sent the
    reason and the comment.
 
-![Figure 63: Rejecting an application](user-manual/reject.jpg)
+![Figure 67: Rejecting an application](user-manual/reject.jpg)
 
-**Figure 63: Rejecting an application**
+**Figure 67: Rejecting an application**
 
 **Workflow: join another organization.**
 
@@ -365,9 +365,9 @@ one you asked to join first. A recruiter with no approved organization cannot cr
    fields, and select **Send request**.
 4. The request waits for the administrator. Until it is decided you can **Cancel request**.
 
-![Figure 64: Memberships of a recruiter](../demo/screenshots/F6d-organizations-memberships.jpg)
+![Figure 68: Memberships of a recruiter](../demo/screenshots/F6d-organizations-memberships.jpg)
 
-**Figure 64: Memberships of a recruiter**
+**Figure 68: Memberships of a recruiter**
 
 If you belong to more than one organization, the name of the one you act for sits in the header. Choose another from that list to switch; every screen then shows only that organization's postings and applications, and you return to the postings list. The choice is kept when you log out.
 
@@ -389,9 +389,9 @@ the header opens the home page, where three cards, **Postings to review**, **Rec
    recruiter can revise it and send it again) or **Reject**, then confirm (the posting cannot be sent
    again). Without a reason, neither is done.
 
-![Figure 65: Reviewing a posting](../demo/screenshots/Dx-approve-posting.jpg)
+![Figure 69: Reviewing a posting](../demo/screenshots/Dx-approve-posting.jpg)
 
-**Figure 65: Reviewing a posting**
+**Figure 69: Reviewing a posting**
 
 **Workflow: review a recruiter request.**
 
@@ -404,9 +404,9 @@ the header opens the home page, where three cards, **Postings to review**, **Rec
    receives). If the organization duplicates one already registered, you approve membership in the
    existing one instead.
 
-![Figure 66: A recruiter request](../demo/screenshots/D3b-request-detail.jpg)
+![Figure 70: A recruiter request](../demo/screenshots/D3b-request-detail.jpg)
 
-**Figure 66: A recruiter request**
+**Figure 70: A recruiter request**
 
 **Workflow: see users and manage recruiters.**
 
@@ -419,6 +419,6 @@ the header opens the home page, where three cards, **Postings to review**, **Rec
 
 Pending and denied recruiters have no button here: they are decided under **Recruiter requests**.
 
-![Figure 67: Users, with a deactivated recruiter](../demo/screenshots/D3d-recruiter-deactivated.jpg)
+![Figure 71: Users, with a deactivated recruiter](../demo/screenshots/D3d-recruiter-deactivated.jpg)
 
-**Figure 67: Users, with a deactivated recruiter**
+**Figure 71: Users, with a deactivated recruiter**
