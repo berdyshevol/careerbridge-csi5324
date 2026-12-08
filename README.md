@@ -38,7 +38,7 @@ npm run dev                   # frontend on http://localhost:3000
 
 Open <http://localhost:3000>. Without further setup the backend uses an **in-memory H2 database**
 loaded with sample organizations, postings and applications, so nothing else has to be installed.
-With a file `app/backend/.env` (copied from `.env.example`, values from Oleg) it uses the team's
+With a file `app/backend/.env` (copied from `.env.example`, filled in with the team's credentials (not public)) it uses the team's
 shared PostgreSQL database on Neon instead.
 
 Every demo account logs in with the password **`Baylor@2026`**, for example

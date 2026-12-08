@@ -44,13 +44,13 @@ The requirements below come from the use cases in section 4.2. Each functional r
 
 - **FR-UC04.4:** The system shall create the application in the Applied stage, keep a copy of the resume as it was at submission and record the submission time. (A6; UC-04 step 5)
 
-- **FR-UC04.5:** After creating the application, the system shall ask the Notification Service to send the Applicant a confirmation, and shall confirm the submission with the updated count of active applications and a link to Track Application Status (UC-05). (UC-04 steps 6–7)
+- **FR-UC04.5:** After creating the application, the system shall ask the Notification Service to send the Applicant a confirmation (not built: no notice is created), and shall confirm the submission with the updated count of active applications and a link to Track Application Status (UC-05). (UC-04 steps 6–7)
 
 - **FR-UC04.6:** If the Applicant has no resume on file, the system shall explain that a resume is required and send the Applicant to Update Applicant Profile (UC-03), then resume the application. (BR-6; UC-04 extension 2a)
 
 - **FR-UC04.7:** If the Applicant already has 5 active applications, the system shall block the application, list the active applications and explain that a slot frees up when one is withdrawn or reaches Hired, Rejected or Offer Declined. (BR-4, A7; UC-04 extensions 2b, 4b)
 
-- **FR-UC04.8:** If the Notification Service is unavailable, the system shall keep the application saved, retry the confirmation and still confirm the submission on screen. (UC-04 extension 6a)
+- **FR-UC04.8:** If the Notification Service is unavailable, the system shall keep the application saved, retry the confirmation and still confirm the submission on screen (not built: no mail service is connected). (UC-04 extension 6a)
 
 - **FR-UC04.9:** The system shall show one open posting's full details on its own page, the posting the Applicant applies to, and shall say so when it no longer accepts applications. (BR-9, BR-10; UC-04 step 1, extension 1c)
 
@@ -62,13 +62,13 @@ The requirements below come from the use cases in section 4.2. Each functional r
 
 - **FR-UC14.3:** The system shall let the Recruiter add an optional internal note and advance an application only to the next stage of the fixed pipeline, and shall record the new stage, the date and the Recruiter. (BR-8; UC-14 steps 5–6)
 
-- **FR-UC14.4:** After an advance, the system shall ask the Notification Service to notify the applicant of the new stage within the time A11 allows. (BR-7, A11; UC-14 step 7)
+- **FR-UC14.4:** After an advance, the system shall ask the Notification Service to notify the applicant of the new stage within the time A11 allows (the notice is recorded as Pending; sending it is not built: no mail service is connected). (BR-7, A11; UC-14 step 7)
 
 - **FR-UC14.5:** The system shall refuse any move that skips or reverses a stage and explain that the pipeline is fixed and stage changes are final. (BR-8, A8; UC-14 extension 5b)
 
-- **FR-UC14.6:** The system shall let the Recruiter reject an application at any active stage with a reason from the fixed list and an optional comment of at most 1000 characters, warning first that a rejection at the Offer stage rescinds the offer. It shall record the stage, reason, date and Recruiter, and ask the Notification Service to send the applicant the reason and the comment within the time A11 allows for that stage. The system shall refuse a reason outside the list, a comment that is too long, and a rejection from a stage the Recruiter no longer sees (extension 6a). (BR-11, A8, A18; UC-14 extensions 5a, 6a)
+- **FR-UC14.6:** The system shall let the Recruiter reject an application at any active stage with a reason from the fixed list and an optional comment of at most 1000 characters, warning first that a rejection at the Offer stage rescinds the offer. It shall record the stage, reason, date and Recruiter, and ask the Notification Service to send the applicant the reason and the comment within the time A11 allows for that stage. The system shall refuse a reason outside the list, a comment that is too long, and a rejection from a stage the Recruiter no longer sees (extension 6a) (the notice is recorded as Pending; sending it is not built: no mail service is connected). (BR-11, A8, A18; UC-14 extensions 5a, 6a)
 
-- **FR-UC14.7:** At the Interview stage, the system shall let the Recruiter record up to two interview rounds with their date and time, format, location or meeting link and, optionally, interviewers, and later each round's outcome (Passed, Not passed or No-show) and notes of at most 2000 characters, once per round. For a newly arranged interview it shall ask the Notification Service to send the applicant the date, time, format and location, within the time A11 allows, and never the interviewers, the outcome or the notes. The system shall refuse a record for an application that is not at the Interview stage, a third round, a second outcome for a round, and a record with a missing date and time, format or location, or a field that is too long. (BR-12, A12, A13; UC-14 extensions 5c, 6a)
+- **FR-UC14.7:** At the Interview stage, the system shall let the Recruiter record up to two interview rounds with their date and time, format, location or meeting link and, optionally, interviewers, and later each round's outcome (Passed, Not passed or No-show) and notes of at most 2000 characters, once per round. For a newly arranged interview it shall ask the Notification Service to send the applicant the date, time, format and location, within the time A11 allows, and never the interviewers, the outcome or the notes. The system shall refuse a record for an application that is not at the Interview stage, a third round, a second outcome for a round, and a record with a missing date and time, format or location, or a field that is too long (the notice is recorded as Pending; sending it is not built: no mail service is connected). (BR-12, A12, A13; UC-14 extensions 5c, 6a)
 
 - **FR-UC14.8:** The system shall let the Recruiter advance several applications together and report any it could not move. (UC-14 extension 5d)
 
@@ -90,9 +90,9 @@ The requirements below come from the use cases in section 4.2. Each functional r
 
 - **FR-UC15.5:** When the offer is valid, the system shall move the application to the Offer stage and record the terms, the date and the Recruiter. (BR-8, BR-13; UC-15 step 6)
 
-- **FR-UC15.6:** The system shall ask the Notification Service to send the applicant the offer with a link to Respond to Job Offer (UC-07), and confirm to the Recruiter that it was sent. (UC-15 steps 7–8)
+- **FR-UC15.6:** The system shall ask the Notification Service to send the applicant the offer with a link to Respond to Job Offer (UC-07), and confirm to the Recruiter that it was sent (the notice is recorded as Pending; sending it is not built: no mail service is connected). (UC-15 steps 7–8)
 
-- **FR-UC15.7:** The system shall let a Recruiter revise an unanswered offer's terms, response deadline or offer letter (adding, replacing or removing the letter, the old one not being kept), keep the application in the Offer stage, record the revision with the date and the Recruiter, and tell the applicant what changed, the offer letter included. (A14; UC-15 extension 1b)
+- **FR-UC15.7:** The system shall let a Recruiter revise an unanswered offer's terms, response deadline or offer letter (adding, replacing or removing the letter, the old one not being kept), keep the application in the Offer stage, record the revision with the date and the Recruiter, and tell the applicant what changed, the offer letter included (the notice is recorded as Pending; sending it is not built: no mail service is connected). (A14; UC-15 extension 1b)
 
 - **FR-UC15.8:** The system shall warn the Recruiter when no interview with the outcome Passed is recorded, and when this offer would bring the posting's accepted plus outstanding offers up to its openings, and shall let the Recruiter continue or cancel. (A2, A3; UC-15 extensions 2a, 2b)
 
@@ -132,9 +132,9 @@ The requirements below come from the use cases in section 4.2. Each functional r
 
 - **FR-UC06.6:** After a successful withdrawal, the application shall no longer count toward the Applicant's 5 active applications. (BR-4, A7; UC-06 Success Guarantee)
 
-- **FR-UC06.7:** After a successful withdrawal, the system shall ask the Notification Service to notify the posting organization's recruiters and send a confirmation to the Applicant. (UC-06 step 6)
+- **FR-UC06.7:** After a successful withdrawal, the system shall ask the Notification Service to notify the posting organization's recruiters and send a confirmation to the Applicant (not built: no notice is created). (UC-06 step 6)
 
-- **FR-UC06.8:** If the Notification Service is unavailable, the system shall keep the withdrawal recorded, queue the notifications, and retry delivery later. (UC-06 extension 6a)
+- **FR-UC06.8:** If the Notification Service is unavailable, the system shall keep the withdrawal recorded, queue the notifications, and retry delivery later (not built: no mail service is connected). (UC-06 extension 6a)
 
 - **FR-UC06.9:** A withdrawn application shall remain stored as a read-only record for audit purposes and shall not be deleted by the withdrawal operation. (UC-06 Special Requirements)
 
@@ -152,11 +152,11 @@ The requirements below come from the use cases in section 4.2. Each functional r
 
 - **FR-UC07.6:** Before recording an offer response, the system shall verify that the offer is still open. If the application has been rejected, the posting has closed, or the response deadline has passed, the system shall show the current stage and make no change. (UC-07 extension 6a)
 
-- **FR-UC07.7:** When an acceptance makes the posting's accepted offers equal its openings, the system shall close the posting with the reason Filled, remove it from public listings, stop accepting applications, reject every remaining active application with the reason "Posting closed" and notify those applicants. (BR-10, BR-11, A2, A3; UC-07 extension 6c)
+- **FR-UC07.7:** When an acceptance makes the posting's accepted offers equal its openings, the system shall close the posting with the reason Filled, remove it from public listings, stop accepting applications, reject every remaining active application with the reason "Posting closed" and notify those applicants (the notice is not built: none is created). (BR-10, BR-11, A2, A3; UC-07 extension 6c)
 
-- **FR-UC07.8:** After an offer response is successfully recorded, the system shall ask the Notification Service to notify the posting organization's recruiters and send a confirmation to the Applicant. (UC07 steps 7–8)
+- **FR-UC07.8:** After an offer response is successfully recorded, the system shall ask the Notification Service to notify the posting organization's recruiters and send a confirmation to the Applicant (not built: no notice is created). (UC07 steps 7–8)
 
-- **FR-UC07.9:** If the Notification Service is unavailable, the system shall keep the Applicant's decision recorded, queue the notifications, and retry delivery later. (UC-07 extension 7a)
+- **FR-UC07.9:** If the Notification Service is unavailable, the system shall keep the Applicant's decision recorded, queue the notifications, and retry delivery later (not built: no mail service is connected). (UC-07 extension 7a)
 
 - **FR-UC07.10:** The system shall prevent the number of accepted offers for a posting from exceeding the posting's number of openings, including when multiple Applicants accept offers at nearly the same time. (A2; UC-07 Special Requirements)
 
@@ -172,7 +172,7 @@ The requirements below come from the use cases in section 4.2. Each functional r
 
 - **FR-UC08.3:** The system shall determine whether an organization already exists by comparing its normalized legal name and website domain against registered organizations. (UC-08 step 4, extension 4c; Technology and Data Variations 4a)
 
-- **FR-UC08.4:** When the visitor opens a valid verification link, the system shall mark the email verified, add the request to the Administrator's approval queue and ask the Notification Service to alert the Administrator. (UC-08 steps 6–7)
+- **FR-UC08.4:** When the visitor opens a valid verification link, the system shall mark the email verified, add the request to the Administrator's approval queue and ask the Notification Service to alert the Administrator (the notice is recorded as Pending; sending it is not built: no mail service is connected). (UC-08 steps 6–7)
 
 #### UC-09 Join Additional Organization
 
@@ -188,7 +188,7 @@ The requirements below come from the use cases in section 4.2. Each functional r
 
 - **FR-UC10.2:** When the Administrator approves a request, the system shall activate the recruiter account if new, the organization if new, and the membership, and record the decision. (UC-10 step 6)
 
-- **FR-UC10.3:** The system shall ask the Notification Service to tell the requester the decision, with the reason when the request is denied. (UC-10 step 7, extension 5a)
+- **FR-UC10.3:** The system shall ask the Notification Service to tell the requester the decision, with the reason when the request is denied (the notice is recorded as Pending; sending it is not built: no mail service is connected). (UC-10 step 7, extension 5a)
 
 #### UC-11 Create Job Posting
 
@@ -226,7 +226,7 @@ The requirements below come from the use cases in section 4.2. Each functional r
 
 - **FR-UC12.7:** If the deadline has passed, the system shall block approval and return the posting to the recruiters for a new deadline. If the organization or submitting Recruiter is no longer active, it shall block publication, show the reason and keep the posting pending. (UC-12 extensions 6a, 6b)
 
-- **FR-UC12.8:** The system shall notify the organization's recruiters after an approval, return, or rejection decision. (UC-12 step 7; extensions 5a, 5b)
+- **FR-UC12.8:** The system shall notify the organization's recruiters after an approval, return, or rejection decision (not built: no notice is created). (UC-12 step 7; extensions 5a, 5b)
 
 #### UC-13 Expire Job Posting
 
@@ -238,11 +238,11 @@ The requirements below come from the use cases in section 4.2. Each functional r
 
 - **FR-UC13.4:** The system shall preserve the stages of applications submitted before the posting deadline. (A3; UC-13 Success Guarantee)
 
-- **FR-UC13.5:** The system shall mark a Pending Approval or Returned posting whose deadline has passed as Expired, without publishing it, and notify its recruiters that a new deadline is needed. (UC13 extension 2b)
+- **FR-UC13.5:** The system shall mark a Pending Approval or Returned posting whose deadline has passed as Expired, without publishing it, and notify its recruiters that a new deadline is needed (the notice is not built: none is created). (UC13 extension 2b)
 
 - **FR-UC13.6:** The system shall skip a posting that was already closed, including one closed because all openings were filled. (UC-13 extension 3a)
 
-- **FR-UC13.7:** The system shall notify the owning organization's recruiters when a posting expires and include the number of still-active applications. (UC-13 step 4)
+- **FR-UC13.7:** The system shall notify the owning organization's recruiters when a posting expires and include the number of still-active applications (not built: no notice is created). (UC-13 step 4)
 
 - **FR-UC13.8:** The system shall log each expiration run, including start time, postings closed, and errors. (UC-13 step 5)
 
@@ -250,7 +250,7 @@ The requirements below come from the use cases in section 4.2. Each functional r
 
 #### Log In
 
-- **FR-LI.1:** The system shall let a user who forgot their password ask for a reset link by email address, and shall give the same answer whether or not an account exists for it. For an account, it shall send a one-time link that works for 30 minutes and replaces any earlier link. (Log In)
+- **FR-LI.1:** The system shall let a user who forgot their password ask for a reset link by email address, and shall give the same answer whether or not an account exists for it. For an account, it shall send a one-time link that works for 30 minutes and replaces any earlier link (the notice is recorded as Pending; sending it is not built: no mail service is connected). (Log In)
 
 - **FR-LI.2:** The system shall let the holder of a valid reset link set a new password under the registration rules (A15). The old password and the link stop working, and a locked account is unlocked. (A15; Log In)
 
@@ -258,7 +258,7 @@ The requirements below come from the use cases in section 4.2. Each functional r
 
 #### Administration
 
-These are not part of a use case; they come from the minimum scope of the final iteration.
+These are not part of a use case; they come from the project's minimum scope.
 
 - **FR-ADM.1:** The system shall let the Administrator view every registered user with their name, email address, role and account status, and the number of users in each role.
 
@@ -288,45 +288,45 @@ These are not part of a use case; they come from the minimum scope of the final 
 
 #### UC-04 Apply for Job
 
-- **NFR-UC04.1 (Integrity):** An Applicant shall never have more than 5 active applications, even when several submissions from the same Applicant arrive at the same moment. (BR-4; UC-04 Special Requirements)
+- **NFR-UC04.1 (Integrity):** An Applicant shall never have more than 5 active applications, even when several submissions from the same Applicant arrive at the same moment (not built: two submissions at the same moment to different postings can pass the count). (BR-4; UC-04 Special Requirements)
 
 - **NFR-UC04.2 (Integrity):** If a failure interrupts a submission, either the application exists with its resume copy or nothing was created, in 100% of cases. (UC-04 extension *a)
 
-- **NFR-UC04.3 (Performance):** The Applicant's confirmation shall be sent within 1 minute of submission. (A11; UC-04 Special Requirements)
+- **NFR-UC04.3 (Performance):** The Applicant's confirmation shall be sent within 1 minute of submission (not built: no mail service is connected). (A11; UC-04 Special Requirements)
 
 - **NFR-UC04.4 (Privacy):** An application shall be visible only to the Applicant, the Administrator and the posting's recruiters. (BR-15, A10; UC-04 Success Guarantee)
 
-- **NFR-UC04.5 (Reliability):** If the Notification Service is unavailable, no submitted application shall be lost, and every held notice is sent within 15 minutes after the service is available again.
+- **NFR-UC04.5 (Reliability):** If the Notification Service is unavailable, no submitted application shall be lost, and every held notice is sent within 15 minutes after the service is available again (not built: no mail service is connected).
 
 #### UC-14 Screen Applications
 
-- **NFR-UC14.1 (Performance):** The applications to a posting with up to 1,000 applications shall be listed within 2 seconds. (UC-14 Special Requirements)
+- **NFR-UC14.1 (Performance):** The applications to a posting with up to 1,000 applications shall be listed within 2 seconds (team target, not yet measured). (UC-14 Special Requirements)
 
-- **NFR-UC14.2 (Freshness):** A new stage shall be visible to the applicant in UC-05 within 1 minute of the change. (UC-14 Special Requirements)
+- **NFR-UC14.2 (Freshness):** A new stage shall be visible to the applicant in UC-05 within 1 minute of the change (team target, not yet measured). (UC-14 Special Requirements)
 
 - **NFR-UC14.3 (Privacy):** No applicant view and no other organization's view shall show an internal note or an interview outcome. (A12; UC-14 Special Requirements)
 
 - **NFR-UC14.4 (Auditability):** 100% of stage changes, rejections and interview records shall be logged with the Recruiter and the date and time. (UC-14 Special Requirements)
 
-- **NFR-UC14.5 (Reliability):** If the Notification Service is unavailable, no recorded stage change shall be lost, and every held notice shall still be sent within the time A11 allows for its stage. (UC-14 extension 7a)
+- **NFR-UC14.5 (Reliability):** If the Notification Service is unavailable, no recorded stage change shall be lost, and every held notice shall still be sent within the time A11 allows for its stage (not built: no mail service is connected). (UC-14 extension 7a)
 
 #### UC-15 Extend Job Offer
 
-- **NFR-UC15.1 (Performance):** The offer shall be sent to the applicant within 1 minute of the Recruiter's confirmation. (A11; UC-15 Special Requirements)
+- **NFR-UC15.1 (Performance):** The offer shall be sent to the applicant within 1 minute of the Recruiter's confirmation (not built: no mail service is connected). (A11; UC-15 Special Requirements)
 
 - **NFR-UC15.2 (Privacy):** Offer terms and the offer letter shall be visible only to the applicant, the posting's recruiters and the Administrator. (BR-15, A10; UC-15 Special Requirements)
 
 - **NFR-UC15.3 (Auditability):** 100% of offers and revisions shall be logged with the Recruiter and the date and time. (UC-15 Special Requirements)
 
-- **NFR-UC15.4 (Reliability):** If the Notification Service is unavailable, no recorded offer or revision shall be lost, and every held notice is sent within 15 minutes after the service is available again.
+- **NFR-UC15.4 (Reliability):** If the Notification Service is unavailable, no recorded offer or revision shall be lost, and every held notice is sent within 15 minutes after the service is available again (not built: no mail service is connected).
 
 #### UC-05 Track Application Status
 
-- **NFR-UC05.1 (Performance):** The application-status page shall load within 2 seconds for an Applicant with up to 200 applications.
+- **NFR-UC05.1 (Performance):** The application-status page shall load within 2 seconds for an Applicant with up to 200 applications (team target, not yet measured).
 
 - **NFR-UC05.2 (Security/Privacy):** An Applicant shall be able to access only applications that belong to that Applicant. Attempts to access another Applicant's application shall reveal no application data and shall be logged.
 
-- **NFR-UC05.3 (Freshness):** A stage change made by a recruiter shall appear to the Applicant within 1 minute.
+- **NFR-UC05.3 (Freshness):** A stage change made by a recruiter shall appear to the Applicant within 1 minute (team target, not yet measured).
 
 - **NFR-UC05.4 (Privacy):** No applicant view shall show a recruiter's internal notes or an interview outcome (A12).
 
@@ -334,21 +334,21 @@ These are not part of a use case; they come from the minimum scope of the final 
 
 - **NFR-UC06.1 (Integrity):** After any withdrawal attempt, including one interrupted by a failure, the application's stage and the Applicant's count of active applications shall agree in 100% of cases. (UC06 extension *a, Special Requirements)
 
-- **NFR-UC06.2 (Performance):** A successful withdrawal shall become visible to the posting organization's recruiters within 1 minute.
+- **NFR-UC06.2 (Performance):** A successful withdrawal shall become visible to the posting organization's recruiters within 1 minute (team target, not yet measured).
 
-- **NFR-UC06.3 (Reliability):** If the Notification Service is unavailable, no recorded withdrawal shall be lost, and every held notice is sent within 15 minutes after the service is available again.
+- **NFR-UC06.3 (Reliability):** If the Notification Service is unavailable, no recorded withdrawal shall be lost, and every held notice is sent within 15 minutes after the service is available again (not built: no mail service is connected).
 
 #### UC-07 Respond to Job Offer
 
 - **NFR-UC07.1 (Integrity):** A posting shall never have more Hired applications than openings, even when two or more Applicants accept the last opening at the same moment. (A2; UC-07 Special Requirements)
 
-- **NFR-UC07.2 (Performance):** A filled posting shall leave public listings within 1 minute of the acceptance that filled it. (UC-07 Special Requirements)
+- **NFR-UC07.2 (Performance):** A filled posting shall leave public listings within 1 minute of the acceptance that filled it (team target, not yet measured). (UC-07 Special Requirements)
 
-- **NFR-UC07.3 (Reliability):** If the Notification Service is unavailable, no recorded offer response shall be lost, and every held notice is sent within 15 minutes after the service is available again.
+- **NFR-UC07.3 (Reliability):** If the Notification Service is unavailable, no recorded offer response shall be lost, and every held notice is sent within 15 minutes after the service is available again (not built: no mail service is connected).
 
 #### UC-08 Register Recruiter and Organization
 
-- **NFR-UC08.1 (Performance):** A verified registration request shall appear in the Administrator's approval queue within 1 minute of email verification. (UC-08 Special Requirements)
+- **NFR-UC08.1 (Performance):** A verified registration request shall appear in the Administrator's approval queue within 1 minute of email verification (team target, not yet measured). (UC-08 Special Requirements)
 
 #### UC-09 Join Additional Organization
 
@@ -358,7 +358,7 @@ These are not part of a use case; they come from the minimum scope of the final 
 
 #### UC-10 Approve Recruiter/Organization Request
 
-- **NFR-UC10.1 (Auditability):** 100% of approval decisions shall be logged with the deciding Administrator, the date and time, the decision and any reason. (UC-10 Special Requirements)
+- **NFR-UC10.1 (Auditability):** 100% of approval decisions shall be recorded on the Organization Membership with the deciding Administrator (decidedBy), the date and time (decidedAt), the decision and any reason (decisionNote); they are not written to the audit log. (UC-10 Special Requirements)
 
 - **NFR-UC10.2 (Integrity):** After any approval, including one interrupted by a failure, the recruiter account, any new organization and the membership shall be either all Active or all unchanged.
 
@@ -366,7 +366,7 @@ These are not part of a use case; they come from the minimum scope of the final 
 
 - **NFR-UC11.1 (Security):** Draft and pending postings shall be visible only to approved recruiters of the owning organization and Administrators.
 
-- **NFR-UC11.2 (Reliability):** After a session timeout, a recruiter who logs in again within 24 hours shall recover all posting-form input entered up to 30 seconds before the timeout. (UC-11 Special Requirements)
+- **NFR-UC11.2 (Reliability):** After a session timeout, a recruiter who logs in again within 24 hours shall recover all posting-form input entered up to 30 seconds before the timeout (not built). (UC-11 Special Requirements)
 
 #### UC-12 Approve Job Posting
 
@@ -374,17 +374,17 @@ These are not part of a use case; they come from the minimum scope of the final 
 
 - **NFR-UC12.2 (Auditability):** Every posting decision shall record the deciding Administrator, date/time, decision, and any comments or reason.
 
-- **NFR-UC12.3 (Reliability):** If the Notification Service is unavailable, no recorded posting decision shall be lost, and every held notice is sent within 15 minutes after the service is available again.
+- **NFR-UC12.3 (Reliability):** If the Notification Service is unavailable, no recorded posting decision shall be lost, and every held notice is sent within 15 minutes after the service is available again (not built: no mail service is connected).
 
 #### UC-13 Expire Job Posting
 
 - **NFR-UC13.1 (Reliability/Idempotency):** Running the expiration job more than once shall not close an already closed posting again.
 
-- **NFR-UC13.2 (Performance):** A run that closes up to 1,000 overdue postings shall finish within 1 minute.
+- **NFR-UC13.2 (Performance):** A run that closes up to 1,000 overdue postings shall finish within 1 minute (team target, not yet measured).
 
 - **NFR-UC13.3 (Reliability):** Failure to close one posting shall not stop the remaining postings from being processed; the failed posting shall be retried on the next run.
 
-- **NFR-UC13.4 (Reliability):** If the Notification Service is unavailable, no recorded posting closure shall be lost, and every held notice is sent within 15 minutes after the service is available again.
+- **NFR-UC13.4 (Reliability):** If the Notification Service is unavailable, no recorded posting closure shall be lost, and every held notice is sent within 15 minutes after the service is available again (not built: no mail service is connected).
 
 - **NFR-UC13.5 (Correctness):** A posting shall stop accepting applications at 23:59 on its deadline date in the organization's time zone, and shall leave public listings no more than 15 minutes later (one run interval).
 

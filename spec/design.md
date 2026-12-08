@@ -281,6 +281,7 @@ sequenceDiagram
     participant PC as ApplicantProfile<br/>Controller
     participant F as file:<br/>MultipartFile
     participant PS as ApplicantProfile<br/>Service
+    participant DF as DocumentFormat
     participant AR as Applicant<br/>Repository
     participant A as :Applicant
     participant RR as Resume<br/>Repository
@@ -295,8 +296,12 @@ sequenceDiagram
         F-->>PC: originalFileName, contentType, content
         PC->>PS: uploadResume(email, originalFileName, contentType, content)
         Note over PC,RR: ext. *a: any exception no handler catches rolls the transaction back,<br/>the previous resume stays on file, and Spring answers 500
-        PS->>PS: check that content is not empty and at most MAX_FILE_SIZE,<br/>fileName = stripped(originalFileName) without its path, at most<br/>MAX_LINE_LENGTH, and ResumeFormat.matches(fileName, contentType, content)
-        alt any check fails (ext. 6a)
+        PS->>PS: check that content is not empty and at most MAX_FILE_SIZE,<br/>fileName = stripped(originalFileName) without its path, at most<br/>MAX_LINE_LENGTH
+        loop each DocumentFormat value until one matches
+            PS->>DF: matches(fileName, contentType, content)
+            DF-->>PS: boolean
+        end
+        alt any check fails, or no DocumentFormat matches (ext. 6a)
             PS-->>PC: ResumeRefusedException(reason)
             PC->>PC: handleRefused(ex)
             PC-->>AP: 400 reason, current resume kept
@@ -307,7 +312,7 @@ sequenceDiagram
             PS->>A: getResume()
             A-->>PS: previous Resume, if any
             create participant R as :Resume
-            PS->>R: new Resume(fileName, fileType, fileSize,<br/>content, uploadDate = now in UTC)
+            PS->>R: new Resume(fileName, format.contentType, content.length,<br/>content, now in UTC)
             PS->>RR: save(resume)
             RR-->>PS: Resume
             PS->>A: setResume(resume)
@@ -1513,8 +1518,8 @@ group of use cases; a view too large for one page is drawn as several figures. I
 ### 7.1 Consistency with the sequence diagrams
 
 Every system operation in a sequence diagram above, and the classes and methods that realize it in
-the code. The DCD contains each of them, except what the list above leaves out and the private
-`ResumeFormat` inside `ApplicantProfileService`.
+the code. The DCD contains each of them, except what the list above leaves out and the package-private
+enum `DocumentFormat` that `ApplicantProfileService` and `RecruiterOfferService` use.
 
 | Diagram | Controller method | Service method | Repository calls |
 | --- | --- | --- | --- |
@@ -1522,7 +1527,7 @@ the code. The DCD contains each of them, except what the list above leaves out a
 | SD-3 | `ApplicationController.startApplication`, `submitApplication` | `ApplicationService.startApplication`, `submitApplication`; `JobPosting.isOpen`; `ResumeSnapshot.of` | `JobPostingRepository.findById`; `ApplicantRepository.findByEmailIgnoreCase`; `ApplicationRepository.findByApplicantAndApplicationStatusIn`, `existsByApplicantAndJobPosting`, `countActiveByApplicant`, `saveAndFlush` |
 | SD-8 | `RegistrationController.register`, `handleRefused`, `handleAlreadyRegistered`; `LoggedInResponse.from` | `RegistrationService.register`; `AccountRules.name`, `email`, `checkFullName`, `checkEmail`, `checkPassword`, `firstName`, `lastName`; `PasswordEncoder.encode`; `LogInService.startSession` | `UserRepository.findByEmailIgnoreCase`, `saveAndFlush` |
 | SD-9 | `ApplicantProfileController.viewProfile`, `updateProfile`, `downloadResume`, `handleRefused`, `handleNotFound`; `ProfileResponse.from`, `ResumeResponse.from` | `ApplicantProfileService.viewProfile`, `updateProfile`, `downloadResume`; `Applicant.getResume`; `Resume.getFileType`, `getFileName`, `getContent` | `ApplicantRepository.findByEmailIgnoreCase`, `save` |
-| SD-10 | `ApplicantProfileController.uploadResume`, `deleteResume`, `handleRefused`, `handleTooLarge`, `handleNotFound`; `ResumeResponse.from` | `ApplicantProfileService.uploadResume`, `deleteResume`, `viewProfile`; `ResumeFormat.matches`; `Applicant.getResume`, `setResume` | `ApplicantRepository.findByEmailIgnoreCase`, `save`; `ResumeRepository.save`, `delete` |
+| SD-10 | `ApplicantProfileController.uploadResume`, `deleteResume`, `handleRefused`, `handleTooLarge`, `handleNotFound`; `ResumeResponse.from` | `ApplicantProfileService.uploadResume`, `deleteResume`, `viewProfile`; `DocumentFormat.matches`; `Applicant.getResume`, `setResume` | `ApplicantRepository.findByEmailIgnoreCase`, `save`; `ResumeRepository.save`, `delete` |
 | SD-4 | `JobPostingController.createPosting` | `JobPostingService.createPosting`; `RecruiterOrganization.isActiveMember` | `OrganizationRepository.findById`; `RecruiterRepository.findByEmailIgnoreCase`; `OrganizationMembershipRepository.findByRecruiterOrderByRequestedAtAscMembershipIdAsc`; `JobPostingRepository.save` |
 | SD-5 | `JobPostingController.submitJobPosting` | `JobPostingService.submitJobPosting`; `JobPosting.wasCreatedBy`; `RecruiterOrganization.isActiveMember` | `JobPostingRepository.findById`, `save`; `RecruiterRepository.findByEmailIgnoreCase`; `OrganizationMembershipRepository.findByRecruiterOrderByRequestedAtAscMembershipIdAsc` |
 | SD-5b | `JobPostingController.openPostingForEdit`, `updatePosting` | `JobPostingService.openPostingForEdit`, `updatePosting`; `JobPosting.wasCreatedBy`; `RecruiterOrganization.isActiveMember` | `JobPostingRepository.findById`, `save`; `RecruiterRepository.findByEmailIgnoreCase`; `OrganizationMembershipRepository.findByRecruiterOrderByRequestedAtAscMembershipIdAsc` |
@@ -2159,6 +2164,10 @@ classDiagram
         +viewOffer(Long, Principal) ResponseEntity
         +acceptOffer(Long, AcceptOfferRequest, Principal) ResponseEntity
         +declineOffer(Long, DeclineOfferRequest, Principal) ResponseEntity
+        +downloadOfferLetter(Long, Principal) ResponseEntity~byte[]~
+    }
+    class OfferLetterService {
+        +forApplicant(String, Long) OfferLetter
     }
     class ApplicationService {
         +startApplication(Long, String) ApplicationStart
@@ -2248,9 +2257,11 @@ classDiagram
     class StatusHistoryEntry {
         -ApplicationStatus status
         -LocalDate date
+        -Instant changedAt
         -String reason
         -String note
         +advancedBy(ApplicationStatus, LocalDate, Recruiter, String)$ StatusHistoryEntry
+        +advancedBy(ApplicationStatus, LocalDate, Instant, Recruiter, String)$ StatusHistoryEntry
     }
     class Interview {
         -Long interviewId
@@ -2298,6 +2309,7 @@ classDiagram
 
     ApplicationController ..> ApplicationService
     ApplicantApplicationsController ..> ApplicationService
+    ApplicantApplicationsController ..> OfferLetterService
     ApplicationService ..> JobPostingRepository
     ApplicationService ..> ApplicantRepository
     ApplicationService ..> ApplicationRepository
@@ -2781,7 +2793,8 @@ classDiagram
 
 ### 7.6 Screening and offers: UC-14 and UC-15
 
-Figure 40 shows the recruiter's list of their organization's postings.
+Figure 40 shows the recruiter's list of their organization's postings and the switch to another
+organization the recruiter acts for (UC-14 extension 2a).
 
 ```mermaid
 %%{init: {"fontSize": 18, "class": {"padding": 8}, "state": {"nodeSpacing": 40, "rankSpacing": 50}}}%%
@@ -2797,6 +2810,8 @@ classDiagram
     }
     class RecruiterOrganization {
         +activeOrganizationOf(String) Optional~Organization~
+        +activeOrganizationsOf(String) List~Organization~
+        +switchTo(String, Long) Organization
     }
     class ApplicationRepository {
         <<interface>>
@@ -2812,6 +2827,10 @@ classDiagram
     }
     class RecruiterPostingsController {
         +listPostings(Principal) RecruiterPostingsResponse
+    }
+    class RecruiterActingOrganizationController {
+        +viewActingOrganization(Principal) ActingOrganizationResponse
+        +switchOrganization(ActingOrganizationRequest, Principal) ActingOrganizationResponse
     }
     class OrganizationMembership {
         -Long membershipId
@@ -2879,6 +2898,7 @@ classDiagram
     RecruiterOrganization ..> OrganizationMembershipRepository
     OrganizationMembershipRepository ..> OrganizationMembership
     RecruiterPostingsController ..> RecruiterPostingsService
+    RecruiterActingOrganizationController ..> RecruiterOrganization
     RecruiterRepository ..> Recruiter
     RecruiterPostingsService ..> JobPostingRepository
     JobPostingRepository ..> JobPosting
@@ -2888,6 +2908,7 @@ classDiagram
     Recruiter "1" -- "*" OrganizationMembership : recruiter
     Organization "1" -- "*" JobPosting : organization
     OrganizationMembership "*" -- "1" Organization : organization
+    Recruiter "*" -- "0..1" Organization : actingOrganization
 ```
 
 **Figure 40: DCD, open the organization’s postings (UC-14)**
@@ -2960,9 +2981,11 @@ classDiagram
     class StatusHistoryEntry {
         -ApplicationStatus status
         -LocalDate date
+        -Instant changedAt
         -String reason
         -String note
         +advancedBy(ApplicationStatus, LocalDate, Recruiter, String)$ StatusHistoryEntry
+        +advancedBy(ApplicationStatus, LocalDate, Instant, Recruiter, String)$ StatusHistoryEntry
     }
     class JobPosting {
         -Long jobPostId
@@ -3059,7 +3082,19 @@ classDiagram
     class RecruiterOfferService {
         +startOffer(String, Long) OfferStart
         +extendOffer(String, Long, OfferTerms) OfferedApplication
+        +extendOffer(String, Long, OfferTerms, LetterChange) OfferedApplication
         +reviseOffer(String, Long, OfferTerms, Integer) OfferedApplication
+        +reviseOffer(String, Long, OfferTerms, Integer, LetterChange) OfferedApplication
+    }
+    class OfferLetterRepository {
+        <<interface>>
+        +findByOfferOfferId(..)
+    }
+    class OfferLetter {
+        -Long offerLetterId
+        -String fileName
+        -long fileSize
+        -byte[] content
     }
     class RecruiterOrganization {
         +activeOrganizationOf(String) Optional~Organization~
@@ -3091,7 +3126,9 @@ classDiagram
     class RecruiterOfferController {
         +startOffer(Principal, Long) ResponseEntity
         +extendOffer(Principal, Long, OfferTermsRequest) ResponseEntity
+        +extendOfferWithLetter(Principal, Long, OfferTermsRequest, MultipartFile, boolean) ResponseEntity
         +reviseOffer(Principal, Long, OfferTermsRequest) ResponseEntity
+        +reviseOfferWithLetter(Principal, Long, OfferTermsRequest, MultipartFile, boolean) ResponseEntity
     }
     class Application {
         -Long applicationId
@@ -3144,9 +3181,11 @@ classDiagram
     class StatusHistoryEntry {
         -ApplicationStatus status
         -LocalDate date
+        -Instant changedAt
         -String reason
         -String note
         +advancedBy(ApplicationStatus, LocalDate, Recruiter, String)$ StatusHistoryEntry
+        +advancedBy(ApplicationStatus, LocalDate, Instant, Recruiter, String)$ StatusHistoryEntry
     }
     class Recruiter {
         -String jobTitle
@@ -3166,6 +3205,8 @@ classDiagram
     RecruiterOfferService ..> AuditLog
     RecruiterOfferService ..> RecruiterRepository
     RecruiterOfferService ..> ApplicationRepository
+    RecruiterOfferService ..> OfferLetterRepository
+    OfferLetterRepository ..> OfferLetter
     AuditLog ..> RecruiterOrganization
     RecruiterOrganization ..> RecruiterRepository
     RecruiterRepository ..> Recruiter
@@ -3173,6 +3214,7 @@ classDiagram
 
     JobPosting "1" -- "*" Application : jobPosting
     Application "1" *-- "0..1" Offer : offer
+    Offer "1" -- "0..1" OfferLetter : offer
     Application "1" *-- "1..*" StatusHistoryEntry : statusHistory
     Recruiter "1" -- "*" JobPosting : recruiter
     StatusHistoryEntry "*" -- "0..1" Recruiter : recruiter
