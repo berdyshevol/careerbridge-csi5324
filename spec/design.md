@@ -67,7 +67,7 @@ sequenceDiagram
     end
 ```
 
-**Figure 26: SD-1 Search Job Postings (UC-01)**
+**Figure 6: SD-1 Search Job Postings (UC-01)**
 
 ### UC-02 Register as Applicant
 
@@ -158,7 +158,7 @@ sequenceDiagram
     end
 ```
 
-**Figure 27: SD-8 Register as an applicant (UC-02)**
+**Figure 7: SD-8 Register as an applicant (UC-02)**
 
 ### UC-03 Update Applicant Profile
 
@@ -254,7 +254,7 @@ sequenceDiagram
     end
 ```
 
-**Figure 28: SD-9 Update applicant profile (UC-03)**
+**Figure 8: SD-9 Update applicant profile (UC-03)**
 
 **SD-10.** The file comes as a multipart upload. The service accepts only a PDF or DOCX of at most
 5 MB: the file name's extension, the type the browser declares (or none, or
@@ -356,7 +356,7 @@ sequenceDiagram
     end
 ```
 
-**Figure 29: SD-10 Upload and delete a resume (UC-03)**
+**Figure 9: SD-10 Upload and delete a resume (UC-03)**
 
 ### UC-04 Apply for Job
 
@@ -449,7 +449,7 @@ sequenceDiagram
     end
 ```
 
-**Figure 30: SD-3 Apply for a job (UC-04)**
+**Figure 10: SD-3 Apply for a job (UC-04)**
 
 ### UC-08 Register Recruiter and Organization
 
@@ -515,7 +515,7 @@ sequenceDiagram
     end
 ```
 
-**Figure 39: SD-12 Register a recruiter and organization (UC-08)**
+**Figure 11: SD-12 Register a recruiter and organization (UC-08)**
 
 ```mermaid
 sequenceDiagram
@@ -546,7 +546,7 @@ sequenceDiagram
     end
 ```
 
-**Figure 40: SD-13 Verify a recruiter's email (UC-08)**
+**Figure 12: SD-13 Verify a recruiter's email (UC-08)**
 
 ### UC-09 Join Additional Organization
 
@@ -602,7 +602,7 @@ sequenceDiagram
     end
 ```
 
-**Figure 41: SD-14 Ask to join another organization (UC-09)**
+**Figure 13: SD-14 Ask to join another organization (UC-09)**
 
 ### UC-10 Approve Recruiter/Organization Request
 
@@ -653,7 +653,7 @@ sequenceDiagram
     end
 ```
 
-**Figure 42: SD-15 Approve a recruiter or organization request (UC-10)**
+**Figure 14: SD-15 Approve a recruiter or organization request (UC-10)**
 
 ### UC-11 Create Job Posting
 
@@ -705,7 +705,7 @@ sequenceDiagram
     end
 ```
 
-**Figure 31: SD-4 Create a job posting (UC-11)**
+**Figure 15: SD-4 Create a job posting (UC-11)**
 
 ```mermaid
 sequenceDiagram
@@ -752,7 +752,7 @@ sequenceDiagram
     end
 ```
 
-**Figure 32: SD-5 Submit a posting for approval (UC-11)**
+**Figure 16: SD-5 Submit a posting for approval (UC-11)**
 
 A Draft or a Returned posting can be opened and changed before it is submitted (SD-5b, CO-11.2,
 extensions 3b and 6a). Only the Recruiter who created it can do this, and only while it is a Draft
@@ -802,7 +802,7 @@ sequenceDiagram
     end
 ```
 
-**Figure 33: SD-5b Reopen and change a posting (UC-11 extensions 3b, 6a)**
+**Figure 17: SD-5b Reopen and change a posting (UC-11 extensions 3b, 6a)**
 
 ### UC-12 Approve Job Posting
 
@@ -830,7 +830,7 @@ sequenceDiagram
     AC-->>A: 200 List<PostingResponse> (empty: ext. 2a)
 ```
 
-**Figure 34: SD-6 Open the posting approval queue (UC-12)**
+**Figure 18: SD-6 Open the posting approval queue (UC-12)**
 
 ```mermaid
 sequenceDiagram
@@ -879,7 +879,7 @@ sequenceDiagram
     AC-->>A: 200, PostingResponse with its new status
 ```
 
-**Figure 35: SD-7 Approve, return or reject a posting (UC-12)**
+**Figure 19: SD-7 Approve, return or reject a posting (UC-12)**
 
 ### UC-13 Expire Job Posting
 
@@ -932,7 +932,7 @@ sequenceDiagram
     ES-->>SC: number of postings closed
 ```
 
-**Figure 36: SD-11 Expire job postings (UC-13)**
+**Figure 20: SD-11 Expire job postings (UC-13)**
 
 The Recruiter who created a Published posting can also close it before its deadline (SD-11b,
 extension \*a, CO-13.2). The posting is closed with the reason Closed by recruiter, and existing
@@ -978,7 +978,7 @@ sequenceDiagram
     end
 ```
 
-**Figure 37: SD-11b Recruiter closes a posting (UC-13 extension \*a)**
+**Figure 21: SD-11b Recruiter closes a posting (UC-13 extension \*a)**
 
 ### UC-14 Screen Applications
 
@@ -1055,7 +1055,7 @@ sequenceDiagram
     AC-->>R: 200 ApplicationReviewResponse
 ```
 
-**Figure 80: SD-16 Open the postings, a posting's applicants and an application (UC-14 steps 1–4, CO-14.1)**
+**Figure 22: SD-16 Open the postings, a posting's applicants and an application (UC-14 steps 1–4, CO-14.1)**
 
 **SD-17.** The request names the stage the recruiter saw (fromStage); without it the controller
 answers 400, so a replayed request cannot move an application twice. The pipeline is fixed: Applied
@@ -1123,7 +1123,7 @@ sequenceDiagram
     AC-->>R: 200 AdvanceApplicationsResponse
 ```
 
-**Figure 81: SD-17 Advance an application, or several together (UC-14 steps 5–7, extension 5d, CO-14.2)**
+**Figure 23: SD-17 Advance an application, or several together (UC-14 steps 5–7, extension 5d, CO-14.2)**
 
 **SD-18.** A rejection is final (A8) and frees the applicant's slot (BR-4). It is refused for an
 application that is no longer active, or not at the stage the recruiter saw (6a). The reason must be
@@ -1170,7 +1170,7 @@ sequenceDiagram
     AC-->>R: 200 ApplicationReviewResponse (Rejected)
 ```
 
-**Figure 82: SD-18 Reject an application (UC-14 extension 5a, CO-14.3)**
+**Figure 24: SD-18 Reject an application (UC-14 extension 5a, CO-14.3)**
 
 **SD-19.** At the Interview stage the recruiter records a round already arranged with the applicant,
 two at most (A13), and later its outcome (5c). The applicant is told when and where a new round is,
@@ -1249,7 +1249,7 @@ sequenceDiagram
     AC-->>R: 200 ApplicationReviewResponse
 ```
 
-**Figure 83: SD-19 Record an interview and its outcome (UC-14 extension 5c, CO-14.4)**
+**Figure 25: SD-19 Record an interview and its outcome (UC-14 extension 5c, CO-14.4)**
 
 **SD-20.** CO-14.5 switchOrganization is realized by `RecruiterOrganization.switchTo`. The organization
 named must be one of the Recruiter's Active memberships; otherwise it is answered 404, whether it
@@ -1282,7 +1282,7 @@ sequenceDiagram
     OC-->>R: 200 ActingOrganizationResponse
 ```
 
-**Figure 84: SD-20 Switch the organization the recruiter acts for (UC-14 extension 2a, CO-14.5)**
+**Figure 26: SD-20 Switch the organization the recruiter acts for (UC-14 extension 2a, CO-14.5)**
 
 There is no mail service yet, so each Notification stays Pending and the log shows what would be
 sent (extension 7a).
@@ -1345,7 +1345,7 @@ sequenceDiagram
     OC-->>R: 200 OfferStartResponse
 ```
 
-**Figure 85: SD-21 Open the offer form (UC-15 steps 1–2)**
+**Figure 27: SD-21 Open the offer form (UC-15 steps 1–2)**
 
 **SD-22.** The request carries the terms as JSON, or as a multipart form with the terms as one part
 and the PDF letter as another (FR-UC15.7). The service locks the posting before the application, in
@@ -1423,7 +1423,7 @@ sequenceDiagram
     OC-->>R: 200 OfferedApplicationResponse (stage Offer, the terms, the letter)
 ```
 
-**Figure 86: SD-22 Extend an offer (UC-15, CO-15.1)**
+**Figure 28: SD-22 Extend an offer (UC-15, CO-15.1)**
 
 **SD-23.** A revision is a PUT to the same address with the terms, the expectedRevision the form was
 opened at and, as a multipart form, a new letter or `removeLetter=true`. Asking for both is a 400
@@ -1477,7 +1477,7 @@ sequenceDiagram
     OC-->>R: 200 OfferedApplicationResponse (new revision)
 ```
 
-**Figure 87: SD-23 Revise an unanswered offer (UC-15 extension 1b, CO-15.2)**
+**Figure 29: SD-23 Revise an unanswered offer (UC-15 extension 1b, CO-15.2)**
 
 The recruiter downloads the current letter with `GET .../offer/letter`
 (`RecruiterOfferLetterController.downloadOfferLetter`, `OfferLetterService.forRecruiter`): a query
@@ -1545,7 +1545,7 @@ the code. The DCD contains each of them, except what the list above leaves out a
 
 ### 7.2 Job-posting side: UC-11, UC-12 and UC-13
 
-Figure 38 shows creating, changing and submitting a posting, and the Administrator's decisions
+Figure 30 shows creating, changing and submitting a posting, and the Administrator's decisions
 (SD-4 to SD-7, SD-5b). `RecruiterOrganization` checks that the recruiter is an active member of the
 posting's organization.
 
@@ -1677,9 +1677,9 @@ classDiagram
     Organization "1" -- "*" JobPosting : organization
 ```
 
-**Figure 38: DCD, create and approve a job posting (UC-11, UC-12)**
+**Figure 30: DCD, create and approve a job posting (UC-11, UC-12)**
 
-Figure 67 shows how a posting closes: the expiry job (SD-11), whose three classes keep one failing
+Figure 31 shows how a posting closes: the expiry job (SD-11), whose three classes keep one failing
 posting from undoing the others, and the recruiter closing it early (SD-11b).
 
 ```mermaid
@@ -1773,11 +1773,11 @@ classDiagram
     JobPosting --> PostStatus
 ```
 
-**Figure 67: DCD, expire and close a job posting (UC-13)**
+**Figure 31: DCD, expire and close a job posting (UC-13)**
 
 ### 7.3 Search, registration, profile and log-in: UC-01, UC-02, UC-03, Log In
 
-Figure 68 shows the search of open postings (SD-1) and the applicant's profile and resume (SD-9,
+Figure 32 shows the search of open postings (SD-1) and the applicant's profile and resume (SD-9,
 SD-10).
 
 ```mermaid
@@ -1888,9 +1888,9 @@ classDiagram
     Applicant "1" -- "0..1" Resume : resume
 ```
 
-**Figure 68: DCD, search job postings and update the applicant profile (UC-01, UC-03)**
+**Figure 32: DCD, search job postings and update the applicant profile (UC-01, UC-03)**
 
-Figure 69 shows registration as an applicant (SD-8) and Log In, with the three kinds of User.
+Figure 33 shows registration as an applicant (SD-8) and Log In, with the three kinds of User.
 `PasswordEncoder` is Spring Security's interface. Log In reads a recruiter's memberships to say why
 they cannot act yet.
 
@@ -2017,9 +2017,9 @@ classDiagram
     User --> AccountStatus
 ```
 
-**Figure 69: DCD, register as applicant and log in (UC-02, Log In)**
+**Figure 33: DCD, register as applicant and log in (UC-02, Log In)**
 
-Figure 70 shows the password reset and the Administrator's list of users, where a recruiter's account
+Figure 34 shows the password reset and the Administrator's list of users, where a recruiter's account
 can be deactivated and reactivated.
 
 ```mermaid
@@ -2135,11 +2135,11 @@ classDiagram
     Notification "*" -- "1" User : recipient
 ```
 
-**Figure 70: DCD, password reset and the Administrator’s users**
+**Figure 34: DCD, password reset and the Administrator’s users**
 
 ### 7.4 Applications: UC-04 to UC-07
 
-Figure 71 shows applying (SD-3), tracking and withdrawing applications, and answering an offer.
+Figure 35 shows applying (SD-3), tracking and withdrawing applications, and answering an offer.
 `Interview` and `Offer` are created in 7.6.
 
 ```mermaid
@@ -2316,9 +2316,9 @@ classDiagram
     Offer --> OfferStatus
 ```
 
-**Figure 71: DCD, applications (UC-04 to UC-07)**
+**Figure 35: DCD, applications (UC-04 to UC-07)**
 
-Figure 72 shows the applicant's help assistant, which answers from the applicant's own applications,
+Figure 36 shows the applicant's help assistant, which answers from the applicant's own applications,
 through the Gemini service when it is configured.
 
 ```mermaid
@@ -2383,12 +2383,12 @@ classDiagram
     Applicant "1" -- "*" Application : applicant
 ```
 
-**Figure 72: DCD, the applicant’s help assistant**
+**Figure 36: DCD, the applicant’s help assistant**
 
 ### 7.5 Recruiters and organizations: UC-08 to UC-10
 
-Figure 73 shows recruiter registration and email verification (SD-12, SD-13). `AccountRules` of
-Figure 69 checks the fields here and in Figures 70, 74 and 75, and `PasswordEncoder` of Figure 69
+Figure 37 shows recruiter registration and email verification (SD-12, SD-13). `AccountRules` of
+Figure 33 checks the fields here and in Figures 34, 38 and 39, and `PasswordEncoder` of Figure 33
 hashes the password.
 
 ```mermaid
@@ -2524,9 +2524,9 @@ classDiagram
     Organization --> OrganizationStatus
 ```
 
-**Figure 73: DCD, register recruiter and organization (UC-08)**
+**Figure 37: DCD, register recruiter and organization (UC-08)**
 
-Figure 74 shows asking to join another organization (SD-14).
+Figure 38 shows asking to join another organization (SD-14).
 
 ```mermaid
 %%{init: {"fontSize": 18, "class": {"padding": 8}, "state": {"nodeSpacing": 30, "rankSpacing": 75}}}%%
@@ -2628,9 +2628,9 @@ classDiagram
     OrganizationMembership "*" -- "1" Organization : organization
 ```
 
-**Figure 74: DCD, join additional organization (UC-09)**
+**Figure 38: DCD, join additional organization (UC-09)**
 
-Figure 75 shows the Administrator's decision on a request (SD-15) and the notification it sends.
+Figure 39 shows the Administrator's decision on a request (SD-15) and the notification it sends.
 
 ```mermaid
 %%{init: {"fontSize": 18, "class": {"padding": 8}, "state": {"nodeSpacing": 30, "rankSpacing": 50}}}%%
@@ -2777,11 +2777,11 @@ classDiagram
     Notification --> NotificationType
 ```
 
-**Figure 75: DCD, approve recruiter or organization request (UC-10)**
+**Figure 39: DCD, approve recruiter or organization request (UC-10)**
 
 ### 7.6 Screening and offers: UC-14 and UC-15
 
-Figure 76 shows the recruiter's list of their organization's postings.
+Figure 40 shows the recruiter's list of their organization's postings.
 
 ```mermaid
 %%{init: {"fontSize": 18, "class": {"padding": 8}, "state": {"nodeSpacing": 40, "rankSpacing": 50}}}%%
@@ -2890,11 +2890,11 @@ classDiagram
     OrganizationMembership "*" -- "1" Organization : organization
 ```
 
-**Figure 76: DCD, open the organization’s postings (UC-14)**
+**Figure 40: DCD, open the organization’s postings (UC-14)**
 
-Figure 77 shows reviewing, advancing and rejecting an application and recording interviews.
+Figure 41 shows reviewing, advancing and rejecting an application and recording interviews.
 `BatchAdvance` advances several applications, each in its own transaction.
-`NotificationService` is drawn with its repository in Figure 75.
+`NotificationService` is drawn with its repository in Figure 39.
 
 ```mermaid
 %%{init: {"fontSize": 18, "class": {"padding": 8}, "state": {"nodeSpacing": 40, "rankSpacing": 50}}}%%
@@ -3047,9 +3047,9 @@ classDiagram
     Interview --> InterviewOutcome
 ```
 
-**Figure 77: DCD, screen applications (UC-14)**
+**Figure 41: DCD, screen applications (UC-14)**
 
-Figure 78 shows extending and revising an offer.
+Figure 42 shows extending and revising an offer.
 
 ```mermaid
 %%{init: {"fontSize": 18, "class": {"padding": 8}, "state": {"nodeSpacing": 30, "rankSpacing": 75}}}%%
@@ -3178,9 +3178,9 @@ classDiagram
     StatusHistoryEntry "*" -- "0..1" Recruiter : recruiter
 ```
 
-**Figure 78: DCD, extend an offer (UC-15)**
+**Figure 42: DCD, extend an offer (UC-15)**
 
-Figure 79 shows the audit log both use cases write to.
+Figure 43 shows the audit log both use cases write to.
 
 ```mermaid
 %%{init: {"fontSize": 18, "class": {"padding": 8}, "state": {"nodeSpacing": 30, "rankSpacing": 60}}}%%
@@ -3273,4 +3273,4 @@ classDiagram
     AuditEntry --> AuditOutcome
 ```
 
-**Figure 79: DCD, the audit log (UC-14, UC-15)**
+**Figure 43: DCD, the audit log (UC-14, UC-15)**

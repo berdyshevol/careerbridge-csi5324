@@ -8,9 +8,52 @@ How the implemented use cases are tested, and the test cases themselves.
 
 ### 9.1 JUnit Testing Summary
 
-Not written yet. What the JUnit tests cover per layer (entities, services, controllers), how many
-there are and how they run (on PostgreSQL in Docker, in CI on every pull request), plus the frontend
-tests (Vitest) and the end-to-end tests (Playwright).
+CareerBridge is tested at four levels, and the first one comes directly from the use cases. Every
+system operation is checked for its success path and for each of its refusals: a closed posting, a
+duplicate application, a wrong role, invalid input. The counts below were taken on December 7,
+2026, on `main`.
+
+**Acceptance scenarios (Gherkin).** These are the main tests of the system: each one follows a use
+case of section 4.2.
+
+- 77 scenarios in `spec/user-scenarios`: one for the main success scenario of a use case and one
+  for each of its extensions. They cover UC-01 to UC-06, UC-08 to UC-14, Log In and the
+  Administrator's users. UC-07 and UC-15 are checked by the other suites and have no scenario yet.
+- Each scenario names its use case, its extension and the minimum-scope item it shows, for example
+  `@UC-04 @extension-4a @scope-applicant-6`, so it can be traced back to the use case text.
+- Scenarios are written in the domain's language, with no screen or API details. A shared
+  vocabulary of steps and one driver turn them into actions in the browser, against the real
+  frontend and backend (playwright-bdd).
+- A scenario fails when the system no longer does what its use case says.
+
+**Backend (JUnit 5, Spring Boot).** 514 tests in 68 classes:
+
+- 312 tests for the services: each system operation of the
+  [operation contracts](ssd-and-contracts.md), with its success and refusal paths;
+- 138 tests for the controllers: HTTP status, response and access rules per role;
+- 21 tests for the entities' own rules;
+- 36 tests for configuration and security;
+- 7 tests for utilities and the layering rules (ArchUnit).
+
+All 514 pass; 4 of them run only on PostgreSQL and are skipped on H2. The tests run on a
+throw-away PostgreSQL database in Docker (Testcontainers), or on in-memory H2 without Docker
+([ADR-0009](adr/0009-postgresql-on-neon.md)).
+
+**Frontend (Vitest with React Testing Library).** 463 tests in 54 files check each screen and
+component: what it shows, what it sends to the backend and how it shows a refusal. All pass.
+
+**End-to-end screen tests (Playwright).** Playwright runs 237 browser tests against the real
+frontend and backend: the 77 acceptance scenarios above and 160 screen tests. The screen tests walk
+the main flow of each screen, 80 on a laptop-size screen and the same 80 on a phone-size screen.
+
+**When they run.** All suites run on every pull request, and a pull request is merged only when
+they pass ([ADR-0003](adr/0003-pull-requests-and-manual-deploy.md)). They run again before every
+deploy and locally before a push that changes the application.
+
+**Test cases (9.2).** The 140 test cases in section 9.2 cover UC-01 to UC-04, UC-11 to UC-15, the
+Administrator's list of users and password reset. Each member wrote and ran the cases of their own
+use cases, and the Actual Result of each case names the automated test that checked it. Claude Code
+(Anthropic) helped draft the cases and match them to the tests, as each use case's paragraph says.
 
 ### 9.2 Test Cases
 
