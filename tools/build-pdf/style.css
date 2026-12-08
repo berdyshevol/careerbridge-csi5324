@@ -13,7 +13,7 @@
   size: Letter;
   margin: 1.08in 1in 0.75in;
   @top-center {
-    content: "Baylor CSI 5324 Software Engineering I";
+    content: "Baylor CSI 5324 Software Engineering";
     font: 14pt Arial, Helvetica, sans-serif; color: #000; text-align: right;
     vertical-align: bottom; padding-bottom: 2pt; margin-bottom: 12pt; border-bottom: 0.75pt solid #000;
   }
