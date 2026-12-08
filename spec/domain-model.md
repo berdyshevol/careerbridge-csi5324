@@ -4,16 +4,16 @@
 
 ## 5. Domain Model (Analysis)
 
-Figure 25 shows CareerBridge's conceptual classes, their attributes and the associations between them, with multiplicities. It models what exists in the job-board domain: users in their three roles, organizations and memberships, job postings, applications with their resume copy and history, interviews, offers and notifications. The operation contracts are written with these class and attribute names.
+Figure 5 shows CareerBridge's conceptual classes, their attributes and the associations between them, with multiplicities. It models what exists in the job-board domain: users in their three roles, organizations and memberships, job postings, applications with their resume copy and history, interviews, offers and notifications. The operation contracts are written with these class and attribute names.
 
-![Figure 25: CareerBridge domain model](diagrams/fig-25-careerbridge-domain-model.png)
+![Figure 5: CareerBridge domain model](diagrams/fig-25-careerbridge-domain-model.png)
 
-**Figure 25: CareerBridge domain model** (as drawn for Iteration 1; sections 5.1 to 5.3 are the current model, and section 5.4 lists where they differ from the figure)
+**Figure 5: CareerBridge domain model** (as drawn for Iteration 1; sections 5.1 to 5.3 are the current model, and section 5.4 lists where they differ from the figure)
 
 ### 5.1 Classes and attributes
 
 The current model, as text. This is what code and tickets refer to. Names are spelled as in
-Figure 25; classes and associations that are not in the figure are listed in section 5.4.
+Figure 5; classes and associations that are not in the figure are listed in section 5.4.
 
 | Class | Attributes |
 | --- | --- |
@@ -98,12 +98,12 @@ Multiplicities are read as "one A is linked to … B".
 | Audit Entry | * | Recruiter | 1 | An audit entry records the recruiter who acted or asked. |
 | Audit Entry | * | Organization | 0..1 | An audit entry records the organization the recruiter was acting for; none when they had no Active membership. |
 
-### 5.4 Differences from Figure 25
+### 5.4 Differences from Figure 5
 
 The figure was drawn for Iteration 1 and has not been redrawn. The text above corrects it in fifteen
 places:
 
-| # | Figure 25 | Current model | Why |
+| # | Figure 5 | Current model | Why |
 | --- | --- | --- | --- |
 | 1 | No association between Applicant and Application | Applicant 1 — * Application | UC-04 postcondition: "A new application exists in the Applied stage, linked to the Applicant and the posting". The limit of 5 active applications (BR-4) and the no-reapply rule (A5) are both about the applicant's applications. |
 | 2 | Resume 1 — 1 Application | Removed; Application 1 — 1 Resume Snapshot instead | An applicant has one resume and many applications, so 1 — 1 cannot hold. The application must not follow later changes to the resume (A6), so it keeps a copy, not a link to the resume on file. |
