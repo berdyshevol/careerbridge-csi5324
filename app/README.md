@@ -1,6 +1,6 @@
 # CareerBridge — application
 
-The backend is in [backend/](backend/), the frontend in [frontend/](frontend/). How the code is laid out (the layers, how the specification maps to code, UC-01 as the worked example) is in [spec/architecture.md](../spec/architecture.md). The rules a change has to follow are in [CLAUDE.md](../CLAUDE.md).
+The backend is in [backend/](backend/), the frontend in [frontend/](frontend/). How the code is laid out (the layers, how the specification maps to code, UC-01 as the worked example) is in [spec/architecture.md](../spec/architecture.md).
 
 ## Run locally
 
@@ -12,7 +12,7 @@ cd app/backend
 ```
 
 A recruiter works on the postings of the organizations they are an Active member of. One with several
-works in the one joined first, until the header gets its organization switcher (UC-09).
+chooses the organization to act for with the organization switcher in the header (UC-14).
 
 ```bash
 cd app/frontend
@@ -20,7 +20,7 @@ npm install
 npm run dev                   # frontend on http://localhost:3000
 ```
 
-Open <http://localhost:3000>. The backend works on the shared Neon `dev` database when `app/backend/.env` exists (copy `.env.example` and ask Oleg for the values), and on an in-memory H2 database when it does not ([ADR-0009](../spec/adr/0009-postgresql-on-neon.md)); the H2 console is then at <http://localhost:8080/h2-console> (JDBC URL `jdbc:h2:mem:careerbridge`, user `sa`, no password). `./mvnw test` in `app/backend` runs the backend tests on PostgreSQL in Docker; when Docker is not running they run on in-memory H2 instead, and the pull request checks PostgreSQL.
+Open <http://localhost:3000>. The backend works on the shared Neon `dev` database when `app/backend/.env` exists (copy `.env.example` and fill in the team's credentials (not public)), and on an in-memory H2 database when it does not ([ADR-0009](../spec/adr/0009-postgresql-on-neon.md)); the H2 console is then at <http://localhost:8080/h2-console> (JDBC URL `jdbc:h2:mem:careerbridge`, user `sa`, no password). `./mvnw test` in `app/backend` runs the backend tests on PostgreSQL in Docker; when Docker is not running they run on in-memory H2 instead, and the pull request checks PostgreSQL.
 
 Every database has one demo account per role ([ADR-0010](../spec/adr/0010-log-in-with-jwt.md)), plus nine numbered ones for demos. Every one of them logs in with `Baylor@2026`: on the in-memory H2 database that is the default, and on Neon the three settings `DEMO_APPLICANT_PASSWORD`, `DEMO_RECRUITER_PASSWORD` and `DEMO_ADMINISTRATOR_PASSWORD` (in `.env` and on Render) hold the same value; every demo account of a role uses its role's setting.
 
@@ -68,13 +68,3 @@ They read three repository secrets: `JIRA_EMAIL` and `JIRA_API_TOKEN` (an Atlass
 
 `tools/build-pdf/build.sh <list.txt> <output.pdf>` builds a deliverable's documentation from the
 Markdown in `spec/`, Mermaid diagrams included ([tools/build-pdf/README.md](../tools/build-pdf/README.md)).
-
-## Jira from Claude Code
-
-The repository carries the address of the Jira server for Claude Code (`.mcp.json`), so nobody has to configure it.
-
-1. Open Claude Code in the repository folder. The first time it asks whether to use the `atlassian` server: say yes.
-2. Type `/mcp`, choose `atlassian` and sign in with your Atlassian account in the browser. Once per computer.
-3. Then ask in plain words: "show my cards in the current sprint", "implement SCRUM-69", "create a ticket for UC-04".
-
-Claude acts in Jira as you, with your permissions. Nothing secret is stored in the repository.
