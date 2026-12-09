@@ -756,15 +756,20 @@ Awaiting Verification, then asks for email verification. Only a verified request
 Administrator's queue.
 
 The service checks every field first, with the same rules as UC-02 for the name, email and password
-plus a job title and the organization's legal name and website (4a). An email already registered is
-refused (4b); for an approved recruiter the reason points to UC-09. A registered organization is one
-whose normalized legal name (lower case, punctuation and suffixes such as "Inc." and "Co." dropped)
-or website domain matches the new one (FR-UC08.3); the visitor is offered membership in it and, on
-accepting, sends the registration again with its `joinOrganizationId` (4c). A work email outside the
-organization's website domain is accepted but flagged for the Administrator (4d, A17). The emailed
-link holds a random token; only its SHA-256 hash is stored, and it expires after 24 hours (6a).
-NotificationService stands in for the Notification Service: it saves each Notification as Pending
-and logs it (7a). Without a mail service, a demonstration or the test database
+plus a job title, and either the new organization's legal name and website (`OrganizationRules.newOrganization`)
+or, once the visitor accepted to join, that `joinOrganizationId` names a registered organization (4a).
+An email already registered is refused (4b); for an approved recruiter the reason points to UC-09.
+The same refusal answers two registrations for one address sent at the same moment, which the unique
+email column catches on `saveAndFlush`. A registered organization is one whose normalized legal name
+(lower case, punctuation and suffixes such as "Inc." and "Co." dropped) or website domain matches the
+new one (FR-UC08.3); the visitor is offered membership in it and, on accepting, sends the registration
+again with its `joinOrganizationId` (4c). A name held by an organization still awaiting approval is
+refused as a field error, because the column is unique. A work email outside the organization's
+website domain is accepted but flagged for the Administrator (4d, A17). The emailed link holds a
+random token; only its SHA-256 hash is stored, it expires after 24 hours, and it is cleared once used
+(6a). From an expired link the visitor asks for a new one without typing anything: the old token
+identifies the recruiter. NotificationService stands in for the Notification Service: it saves each
+Notification as Pending and logs it (7a). Without a mail service, a demonstration or the test database
 (`careerbridge.demo.verification-links`, or an in-memory database) hands the link back in the answer.
 
 ```mermaid
@@ -772,7 +777,9 @@ sequenceDiagram
     actor V as Visitor
     participant RC as RecruiterRegistration<br/>Controller
     participant RS as RecruiterRegistration<br/>Service
+    participant RU as OrganizationRules
     participant UR as UserRepository
+    participant RR as RecruiterRepository
     participant OR as OrganizationRepository
     participant MR as OrganizationMembership<br/>Repository
     participant NS as NotificationService
@@ -781,33 +788,54 @@ sequenceDiagram
 
     V->>RC: POST /api/recruiters<br/>{fullName, jobTitle, email, phone, password,<br/>organization | joinOrganizationId}
     RC->>RS: submitRecruiterRegistration(recruiterData,<br/>organizationData, joinOrganizationId)
-    RS->>RS: validate fields (AccountRules, OrganizationRules)
+    RS->>RS: check name, job title, email, phone, password (AccountRules)
+    alt new organization
+        RS->>RU: newOrganization(organizationData, errors)
+        RU-->>RS: organization, PENDING_APPROVAL, not saved
+    else joins a registered organization (ext. 4c accepted)
+        RS->>OR: findById(joinOrganizationId)
+        Note over RS,OR: missing or not registered: error on organization.name
+    end
     alt invalid fields (ext. 4a)
         RS-->>RC: RegistrationRefusedException(fieldErrors)
         RC-->>V: 400 {field: reason}, nothing saved
     else fields valid
         RS->>UR: findByEmailIgnoreCase(email)
         alt email already registered (ext. 4b)
-            RS-->>RC: AlreadyRegisteredException
+            RS-->>RC: AlreadyRegisteredException(message)
             RC-->>V: 409 {reason: EMAIL_REGISTERED, message}
         else new email
             opt new organization
-                RS->>OR: findAll()
+                RS->>RU: rejectDuplicate(organization, organizationRepository)
+                RU->>OR: findAll()
                 alt duplicates a registered organization (ext. 4c)
-                    RS-->>RC: OrganizationAlreadyRegisteredException(organization)
+                    RU-->>RC: OrganizationAlreadyRegisteredException(organization)
                     RC-->>V: 409 {reason: ORGANIZATION_REGISTERED, organization}
                 end
+                RU->>OR: findByName(name)
+                alt name held by an organization awaiting approval
+                    RU-->>RC: RegistrationRefusedException(organization.name)
+                    RC-->>V: 400 {organization.name: reason}
+                end
             end
-            RS->>R: new Recruiter(), accountStatus PENDING_APPROVAL,<br/>emailVerified false, startVerification(hash, +24 h)
-            RS->>UR: saveAndFlush(recruiter)
+            RS->>R: new Recruiter(), accountStatus PENDING_APPROVAL,<br/>emailVerified false, passwordHash from PasswordEncoder.encode
+            RS->>R: startVerification(sha256(token), now + 24 h)
+            RS->>RR: saveAndFlush(recruiter)
+            alt same email saved by a concurrent registration
+                RS-->>RC: AlreadyRegisteredException
+                RC-->>V: 409 {reason: EMAIL_REGISTERED, message}
+            end
             opt new organization
-                RS->>OR: save(organization PENDING_APPROVAL)
+                RS->>OR: save(organization)
             end
-            RS->>M: new(recruiter, organization, AWAITING_VERIFICATION,<br/>requestType, now), then setReviewFlag(..) (ext. 4d)
+            RS->>RU: reviewFlag(email, organization)
+            RU-->>RS: domain mismatch flag or null (ext. 4d)
+            RS->>M: new(recruiter, organization, AWAITING_VERIFICATION,<br/>NEW_RECRUITER_NEW_ORGANIZATION or<br/>NEW_RECRUITER_EXISTING_ORGANIZATION, now)
+            RS->>M: setReviewFlag(flag)
             RS->>MR: save(membership)
-            RS->>NS: notify(recruiter, EMAIL_VERIFICATION, link)
+            RS->>NS: notify(recruiter, EMAIL_VERIFICATION, message with link)
             RS-->>RC: RecruiterRegistration(membership, link?)
-            RC-->>V: 201 {email, organizationName, joinsExistingOrganization, verificationLink?}
+            RC-->>V: 201 {email, organizationName,<br/>joinsExistingOrganization, verificationLink?}
         end
     end
 ```
@@ -822,28 +850,48 @@ sequenceDiagram
     participant RR as RecruiterRepository
     participant MR as OrganizationMembership<br/>Repository
     participant NS as NotificationService
+    participant R as :Recruiter
+    participant M as :OrganizationMembership
 
     V->>RC: POST /api/recruiters/verification {token}
     RC->>RS: verifyRecruiterEmail(token)
     RS->>RR: findByVerificationTokenHash(sha256(token))
+    Note over RS,RR: a blank token is refused before this lookup
     alt no such token: never sent or already used
         RS-->>RC: VerificationLinkException(expired=false)
         RC-->>V: 404 {expired: false, message}
-    else expired (ext. 6a)
+    else link expired (ext. 6a)
         RS-->>RC: VerificationLinkException(expired=true)
         RC-->>V: 410 {expired: true, message}
     else valid
-        RS->>RS: recruiter.markEmailVerified()
+        RS->>R: markEmailVerified()
+        Note right of R: emailVerified true,<br/>token hash and expiry cleared
         RS->>MR: findByRecruiterAndStatus(recruiter, AWAITING_VERIFICATION)
         loop each membership
-            RS->>RS: membership.setStatus(PENDING)
-            RS->>NS: notifyAdministrators(NEW_RECRUITER_REQUEST, ..)
+            RS->>M: setStatus(PENDING)
+            RS->>NS: notifyAdministrators(NEW_RECRUITER_REQUEST, message)
         end
+        RS-->>RC: recruiter
         RC-->>V: 200 {email}
+    end
+
+    Note over V,M: ext. 6a: from the expired link the visitor asks for a new one
+    V->>RC: POST /api/recruiters/verification/new {token}
+    RC->>RS: requestNewVerificationLink(expiredToken)
+    RS->>RR: findByVerificationTokenHash(sha256(token))
+    alt blank token or no such token
+        RS-->>RC: VerificationLinkException(expired=false)
+        RC-->>V: 404 {expired: false, message}
+    else found
+        RS->>R: startVerification(sha256(newToken), now + 24 h)
+        RS->>NS: notify(recruiter, EMAIL_VERIFICATION, message with new link)
+        RS-->>RC: link, or empty without demo links
+        RC-->>V: 202 {verificationLink?}
     end
 ```
 
-**Figure 16: SD-13 Verify a recruiter's email (UC-08)**
+**Figure 16: SD-13 Verify a recruiter's email, or ask for a new link (UC-08)**
+
 
 ### UC-09 Join Additional Organization
 
@@ -863,54 +911,97 @@ sequenceDiagram
     participant MC as RecruiterMembership<br/>Controller
     participant MS as MembershipService
     participant RR as RecruiterRepository
-    participant OR as OrganizationRepository
     participant MR as OrganizationMembership<br/>Repository
-    participant NS as NotificationService
+    participant OR as OrganizationRepository
+    participant RU as OrganizationRules
     participant M as :OrganizationMembership
+    participant NS as NotificationService
 
-    R->>MC: POST /api/recruiter/memberships<br/>{organizationId, role, justification}
-    MC->>MS: submitMembershipRequest(email, organizationId, role, justification)
-    MS->>RR: lockByEmail(email)
-    MS->>MR: findByRecruiterAndStatus(recruiter, ACTIVE)
-    alt not approved, or no Active membership
-        MS-->>MC: RecruiterNotApprovedException
-        MC-->>R: 403 reason
-    else approved
+    R->>MC: POST /api/recruiter/memberships<br/>{organizationId | organization, role, justification}
+    alt organizationId given
+        MC->>MS: submitMembershipRequest(email, organizationId, role, justification)
+        MS->>RR: lockByEmail(email)
+        MS->>MR: findByRecruiterAndStatus(recruiter, ACTIVE)
+        break no recruiter, not Active, or no Active membership
+            MS-->>MC: RecruiterNotApprovedException
+            MC-->>R: 403 reason
+        end
         MS->>OR: findById(organizationId), registered only
-        alt missing role, justification or organization
+        break organization, role or justification missing or invalid
             MS-->>MC: MembershipRequestRefusedException(fieldErrors)
             MC-->>R: 400 {field: reason}
-        else valid
-            MS->>MR: findByRecruiterOrderByRequestedAtAscMembershipIdAsc(recruiter)
-            alt already a member (ext. 6a)
-                MS-->>MC: MembershipConflictException(ACTIVE)
-                MC-->>R: 409 {status: ACTIVE, statusLabel, message}
-            else request already open (ext. 6b)
-                MS-->>MC: MembershipConflictException(PENDING …)
-                MC-->>R: 409 {status, statusLabel, message}
-            else
-                    MS->>M: new(recruiter, organization, PENDING,<br/>ADDITIONAL_ORGANIZATION, now)
-                MS->>MR: save(membership)
-                MS->>NS: notifyAdministrators(MEMBERSHIP_REQUEST, ..)
-                MS->>NS: notify(recruiter, REQUEST_CONFIRMATION, ..)
-                MC-->>R: 201 MembershipResponse {status: PENDING}
-            end
         end
+        MS->>M: new(recruiter, organization, PENDING,<br/>ADDITIONAL_ORGANIZATION, now)
+        MS->>M: setRole(role), setJustification(justification)
+        MS->>MR: findByRecruiterOrderByRequestedAtAscMembershipIdAsc(recruiter)
+        break already a member (ext. 6a)
+            MS-->>MC: MembershipConflictException(ACTIVE)
+            MC-->>R: 409 {status: ACTIVE, statusLabel, message}
+        end
+        break request open: AWAITING_VERIFICATION, PENDING<br/>or INFORMATION_REQUESTED (ext. 6b)
+            MS-->>MC: MembershipConflictException(status)
+            MC-->>R: 409 {status, statusLabel, message}
+        end
+    else organization details given (ext. 3a)
+        MC->>MS: submitMembershipRequest(email, organizationData, role, justification)
+        MS->>RR: lockByEmail(email)
+        MS->>MR: findByRecruiterAndStatus(recruiter, ACTIVE)
+        break not approved
+            MS-->>MC: RecruiterNotApprovedException
+            MC-->>R: 403 reason
+        end
+        MS->>RU: newOrganization(organizationData, errors)<br/>PENDING_APPROVAL
+        break organization fields, role or justification missing or invalid
+            MS-->>MC: MembershipRequestRefusedException(fieldErrors)
+            MC-->>R: 400 {field: reason}
+        end
+        MS->>M: new(recruiter, organization, PENDING,<br/>ADDITIONAL_NEW_ORGANIZATION, now)
+        MS->>M: setRole(role), setJustification(justification)
+        MS->>RU: rejectDuplicate(organization, organizationRepository)
+        RU->>OR: findAll(), findByName(name)
+        break registered duplicate (as UC-08 4c)
+            RU-->>MC: OrganizationAlreadyRegisteredException
+            MC-->>R: 409 {reason: ORGANIZATION_REGISTERED, message, organization}
+        end
+        break name already waiting for approval
+            RU-->>MC: RegistrationRefusedException
+            MC-->>R: 400 {organization.name: reason}
+        end
+        MS->>OR: save(organization)
+        MS->>M: setOrganization(organization)
     end
+    MS->>MR: save(membership)
+    MS->>NS: notifyAdministrators(MEMBERSHIP_REQUEST, ..)
+    MS->>NS: notify(recruiter, REQUEST_CONFIRMATION, ..)
+    MS-->>MC: membership
+    MC-->>R: 201 MembershipResponse {status: PENDING}
 ```
 
 **Figure 17: SD-14 Ask to join another organization (UC-09)**
 
 ### UC-10 Approve Recruiter/Organization Request
 
-Only the Administrator role reaches `/api/admin/**`. Approval activates the membership and, for a
-first request, the recruiter's account and the new organization. If the new organization
-duplicates a registered one (extension 5c) it is deleted and the membership points to the
-existing one. A request already decided or cancelled is MembershipConflictException (409;
-extension 6a). The request's row is locked, so a second Administrator waits and then finds it
-decided. Denying (5a) and asking for information (5b) need a note, which the requester receives;
-an account or organization created only for a denied request becomes Inactive. Every decision
-records who decided and when (NFR-UC10.1).
+Only the Administrator role reaches `/api/admin/**`. The Administrator opens the queue of open
+requests, oldest first (`GET /api/admin/requests`, `openApprovalQueue()`: status Pending or
+Information Requested; a request whose email is not verified is not in it yet). Opening one
+(`GET /api/admin/requests/{requestId}`, `selectRequest(requestId)`) also shows the recruiter's other
+Active or open memberships and, for a new organization, the registered organization it duplicates.
+Both are reads that change nothing, so they have no contract and no diagram.
+
+The Administrator then approves the request (CO-10.1), denies it (extension 5a) or asks for
+information (5b). Denying and asking need a note of at most 2000 characters, which is checked before
+anything else and which the requester receives. The request's row is locked, so a second
+Administrator waits and then finds it decided; a request no longer Pending or Information Requested
+is MembershipConflictException (409, extension 6a), reported as "Approved" when the membership is
+Active.
+
+Approval activates the membership and, for a first request, the recruiter's account and the new
+organization. If the new organization duplicates a registered one (5c, by name or website domain in
+`OrganizationRules`), every request for it is moved to the registered organization and the duplicate
+is deleted. A denial makes a Pending Approval organization Inactive when no Active or open request
+for it is left, and a Pending Approval account Inactive when the recruiter has no open request left.
+Asking for information keeps the request in the queue, marked Information Requested. Every decision
+records who decided, when, and the note (NFR-UC10.1).
 
 ```mermaid
 sequenceDiagram
@@ -919,38 +1010,76 @@ sequenceDiagram
     participant AS as MembershipApproval<br/>Service
     participant MR as OrganizationMembership<br/>Repository
     participant OR as OrganizationRepository
+    participant RU as OrganizationRules
     participant NS as NotificationService
+    participant M as :OrganizationMembership
+    participant O as :Organization
+    participant RC as :Recruiter
 
-    A->>AC: POST /api/admin/requests/{requestId}/approve
-    AC->>AS: approveRequest(requestId, administrator)
+    A->>AC: POST /api/admin/requests/{requestId}/approve<br/>| deny | request-information (NoteRequest {note})
+    AC->>AS: approveRequest(requestId, administrator)<br/>| denyRequest | requestInformation(requestId, administrator, note)
+    opt deny or request-information
+        alt note missing or longer than 2000 characters
+            AS-->>AC: MembershipRequestRefusedException(fieldErrors)
+            AC-->>A: 400 {reason | question: message}
+        end
+    end
     AS->>MR: lockById(requestId)
+    MR-->>AS: Optional<OrganizationMembership>
     alt not found
         AS-->>AC: MembershipNotFoundException
         AC-->>A: 404 reason
-    else decided or cancelled (ext. 6a)
+    else not Pending or Information Requested (ext. 6a)
         AS-->>AC: MembershipConflictException(status)
         AC-->>A: 409 {status, statusLabel, "This request is now …. Nothing was changed."}
-    else Pending or Information Requested
+    end
+    alt approve (CO-10.1)
         opt organization is Pending Approval
             AS->>OR: findAll()
+            OR-->>AS: List<Organization>
+            AS->>RU: registeredDuplicate(organization, organizations)
+            RU-->>AS: Optional<Organization>
             alt duplicates a registered organization (ext. 5c)
                 AS->>MR: findByOrganization(duplicate)
-                AS->>AS: each membership.setOrganization(registered)
+                MR-->>AS: List<OrganizationMembership>
+                AS->>M: setOrganization(registered), for each
                 AS->>OR: delete(duplicate)
             else new organization
-                AS->>AS: organization.setOrganizationStatus(ACTIVE)
+                AS->>O: setOrganizationStatus(ACTIVE)
             end
         end
         opt recruiter is Pending Approval (first request)
-            AS->>AS: recruiter.setAccountStatus(ACTIVE)
+            AS->>RC: setAccountStatus(ACTIVE)
         end
-        AS->>AS: membership.approve(administrator, now)
-        AS->>NS: notify(recruiter, REQUEST_APPROVED, ..)
-        AC-->>A: 200 MembershipResponse {status: ACTIVE}
+        AS->>M: approve(administrator, now)
+        AS->>NS: notify(recruiter, REQUEST_APPROVED, message)
+    else deny (ext. 5a)
+        AS->>M: recordDecision(DENIED, administrator, now, reason)
+        opt organization is Pending Approval
+            AS->>MR: findByOrganization(organization)
+            MR-->>AS: List<OrganizationMembership>
+            opt no Active or open request left
+                AS->>O: setOrganizationStatus(INACTIVE)
+            end
+        end
+        opt recruiter is Pending Approval
+            AS->>MR: findByRecruiterOrderByRequestedAtAscMembershipIdAsc(recruiter)
+            MR-->>AS: List<OrganizationMembership>
+            opt no open request left
+                AS->>RC: setAccountStatus(INACTIVE)
+            end
+        end
+        AS->>NS: notify(recruiter, REQUEST_DENIED, message with reason)
+    else request information (ext. 5b)
+        AS->>M: recordDecision(INFORMATION_REQUESTED, administrator, now, question)
+        AS->>NS: notify(recruiter, INFORMATION_REQUESTED, message with question)
     end
+    AS-->>AC: OrganizationMembership
+    AC-->>A: 200 MembershipResponse {status, statusLabel, decisionNote}
 ```
 
-**Figure 18: SD-15 Approve a recruiter or organization request (UC-10)**
+**Figure 18: SD-15 Approve, deny or ask about a recruiter or organization request (UC-10)**
+
 
 ### UC-11 Create Job Posting
 
