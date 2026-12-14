@@ -10,6 +10,43 @@ project of team CareerBridge for CSI 5324 Software Engineering (Baylor Universit
 - **Team website:** <https://reaganbaylor.github.io/careerbridge-csi5324-hub/> (the team, its roles and use cases, and the deliverables)
 - **Scrum board:** <https://careerbridge-csi5324.atlassian.net/jira/software/projects/SCRUM/boards/1>
 
+## How it was built
+
+Every change went through an AI software factory: two feedback loops that AI agents had to pass
+before anything reached `main`.
+
+```mermaid
+flowchart LR
+  T[Jira ticket] --> P[Plan in 1–2 h slices,<br/>approved by a person]
+  subgraph L1 [Loop 1: make the pull request]
+    P --> C[Code] --> G[JUnit, Vitest, Playwright green]
+    G --> S[Simplify agent] --> R[Defect review agent] --> V[Screen vs mockup]
+    R -- fix, up to 3 rounds --> G
+  end
+  V --> H[pre-push hook: all tests]
+  subgraph L2 [Loop 2: review the pull request]
+    H --> CI[Required checks:<br/>backend, frontend, e2e, ticket]
+    CI --> AI[Claude review against<br/>spec, ADRs, layers]
+  end
+  AI -- must fix --> C
+  AI --> M[merge to main]
+```
+
+- **Loop 1: make the pull request** ([`implement-task`](.claude/skills/implement-task/) skill, Claude Code).
+  It starts from a Jira ticket. The use case is cut into slices, and a person approves the plan. After the code
+  is written, JUnit, Vitest and Playwright must pass. A separate agent then simplifies the change and another
+  looks for defects, re-running the tests each round. The [`screen-review`](.claude/skills/screen-review/)
+  skill compares the screen with its mockup at phone, tablet and laptop width. A pre-push hook runs every
+  test suite, whichever tool wrote the code.
+- **Loop 2: review the pull request** ([GitHub Actions](.github/workflows/)). Four checks are required to
+  merge: backend tests, frontend tests and build, end-to-end tests, and "the pull request names its ticket".
+  A Claude reviewer checks the change against the ticket, the [specification](spec/README.md), the
+  [ADRs](spec/adr/README.md) and the layer rules. It only advises, because a model can be wrong.
+- **Tests as the specification.** Gherkin acceptance scenarios in [spec/user-scenarios](spec/user-scenarios/)
+  run through a DSL and a driver against the running system. An ArchUnit test
+  ([LayersTest](app/backend/src/test/java/baylor/csi5324/careerbridge/LayersTest.java)) fails the build when
+  code crosses a layer.
+
 ## Repository structure
 
 | Folder | What it holds |
